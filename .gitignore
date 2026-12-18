@@ -1,0 +1,47 @@
+node_modules/
+
+# env
+.env
+.env.*
+!.env.example
+
+# build output
+dist/
+.next/
+out/
+dashboard/out/
+coverage/
+*.tsbuildinfo
+
+# tests
+playwright-report/
+test-results/
+
+# sonar scanner
+.scannerwork/
+
+# git worktrees made during a run
+.worktrees/
+
+# editors and OS
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# npm logs
+npm-debug.log*
+
+# local planning files, kept only on this machine
+AGENT.md
+AGENTS.md
+CLAUDE.md
+CLAUDE.local.md
+DESIGN.md
+PLAN.md
+agent.md
+agents.md
+claude.md
+design.md
+plan.md
+.claude/

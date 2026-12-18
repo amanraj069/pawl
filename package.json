@@ -1,0 +1,14 @@
+{
+  "name": "pawl",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "lint": "echo \"lint is set up in stage 1\"",
+    "test": "echo \"tests are set up in stage 1\""
+  }
+}
