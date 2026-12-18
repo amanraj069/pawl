@@ -13,7 +13,8 @@
     "test": "vitest run --coverage",
     "test:watch": "vitest",
     "verify-log": "node --disable-warning=ExperimentalWarning scripts/verify-log.ts",
-    "dry-run": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/dry-run.ts"
+    "dry-run": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/dry-run.ts",
+    "plan": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/plan.ts"
   },
   "dependencies": {
     "@future-agi/omega-core": "1.5.0",

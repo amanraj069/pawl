@@ -1,0 +1,144 @@
+# Rules Pawl may pick. Each one is stricter than the Sonar way profile on SonarQube Cloud,
+# exists in eslint-plugin-sonarjs so it can be enforced in CI, and has more than a low
+# maintainability impact. Built on 2026-12-19 from the local Sonar way comprehensive profile.
+rules:
+  - key: typescript:S888
+    name: Equality operators should not be used in "for" loop termination conditions
+  - key: typescript:S1119
+    name: Labels should not be used
+  - key: typescript:S1121
+    name: Assignments should not be made from within sub-expressions
+  - key: typescript:S1134
+    name: Track uses of "FIXME" tags
+  - key: typescript:S1226
+    name: Initial values of parameters, caught exceptions, and loop variables should not be ignored
+  - key: typescript:S1439
+    name: Only "while", "do", "for" and "switch" statements should be labelled
+  - key: typescript:S1479
+    name: '"switch" statements should not have too many "case" clauses'
+  - key: typescript:S1515
+    name: Functions should not be defined inside loops
+  - key: typescript:S1607
+    name: Tests should not be skipped without providing a reason
+  - key: typescript:S1854
+    name: Unused assignments should be removed
+  - key: typescript:S1871
+    name: Two branches in a conditional structure should not have exactly the same implementation
+  - key: typescript:S1994
+    name: "\"for\" loop increment clauses should modify the loops' counters"
+  - key: typescript:S2004
+    name: Functions should not be nested too deeply
+  - key: typescript:S2234
+    name: Parameters should be passed in the correct order
+  - key: typescript:S2301
+    name: Methods should not contain selector parameters
+  - key: typescript:S2392
+    name: Variables should be used in the blocks where they are declared
+  - key: typescript:S2589
+    name: Boolean expressions should not be gratuitous
+  - key: typescript:S2681
+    name: Multiline blocks should be enclosed in curly braces
+  - key: typescript:S2692
+    name: '"indexOf" checks should not be for positive numbers'
+  - key: typescript:S2870
+    name: '"delete" should not be used on arrays'
+  - key: typescript:S2925
+    name: Fixed waits should not be used in tests
+  - key: typescript:S3001
+    name: '"delete" should be used only with object properties'
+  - key: typescript:S3358
+    name: Ternary operators should not be nested
+  - key: typescript:S3415
+    name: Assertion arguments should be passed in the correct order
+  - key: typescript:S3579
+    name: Array indexes should be numeric
+  - key: typescript:S3735
+    name: '"void" should not be used'
+  - key: typescript:S3776
+    name: Cognitive Complexity of functions should not be too high
+  - key: typescript:S3972
+    name: Conditionals should start on new lines
+  - key: typescript:S4030
+    name: Collection contents should be used
+  - key: typescript:S4043
+    name: Array-mutating methods should not be used misleadingly
+  - key: typescript:S4144
+    name: Functions should not have identical implementations
+  - key: typescript:S4158
+    name: Empty collections should not be accessed or iterated
+  - key: typescript:S4165
+    name: Assignments should not be redundant
+  - key: typescript:S4524
+    name: '"default" clauses should be last'
+  - key: typescript:S4619
+    name: '"in" should not be used on arrays'
+  - key: typescript:S4621
+    name: Union and intersection types should not include duplicated constituents
+  - key: typescript:S4623
+    name: '"undefined" should not be passed as the value of optional parameters'
+  - key: typescript:S4624
+    name: Template literals should not be nested
+  - key: typescript:S4634
+    name: Shorthand promises should be used
+  - key: typescript:S4782
+    name: Optional property declarations should not use both '?' and 'undefined' syntax
+  - key: typescript:S5257
+    name: HTML "<table>" should not be used for layout purposes
+  - key: typescript:S5842
+    name: Repeated patterns in regular expressions should not match the empty string
+  - key: typescript:S5843
+    name: Regular expressions should not be too complicated
+  - key: typescript:S5860
+    name: Names of regular expressions named groups should be used
+  - key: typescript:S5869
+    name: Character classes in regular expressions should not contain the same character twice
+  - key: typescript:S5958
+    name: Tests should check which exception is thrown
+  - key: typescript:S5976
+    name: Similar tests should be grouped in a single Parameterized test
+  - key: typescript:S6019
+    name: Reluctant quantifiers in regular expressions should be followed by an expression that can't match the empty string
+  - key: typescript:S6035
+    name: Single-character alternations in regular expressions should be replaced with character classes
+  - key: typescript:S6079
+    name: Tests should not execute any code after "done()" is called
+  - key: typescript:S6092
+    name: Chai assertions should have only one reason to succeed
+  - key: typescript:S6326
+    name: Regular expressions should not contain multiple spaces
+  - key: typescript:S6331
+    name: Regular expressions should not contain empty groups
+  - key: typescript:S6397
+    name: Character classes in regular expressions should not contain only one character
+  - key: typescript:S6486
+    name: JSX list components keys should match up between renders
+  - key: typescript:S6564
+    name: Redundant type aliases should not be used
+  - key: typescript:S6627
+    name: Users should not use internal APIs
+  - key: typescript:S8754
+    name: Test titles should be unique within the same suite
+  - key: typescript:S8781
+    name: Test and suite titles should not be empty or whitespace-only
+  - key: typescript:S8782
+    name: Lifecycle hooks should not be interleaved with test cases or nested suites
+  - key: typescript:S8783
+    name: Forced browser interactions should not bypass actionability checks
+  - key: typescript:S8907
+    name: Native APIs should be preferred over Lodash and Underscore.js methods
+  - key: typescript:S8932
+    name: Lodash and Underscore.js `memoize` calls on functions with multiple parameters should use an explicit cache key function
+  - key: typescript:S8967
+    name: Inline snapshots should not contain interpolations
+  - key: typescript:S8968
+    name: Tests should be skipped explicitly
+  - key: typescript:S9027
+    name: Testing Library queries should match presence assertions
+  - key: typescript:S9078
+    name: Parameterized tests should not contain duplicate test cases
+  - key: typescript:S9144
+    name: Native APIs should be preferred over jQuery utility methods
+  - key: typescript:S9169
+    name: vi.mock should be declared at module scope
+  - key: typescript:S9339
+    name: Native APIs should be preferred over Axios utility methods
