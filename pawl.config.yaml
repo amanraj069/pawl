@@ -1,0 +1,28 @@
+# Pawl safety file. Read by src/config.ts and checked with Zod on every start.
+
+# Files the crew may change in the target app, and files it must never touch.
+allowedPaths: ["src/**", "app/**", "lib/**"]
+deniedPaths: ["**/*.test.ts", "e2e/**", ".github/**"]
+
+# Caps per night and per pull request.
+maxPrsPerNight: 15
+maxLinesPerPr: 200
+
+# Spend limits in USD, enforced as Omega maxRunUsd budgets.
+budget:
+  maxRunUsdPerNight: 8
+  maxRunUsdPerRule: 2
+
+# Rule keys the planner must never pick.
+ruleDenylist: []
+
+# Default deny. Only the tools below may run. SonarQube writes are never allowed at night.
+toolFirewall:
+  default: deny
+  allow: [worktree.write, git.commit, github.draftPr.create, github.pr.create, sonar.read]
+  morningOnly: [github.activationPr.create]
+
+# Adding this label to the report issue pauses the crew between steps.
+pauseLabel: pawl-pause
+
+# Eval thresholds are added in Stage 6, with the date they were set.

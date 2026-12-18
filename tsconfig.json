@@ -6,14 +6,18 @@
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
     "forceConsistentCasingInFileNames": true,
-    "outDir": "dist",
-    "rootDir": "."
+    "types": ["node"]
   },
-  "include": ["src", "scripts", "test"],
+  "include": ["src", "scripts", "test", "vitest.config.ts"],
   "exclude": ["node_modules", "dist", "dashboard", "runs"]
 }
