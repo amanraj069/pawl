@@ -78,7 +78,7 @@ describe("buildReport", () => {
     expect(md).toContain("* S3358-03 for `typescript:S3358`: tests: 1 test passed before the fix and fail after it");
     expect(md).toContain("<summary>Limits hit (0)</summary>");
     expect(md).toContain("Vortex: not measured, Vortex is unavailable for this SonarQube organization.");
-    expect(md).toContain("Trajectory scores: pending");
+    expect(md).toContain("Trajectory scores: none recorded tonight.");
     expect(md).toContain("* Started 2026-12-19T17:30:00.000Z");
     expect(md).toContain("* 0 crashes, 0 resumes");
     expect(md).toContain("* Ended 2026-12-20T01:22:00.000Z, because no batch was left in the queue");
@@ -86,6 +86,17 @@ describe("buildReport", () => {
     expect(md).toContain("[Hash chained log](https://github.com/owner/pawl/blob/main/runs/2026-12-20/ledger.json)");
     expect(md).toContain("* `typescript:S3358` is probation");
     expect(md).toContain("Acceptance rates start after your first morning review.");
+  });
+
+  it("averages trajectory scores per rule and says whether they gate", () => {
+    const check = (status: "passed" | "skipped") => [{ name: "trajectory", status, evidence: "score" }];
+    const scored = [receipt("S3358-04", { trajectoryScore: 1, checks: check("skipped") }), receipt("S3358-05", { trajectoryScore: 0.93, checks: check("skipped") }), receipt("S1854-01", { rule: "typescript:S1854", trajectoryScore: 0.5, checks: check("skipped") })];
+    const md = buildReport(input({ receipts: scored })).markdown;
+    expect(md).toContain("Trajectory scores, recorded only until the thresholds are written down:");
+    expect(md).toContain("* `typescript:S3358`: average trajectory score 0.97 over 2 runs");
+    expect(md).toContain("* `typescript:S1854`: average trajectory score 0.5 over 1 run");
+    const gated = buildReport(input({ receipts: [receipt("S3358-04", { trajectoryScore: 1, checks: check("passed") })] })).markdown;
+    expect(gated).toContain("Trajectory scores, used as a gate:");
   });
 
   it("writes Pawl's own copy with no semicolons and no dashes", () => {
