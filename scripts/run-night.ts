@@ -595,16 +595,41 @@ function alive(pid: number): boolean {
 }
 
 /** One crew per night. A lock left by a crew that was killed is taken over. */
-async function takeLock(ctx: Context): Promise<() => Promise<void>> {
-  const file = join(ctx.state, LOCK_FILE);
+async function takeLock(state: string, runId: string): Promise<() => Promise<void>> {
+  const file = join(state, LOCK_FILE);
   try {
     const held = (JSON.parse(await readFile(file, "utf8")) as { pid?: number }).pid;
     if (typeof held === "number" && held !== process.pid && alive(held)) throw new Error(`Another crew (process ${held}) is running this night`);
   } catch (error) {
     if (error instanceof Error && error.message.startsWith("Another crew")) throw error;
   }
-  await writeFile(file, `${JSON.stringify({ pid: process.pid, runId: ctx.runId })}\n`);
+  await writeFile(file, `${JSON.stringify({ pid: process.pid, runId })}\n`);
   return () => rm(file, { force: true });
+}
+
+/**
+ * Omega's ledger lock, left behind when a crew is killed mid write. Omega's advice is to stop every
+ * writer, then move the lock aside. The crew lock means no other writer runs, so it is moved into the
+ * state folder for inspection, unless a live process still holds it.
+ */
+export async function setAsideLedgerLock(nightDir: string, out: (line: string) => void): Promise<boolean> {
+  const lock = join(nightDir, `${LEDGER_FILE}.lock`);
+  let text: string;
+  try {
+    text = await readFile(lock, "utf8");
+  } catch {
+    return false;
+  }
+  let holder: unknown;
+  try {
+    holder = (JSON.parse(text) as { pid?: unknown }).pid;
+  } catch {
+    holder = undefined;
+  }
+  if (typeof holder === "number" && holder !== process.pid && alive(holder)) throw new Error(`The ledger is locked by process ${String(holder)}, which is still running`);
+  await rename(lock, join(stateDir(nightDir), `ledger-lock-set-aside-${new Date().toISOString().replace(/[:.]/g, "-")}.json`));
+  out("Set aside the ledger lock a stopped crew left");
+  return true;
 }
 
 /** What the night has spent so far, from its receipts, so a restart keeps the budget. */
@@ -619,7 +644,6 @@ async function spentSoFar(ctx: Context): Promise<SpendSnapshot> {
 }
 
 async function withQueue<T>(ctx: Context, fn: (queue: BatchQueue, spend: SpendGuard) => Promise<T>): Promise<T> {
-  const release = await takeLock(ctx);
   const queue = BatchQueue.open(ctx.state);
   try {
     const recovered = queue.recoverAbandoned();
@@ -630,7 +654,6 @@ async function withQueue<T>(ctx: Context, fn: (queue: BatchQueue, spend: SpendGu
     return await fn(queue, new SpendGuard(ctx.config.budget, await spentSoFar(ctx)));
   } finally {
     queue.close();
-    await release();
   }
 }
 
@@ -757,10 +780,43 @@ export async function main(argv: readonly string[], io: NightIo): Promise<number
     io.out("Usage: npm run night -- (--scheduled | --trial <minutes> | --night <dir> (--plan <plan> [--batches 3] | --prs-only))");
     return 1;
   }
-  const config = io.config ?? (await loadConfig());
-  const scrub = scrubFromEnv(io.env);
   await mkdir(stateDir(nightDir), { recursive: true });
   const stamp = now().toISOString().replace(/[:.]/g, "-");
+  // The crew lock comes first, so nothing else writes this night while a stale ledger lock is cleared.
+  const release = await takeLock(stateDir(nightDir), `night-${stamp}`);
+  try {
+    await setAsideLedgerLock(nightDir, io.out);
+    return await runNight(io, {
+      env,
+      config: io.config ?? (await loadConfig()),
+      nightDir,
+      window,
+      planPath,
+      prsOnly,
+      batches: Number(flag(argv, "--batches") ?? 3),
+      stamp,
+      now,
+    });
+  } finally {
+    await release();
+  }
+}
+
+interface NightArgs {
+  readonly env: Env;
+  readonly config: PawlConfig;
+  readonly nightDir: string;
+  readonly window: NightWindow | undefined;
+  readonly planPath: string | undefined;
+  readonly prsOnly: boolean;
+  readonly batches: number;
+  readonly stamp: string;
+  readonly now: () => Date;
+}
+
+async function runNight(io: NightIo, args: NightArgs): Promise<number> {
+  const { env, config, nightDir, window, planPath, prsOnly, stamp, now } = args;
+  const scrub = scrubFromEnv(io.env);
   const ctx: Context = {
     io,
     env,
@@ -782,7 +838,7 @@ export async function main(argv: readonly string[], io: NightIo): Promise<number
   try {
     if (window !== undefined) await runScheduled(ctx, window);
     else {
-      if (!prsOnly && planPath !== undefined) await solveByHand(ctx, planPath, Number(flag(argv, "--batches") ?? 3));
+      if (!prsOnly && planPath !== undefined) await solveByHand(ctx, planPath, args.batches);
       await prStep(ctx);
     }
     const receipts = await readReceipts(nightDir);

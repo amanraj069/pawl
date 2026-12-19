@@ -7,6 +7,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { LEDGER_FILE, verifyLedgerFile } from "../src/ledger.ts";
 import { plural } from "../src/planner.ts";
 import { GitHubClient, keyOf } from "../src/prs.ts";
 import { BatchQueue, idempotencyKey } from "../src/queue.ts";
@@ -568,6 +569,14 @@ function leaseProblems(paths: RoundPaths): string[] {
   }
 }
 
+/** The ledger's hash chain must hold across the kill. */
+async function ledgerProblems(paths: RoundPaths): Promise<string[]> {
+  const night = nightDirIn(paths.runs);
+  if (night === null) return [];
+  const summary = await verifyLedgerFile(join(night, LEDGER_FILE));
+  return summary.chain.ok ? [] : ["the ledger chain is broken"];
+}
+
 function verdict(problems: readonly string[]): Verdict {
   return problems.length === 0 ? "pass" : "fail";
 }
@@ -575,7 +584,7 @@ function verdict(problems: readonly string[]): Verdict {
 export async function checkRound(paths: RoundPaths, point: KillPoint, killed: Snapshot | null, exitCode: number): Promise<RoundResult> {
   const end = await snapshot(paths);
   const unfinished = Object.entries(end.batches).filter(([, s]) => s.prNumber === null).map(([b]) => `${b} has no PR`);
-  const finished = [...(exitCode === 0 ? [] : [`the restarted crew exited with ${String(exitCode)}`]), ...unfinished];
+  const finished = [...(exitCode === 0 ? [] : [`the restarted crew exited with ${String(exitCode)}`]), ...unfinished, ...(await ledgerProblems(paths))];
   const before = killed ?? end;
   const rerun = rerunSteps(before, readCalls(paths).slice(before.calls));
   const dupes = duplicatePrs(readGitHub(paths));

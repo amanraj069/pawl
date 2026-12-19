@@ -13,7 +13,7 @@ import type { SolveOptions, SolveOutcome } from "../src/solver.ts";
 import { SolverError } from "../src/solver.ts";
 import { VerifierError } from "../src/verifier.ts";
 import type { Verification } from "../src/verifier.ts";
-import { main, type NightIo } from "../scripts/run-night.ts";
+import { main, setAsideLedgerLock, type NightIo } from "../scripts/run-night.ts";
 import { FakeGitHub, REPO, solveOutcome, TOKEN, verification } from "./fixtures.ts";
 
 const RULE = "typescript:S3358";
@@ -169,6 +169,23 @@ describe("run-night", () => {
     await writeFile(lock, "not json");
     expect(await main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "1"], s.io())).toBe(0);
     await expect(readFile(lock)).rejects.toThrow();
+  });
+
+  it("sets aside the ledger lock a killed crew left, and never one a live process holds", async () => {
+    const s = await setup();
+    await main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "1"], s.io());
+    const lock = join(s.night, "ledger.json.lock");
+    await writeFile(lock, JSON.stringify({ pid: 2_147_483_000, createdAt: "2026-12-19T03:00:00.000Z" }));
+    expect(await main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "1"], s.io())).toBe(0);
+    expect(s.lines).toContain("Set aside the ledger lock a stopped crew left");
+    expect((await readdir(join(s.night, ".state"))).filter((f) => f.startsWith("ledger-lock-set-aside-"))).toHaveLength(1);
+    await expect(readFile(lock)).rejects.toThrow();
+    expect(await setAsideLedgerLock(s.night, () => undefined)).toBe(false);
+
+    await writeFile(lock, "");
+    expect(await setAsideLedgerLock(s.night, () => undefined)).toBe(true);
+    await writeFile(lock, JSON.stringify({ pid: process.ppid }));
+    await expect(setAsideLedgerLock(s.night, () => undefined)).rejects.toThrow(`The ledger is locked by process ${String(process.ppid)}, which is still running`);
   });
 
   it("keeps what the night already spent when the crew restarts", async () => {
