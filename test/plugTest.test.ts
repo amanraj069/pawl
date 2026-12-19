@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { plugTestResultSchema, type PlugTestResult } from "../src/site.ts";
 import {
   analysisVerdict,
   atPoint,
@@ -154,6 +155,18 @@ describe("main", () => {
     expect(seen).toEqual([...KILL_POINTS, ...KILL_POINTS]);
     expect(lines[0]).toContain("labelled test doubles");
     expect(lines.at(-1)).toBe("2 clean runs in a row");
+  });
+
+  it("saves a result the dashboard can read", async () => {
+    const saved: PlugTestResult[] = [];
+    const round = (point: RoundResult["point"]): Promise<RoundResult> =>
+      Promise.resolve(point === "random" ? { ...passed(point), noRerun: "fail", problems: ["Tirion ran again"] } : passed(point));
+    const now = () => new Date("2026-12-19T10:00:00.000Z");
+    expect(await main(["--times", "3"], { out: () => undefined, round, now, save: (r) => { saved.push(r); return Promise.resolve(); } })).toBe(1);
+    const result = plugTestResultSchema.parse(saved[0]);
+    expect(result).toMatchObject({ mode: "quick", runsAsked: 3, cleanRuns: 0, passed: false, startedAt: "2026-12-19T10:00:00.000Z" });
+    expect(result.runs).toHaveLength(1);
+    expect(result.runs[0]?.rounds.map((r) => r.point)).toEqual([...KILL_POINTS]);
   });
 
   it("stops at the first failed run and says why", async () => {

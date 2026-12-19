@@ -7,12 +7,14 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { writeFileAtomic } from "../src/atomicFile.ts";
 import { LEDGER_FILE, verifyLedgerFile } from "../src/ledger.ts";
 import { plural } from "../src/planner.ts";
 import { GitHubClient, keyOf } from "../src/prs.ts";
 import { BatchQueue, idempotencyKey } from "../src/queue.ts";
 import { readReceipts } from "../src/receipts.ts";
 import { stateDir } from "../src/scrub.ts";
+import { PLUG_TEST_FILE, type PlugTestResult } from "../src/site.ts";
 import { SonarApiError, type AnalysisTask, type SonarIssue, type SonarSource } from "../src/sonar/client.ts";
 import type { SolveOptions, SolveOutcome } from "../src/solver.ts";
 import { resumableScan, verifyBatch, type SavedAnalysis, type Verification } from "../src/verifier.ts";
@@ -702,6 +704,20 @@ export async function runRound(point: KillPoint): Promise<RoundResult> {
 export interface PlugIo {
   readonly out: (line: string) => void;
   readonly round?: (point: KillPoint) => Promise<RoundResult>;
+  /** Saves the result for the dashboard. Left out in tests. */
+  readonly save?: (result: PlugTestResult) => Promise<void>;
+  readonly now?: () => Date;
+}
+
+const DOUBLES = ["Tirion", "SonarQube", "GitHub"];
+
+/** Kills the crew once at every point and prints the pass table. */
+async function oneRun(io: PlugIo, run: number, rounds: number): Promise<RoundResult[]> {
+  const results: RoundResult[] = [];
+  for (const point of KILL_POINTS) results.push(await (io.round ?? runRound)(point));
+  io.out(`\nRun ${String(run)} of ${String(rounds)}\n${passTable(results)}`);
+  for (const r of results) for (const p of r.problems) io.out(`* ${r.point}: ${p}`);
+  return results;
 }
 
 export async function main(argv: readonly string[], io: PlugIo): Promise<number> {
@@ -714,20 +730,21 @@ export async function main(argv: readonly string[], io: PlugIo): Promise<number>
   const times = Number(argv[argv.indexOf("--times") + 1] ?? 1);
   const rounds = argv.includes("--times") && Number.isInteger(times) && times > 0 ? times : 1;
   io.out("Quick mode: Tirion, SonarQube and GitHub are labelled test doubles. The crew, its queue, checkpoints and verifier are real.");
+  const now = io.now ?? (() => new Date());
+  const startedAt = now().toISOString();
+  const runs: PlugTestResult["runs"] = [];
   let clean = 0;
-  for (let run = 1; run <= rounds; run += 1) {
-    const results: RoundResult[] = [];
-    for (const point of KILL_POINTS) results.push(await (io.round ?? runRound)(point));
-    io.out(`\nRun ${String(run)} of ${String(rounds)}\n${passTable(results)}`);
-    for (const r of results) for (const p of r.problems) io.out(`* ${r.point}: ${p}`);
-    if (!results.every(roundPassed)) {
-      io.out(`Run ${String(run)} failed after ${plural(clean, "clean run")} in a row`);
-      return 1;
-    }
-    clean += 1;
+  let failed = false;
+  for (let run = 1; run <= rounds && !failed; run += 1) {
+    const results = await oneRun(io, run, rounds);
+    runs.push({ run, rounds: results.map((r) => ({ ...r, problems: [...r.problems] })) });
+    failed = !results.every(roundPassed);
+    if (failed) io.out(`Run ${String(run)} failed after ${plural(clean, "clean run")} in a row`);
+    else clean += 1;
   }
-  io.out(`${plural(clean, "clean run")} in a row`);
-  return 0;
+  if (!failed) io.out(`${plural(clean, "clean run")} in a row`);
+  await io.save?.({ mode: "quick", doubles: DOUBLES, startedAt, finishedAt: now().toISOString(), runsAsked: rounds, cleanRuns: clean, passed: !failed, runs });
+  return failed ? 1 : 0;
 }
 
 function isEntryPoint(): boolean {
@@ -736,5 +753,11 @@ function isEntryPoint(): boolean {
 }
 
 if (isEntryPoint()) {
-  process.exitCode = await main(process.argv.slice(2), { out: (line) => { console.log(line); } });
+  process.exitCode = await main(process.argv.slice(2), {
+    out: (line) => { console.log(line); },
+    save: async (result) => {
+      await writeFileAtomic(PLUG_TEST_FILE, `${JSON.stringify(result, null, 2)}\n`);
+      console.log(`Saved the result to ${PLUG_TEST_FILE}`);
+    },
+  });
 }
