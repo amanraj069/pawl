@@ -204,7 +204,7 @@ describe("GitHubClient errors", () => {
     const error = await client.findOpenPr("k").catch((e: unknown) => e);
     expect(error).toBeInstanceOf(GitHubError);
     expect((error as GitHubError).status).toBe(403);
-    expect((error as Error).message).toContain("GitHub GET /repos/owner/target/pulls");
+    expect((error as Error).message).toContain(`GitHub GET /repos/${REPO}/pulls`);
     expect((error as Error).message).toContain("<redacted>");
     expect((error as Error).message).not.toContain(TOKEN);
   });

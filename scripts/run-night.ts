@@ -1,19 +1,28 @@
-// Runs real batches end to end: solve, verify, receipt, PR. With --prs-only it reruns just the PR step.
+// Runs the crew: solve, verify, receipt and PR for each batch, then the morning report.
+//   --scheduled                the real night, 23:00 to 07:00 IST, in runs/<morning date>
+//   --trial <minutes>          a supervised trial window that starts now
+//   --night <dir> --plan <p>   a few batches by hand, with --batches N
+//   --night <dir> --prs-only   reruns only the PR step
 import { realpathSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { loadConfig, type PawlConfig } from "../src/config.ts";
+import { canFix, demoteForFailedCheck, ensureRule, LADDER_FILE, loadLadder, movesBetween, reviewBetweenNights, saveLadder, stateOf, trustFor, type Ladder } from "../src/ladder.ts";
 import { Ledger, LEDGER_FILE } from "../src/ledger.ts";
 import { PLAN_FILE, plural } from "../src/planner.ts";
-import { GitHubClient, openBatchPr, type FileChange, type OpenPrResult } from "../src/prs.ts";
+import { GitHubClient, openBatchPr, repoSlug, type FileChange, type OpenPrResult } from "../src/prs.ts";
 import { BatchQueue, jobsFromPlan, type BatchJob } from "../src/queue.ts";
-import { buildReceipt, readReceipts, writeReceipt, type Receipt } from "../src/receipts.ts";
+import { buildReceipt, readReceipts, receiptPath, writeReceipt, type Receipt } from "../src/receipts.ts";
+import { buildReport, publishReport, writeReportFile } from "../src/reporter.ts";
+import { nightWindowFor, runWindow, trialWindow, type NightWindow, type StepResult, type WindowSummary } from "../src/scheduler.ts";
+import { scrubFromEnv, stateDir, type Scrub } from "../src/scrub.ts";
 import { WebApiSource, type SonarSource } from "../src/sonar/client.ts";
 import { removeWorktree, SolverError, solveBatch, vortexSettingsFromEnv, type SolveOptions, type SolveOutcome } from "../src/solver.ts";
 import { defaultPorts, verifyBatch, VerifierError, withBaseCheckout, withNodeOnPath, type Verification } from "../src/verifier.ts";
 import { BudgetExceededError, SpendGuard, ToolFirewall } from "../src/workflow.ts";
+import { main as planMain } from "./plan.ts";
 
 const REQUIRED = [
   "TARGET_APP_PATH",
@@ -28,6 +37,8 @@ type Env = Record<(typeof REQUIRED)[number], string>;
 
 const BASE_BRANCH = "main";
 const CHANGES_FILE = "changes.json";
+/** Batch files copied into the committed night folder, with the target's name scrubbed. */
+const PUBLIC_FILES = ["diff.patch", "outcome.json", "vortex.json", "stream.jsonl", "stderr.txt"] as const;
 
 const changesSchema = z.strictObject({
   baseSha: z.string(),
@@ -52,12 +63,17 @@ export interface NightIo {
   readonly out: (line: string) => void;
   readonly env: NodeJS.ProcessEnv;
   readonly now?: () => Date;
+  readonly sleep?: (ms: number) => Promise<void>;
+  readonly ladderPath?: string;
   /** Fakes for the outside systems in tests. */
   readonly solve?: (options: SolveOptions) => Promise<SolveOutcome>;
   readonly verify?: (job: BatchJob, solve: SolveOutcome, patch: string, config: PawlConfig) => Promise<Verification>;
   readonly github?: GitHubClient;
+  readonly reportGithub?: GitHubClient;
   readonly local?: SonarSource;
   readonly cleanup?: (repo: string, solve: SolveOutcome) => Promise<void>;
+  readonly plan?: (nightDir: string) => Promise<void>;
+  readonly config?: PawlConfig;
 }
 
 function flag(argv: readonly string[], name: string): string | undefined {
@@ -65,24 +81,52 @@ function flag(argv: readonly string[], name: string): string | undefined {
   return at === -1 ? undefined : argv[at + 1];
 }
 
-function batchDir(nightDir: string, batch: string): string {
-  return join(nightDir, "batches", batch);
-}
-
-async function readChanges(nightDir: string, batch: string): Promise<Changes> {
-  return changesSchema.parse(JSON.parse(await readFile(join(batchDir(nightDir, batch), CHANGES_FILE), "utf8")));
-}
-
 interface Context {
   readonly io: NightIo;
   readonly env: Env;
   readonly config: PawlConfig;
   readonly nightDir: string;
+  readonly state: string;
   readonly runId: string;
   readonly ledger: Ledger;
   readonly firewall: ToolFirewall;
   readonly local: SonarSource;
   readonly github: GitHubClient;
+  readonly scrub: Scrub;
+  readonly ladderPath: string;
+  readonly now: () => Date;
+  readonly budget: BudgetState;
+}
+
+/** What the night's budget allows from here on. */
+interface BudgetState {
+  /** The largest real batch cost tonight, the estimate for the next batch. */
+  estimate: number;
+  /** Rules whose budget is spent, with the reason. */
+  readonly spentRules: Map<string, string>;
+  /** Set once the night's budget is spent. */
+  night: string | null;
+}
+
+/** Raw outputs of a batch, kept out of git. */
+function rawDir(ctx: Context, batch: string): string {
+  return join(ctx.state, "batches", batch);
+}
+
+/** The evidence of a batch that is committed. */
+function publicDir(ctx: Context, batch: string): string {
+  return join(ctx.nightDir, "batches", batch);
+}
+
+async function exists(path: string): Promise<boolean> {
+  return readFile(path).then(
+    () => true,
+    () => false,
+  );
+}
+
+async function readChanges(ctx: Context, batch: string): Promise<Changes> {
+  return changesSchema.parse(JSON.parse(await readFile(join(rawDir(ctx, batch), CHANGES_FILE), "utf8")));
 }
 
 function realVerify(ctx: Context): NonNullable<NightIo["verify"]> {
@@ -103,7 +147,7 @@ function realVerify(ctx: Context): NonNullable<NightIo["verify"]> {
         ports: defaultPorts({
           env: withNodeOnPath(ctx.io.env),
           sonar: { source: ctx.local, hostUrl: ctx.env.SONAR_LOCAL_URL, token: ctx.env.SONAR_LOCAL_TOKEN, project: ctx.env.SONAR_LOCAL_VERIFY_PROJECT_KEY },
-          stateDir: batchDir(ctx.nightDir, job.batchId),
+          stateDir: rawDir(ctx, job.batchId),
         }),
       }),
     );
@@ -121,12 +165,69 @@ async function saveChanges(ctx: Context, job: BatchJob, solve: SolveOutcome): Pr
     files.push({ path, content });
   }
   const changes: Changes = { baseSha: solve.worktree.baseSha, ruleName: job.ruleName, notes: solve.finalText, files };
-  await writeFile(join(batchDir(ctx.nightDir, job.batchId), CHANGES_FILE), `${JSON.stringify(changes, null, 2)}\n`);
+  await writeFile(join(rawDir(ctx, job.batchId), CHANGES_FILE), `${JSON.stringify(changes, null, 2)}\n`);
+}
+
+/** Copies the batch's evidence into the night folder with the target's name scrubbed. */
+async function publishEvidence(ctx: Context, batch: string): Promise<void> {
+  const to = publicDir(ctx, batch);
+  await mkdir(to, { recursive: true });
+  for (const name of PUBLIC_FILES) {
+    const text = await readFile(join(rawDir(ctx, batch), name), "utf8").catch(() => null);
+    if (text !== null) await writeFile(join(to, name), ctx.scrub(text));
+  }
+}
+
+async function updateLadder(ctx: Context, change: (ladder: Ladder) => Ladder): Promise<Ladder> {
+  const before = await loadLadder(ctx.ladderPath);
+  const after = change(before);
+  if (after !== before) await saveLadder(ctx.ladderPath, after);
+  return after;
+}
+
+/** Records a budget limit. A spent rule gets no more batches tonight, a spent night gets no more work. */
+async function noteLimit(ctx: Context, job: BatchJob, error: BudgetExceededError): Promise<void> {
+  const message = error.message;
+  if (error.scope === "night") ctx.budget.night = message;
+  else ctx.budget.spentRules.set(job.rule, message);
+  await ctx.ledger.log("budget.limit", ctx.runId, { batch: job.batchId, rule: job.rule, scope: error.scope, reason: message });
+  ctx.io.out(`${job.batchId}: budget limit, ${message}`);
+}
+
+/** The cost is already spent when Tirion finishes, so a batch over the limit still finishes its checks. */
+async function chargeBatch(ctx: Context, spend: SpendGuard, job: BatchJob, usd: number): Promise<void> {
+  ctx.budget.estimate = Math.max(ctx.budget.estimate, usd);
+  try {
+    spend.charge(job.rule, usd);
+  } catch (error) {
+    if (!(error instanceof BudgetExceededError)) throw error;
+    await noteLimit(ctx, job, error);
+  }
+}
+
+/** Checks the next batch against the budget before Tirion runs, using the largest cost seen tonight. */
+async function fitsBudget(ctx: Context, spend: SpendGuard, job: BatchJob): Promise<boolean> {
+  if (ctx.budget.estimate === 0) return true;
+  try {
+    new SpendGuard(ctx.config.budget, spend.snapshot()).charge(job.rule, ctx.budget.estimate);
+    return true;
+  } catch (error) {
+    if (!(error instanceof BudgetExceededError)) throw error;
+    await noteLimit(ctx, job, error);
+    return false;
+  }
+}
+
+/** Why no new batch may start, or null when one may. */
+async function stopReason(ctx: Context): Promise<string | null> {
+  if (ctx.budget.night !== null) return `the night budget was spent: ${ctx.budget.night}`;
+  const accepted = (await readReceipts(ctx.nightDir)).filter((r) => r.verdict === "accepted").length;
+  return accepted >= ctx.config.maxPrsPerNight ? `the PR cap of ${ctx.config.maxPrsPerNight} was reached` : null;
 }
 
 /** One batch from lease to receipt. Worktrees are always removed. */
 async function runBatch(ctx: Context, job: BatchJob, spend: SpendGuard): Promise<Receipt> {
-  const outDir = batchDir(ctx.nightDir, job.batchId);
+  const outDir = rawDir(ctx, job.batchId);
   await mkdir(outDir, { recursive: true });
   const files = new Set(job.files);
   const issues = (await ctx.local.searchIssues(ctx.env.SONAR_LOCAL_PROJECT_KEY, { rules: [job.rule] })).filter((i) => files.has(i.file));
@@ -144,16 +245,21 @@ async function runBatch(ctx: Context, job: BatchJob, spend: SpendGuard): Promise
     keepWorktree: true,
   });
   try {
-    spend.charge(job.rule, solve.costUsd ?? 0);
+    await chargeBatch(ctx, spend, job, solve.costUsd ?? 0);
     let verification: Verification | null = null;
     if (solve.verdict === "fixed") {
       const patch = await readFile(join(outDir, "diff.patch"), "utf8");
       verification = await (ctx.io.verify ?? realVerify(ctx))(job, solve, patch, ctx.config);
       if (verification.accepted) await saveChanges(ctx, job, solve);
-      else await ctx.ledger.log("refusal", ctx.runId, { batch: job.batchId, rule: job.rule, reason: verification.reason ?? "" });
+      else {
+        const reason = verification.reason ?? "a check failed";
+        await ctx.ledger.log("refusal", ctx.runId, { batch: job.batchId, rule: job.rule, reason });
+        await updateLadder(ctx, (l) => demoteForFailedCheck(l, job.rule, receiptPath(ctx.nightDir, job.batchId), reason, ctx.now()));
+      }
     }
-    const receipt = buildReceipt({ solve, verification, omegaRunId: ctx.runId, ...(ctx.io.now === undefined ? {} : { now: ctx.io.now }) });
-    await writeReceipt(ctx.nightDir, receipt);
+    const receipt = buildReceipt({ solve, verification, omegaRunId: ctx.runId, now: ctx.now });
+    await writeReceipt(ctx.nightDir, receipt, ctx.scrub);
+    await publishEvidence(ctx, job.batchId);
     return receipt;
   } finally {
     await (ctx.io.cleanup ?? ((repo, s) => removeWorktree(repo, s.worktree)))(ctx.env.TARGET_APP_PATH, solve);
@@ -161,11 +267,11 @@ async function runBatch(ctx: Context, job: BatchJob, spend: SpendGuard): Promise
 }
 
 async function prStep(ctx: Context): Promise<OpenPrResult[]> {
+  const ladder = await loadLadder(ctx.ladderPath);
   const results: OpenPrResult[] = [];
   for (const receipt of await readReceipts(ctx.nightDir)) {
     if (receipt.verdict !== "accepted") continue;
-    const changes = await readChanges(ctx.nightDir, receipt.batch);
-    // Every rule is on probation until the trust ladder moves it.
+    const changes = await readChanges(ctx, receipt.batch);
     const result = await openBatchPr({
       client: ctx.github,
       receipt,
@@ -174,88 +280,222 @@ async function prStep(ctx: Context): Promise<OpenPrResult[]> {
       files: changes.files,
       baseSha: changes.baseSha,
       baseBranch: BASE_BRANCH,
-      trust: "probation",
+      trust: trustFor(stateOf(ladder, receipt.rule)),
       firewall: ctx.firewall,
       ledger: ctx.ledger,
     });
-    if (receipt.prUrl !== result.pr.url) await writeReceipt(ctx.nightDir, { ...receipt, prUrl: result.pr.url });
-    ctx.io.out(`${receipt.batch}: PR ${result.status === "created" ? "opened" : "already open, none made"} ${result.pr.url}`);
+    if (receipt.prNumber !== result.pr.number) await writeReceipt(ctx.nightDir, { ...receipt, prNumber: result.pr.number }, ctx.scrub);
+    ctx.io.out(`${receipt.batch}: target app PR #${result.pr.number} ${result.status === "created" ? "opened" : "already open, none made"}`);
     results.push(result);
   }
   return results;
 }
 
-async function solveAll(ctx: Context, planPath: string, count: number): Promise<void> {
-  const file = planPath.endsWith(".json") ? planPath : join(planPath, PLAN_FILE);
-  const jobs = jobsFromPlan(planSchema.parse(JSON.parse(await readFile(file, "utf8"))));
-  const queue = BatchQueue.open(ctx.nightDir);
-  const spend = new SpendGuard(ctx.config.budget);
+async function readPlanJobs(planPath: string): Promise<BatchJob[]> {
+  let file = planPath;
+  if (!planPath.endsWith(".json")) {
+    // Prefer the raw plan. The copy in the night folder has the target's name scrubbed from its paths.
+    const raw = join(stateDir(planPath), PLAN_FILE);
+    file = (await exists(raw)) ? raw : join(planPath, PLAN_FILE);
+  }
+  return jobsFromPlan(planSchema.parse(JSON.parse(await readFile(file, "utf8"))));
+}
+
+/** Why a batch gets no work tonight, or null when it may run. */
+async function skipReason(ctx: Context, job: BatchJob): Promise<string | null> {
+  const state = stateOf(await loadLadder(ctx.ladderPath), job.rule);
+  if (!canFix(state)) return `${job.rule} is ${state}`;
+  if (ctx.budget.spentRules.has(job.rule)) return `the budget for ${job.rule} is spent`;
+  // Fixed on an earlier night and still waiting for review: never solve it twice.
+  const open = await ctx.github.findOpenPr(job.idempotencyKey);
+  return open === undefined ? null : `target app PR #${open.number} is already open for it`;
+}
+
+/** Leases and runs one batch. Says whether there is more to do. */
+async function step(ctx: Context, queue: BatchQueue, spend: SpendGuard): Promise<StepResult> {
+  const stop = await stopReason(ctx);
+  if (stop !== null) return { more: false, reason: stop };
+  const lease = queue.lease(ctx.runId);
+  if (lease === undefined) return { more: false, reason: "no batch was left in the queue" };
+  const { job } = lease;
+  const skip = await skipReason(ctx, job);
+  if (skip !== null) {
+    queue.complete(lease.leaseId, { verdict: "skipped", reason: skip });
+    ctx.io.out(`${job.batchId}: skipped, ${skip}`);
+    return { more: true };
+  }
+  if (!(await fitsBudget(ctx, spend, job))) {
+    // A rule over budget is skipped. A night over budget leaves the batch queued and stops.
+    if (ctx.budget.night === null) queue.complete(lease.leaseId, { verdict: "skipped", reason: ctx.budget.spentRules.get(job.rule) ?? "" });
+    else queue.fail(lease.leaseId, ctx.budget.night, true);
+    return { more: true };
+  }
+  ctx.io.out(`${job.batchId}: solving ${job.rule} in ${plural(job.files.length, "file")}`);
   try {
-    queue.enqueue(jobs);
-    for (let done = 0; done < count; done += 1) {
-      const lease = queue.lease(ctx.runId);
-      if (lease === undefined) break;
-      const { job } = lease;
-      ctx.io.out(`${job.batchId}: solving ${job.rule} in ${plural(job.files.length, "file")}`);
-      try {
-        const receipt = await runBatch(ctx, job, spend);
-        queue.complete(lease.leaseId, { verdict: receipt.verdict, reason: receipt.reason ?? "" });
-        const why = receipt.reason === null ? "" : `, ${receipt.reason}`;
-        ctx.io.out(`${job.batchId}: ${receipt.verdict}${why}`);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        if (error instanceof BudgetExceededError) {
-          queue.fail(lease.leaseId, message, false);
-          await ctx.ledger.log("budget.limit", ctx.runId, { batch: job.batchId, reason: message });
-          ctx.io.out(`${job.batchId}: stopped, ${message}`);
-          break;
-        }
-        queue.fail(lease.leaseId, message, error instanceof SolverError || error instanceof VerifierError);
-        ctx.io.out(`${job.batchId}: error, ${message}`);
-      }
-    }
+    const receipt = await runBatch(ctx, job, spend);
+    queue.complete(lease.leaseId, { verdict: receipt.verdict, reason: receipt.reason ?? "" });
+    const why = receipt.reason === null ? "" : `, ${ctx.scrub(receipt.reason)}`;
+    ctx.io.out(`${job.batchId}: ${receipt.verdict}${why}`);
+    if (receipt.verdict === "accepted") await prStep(ctx);
+    return { more: true };
+  } catch (error) {
+    const message = ctx.scrub(error instanceof Error ? error.message : String(error));
+    queue.fail(lease.leaseId, message, error instanceof SolverError || error instanceof VerifierError);
+    ctx.io.out(`${job.batchId}: error, ${message}`);
+    return { more: true };
+  }
+}
+
+async function withQueue<T>(ctx: Context, fn: (queue: BatchQueue, spend: SpendGuard) => Promise<T>): Promise<T> {
+  const queue = BatchQueue.open(ctx.state);
+  try {
+    return await fn(queue, new SpendGuard(ctx.config.budget));
   } finally {
     queue.close();
   }
 }
 
+async function enqueuePlan(ctx: Context, queue: BatchQueue, planPath: string): Promise<void> {
+  const jobs = await readPlanJobs(planPath);
+  await updateLadder(ctx, (l) => jobs.reduce((acc, j) => ensureRule(acc, j.rule, ctx.now()), l));
+  queue.enqueue(jobs);
+}
+
+async function solveByHand(ctx: Context, planPath: string, count: number): Promise<void> {
+  await withQueue(ctx, async (queue, spend) => {
+    await enqueuePlan(ctx, queue, planPath);
+    for (let done = 0; done < count; done += 1) {
+      if (!(await step(ctx, queue, spend)).more) break;
+    }
+  });
+}
+
+async function report(ctx: Context, window: NightWindow, summary: WindowSummary): Promise<void> {
+  const reportRepo = (ctx.io.env.REPORT_REPO ?? "").trim();
+  const ladder = await loadLadder(ctx.ladderPath);
+  const built = buildReport({
+    window,
+    summary,
+    receipts: await readReceipts(ctx.nightDir),
+    ladder,
+    moves: movesBetween(ladder, new Date(summary.openedAt), new Date(summary.closedAt)),
+    ledger: await ctx.ledger.entries(),
+    reportRepo: repoSlug(reportRepo),
+    prCap: ctx.config.maxPrsPerNight,
+  });
+  const clean = { title: ctx.scrub(built.title), markdown: ctx.scrub(built.markdown), phone: ctx.scrub(built.phone) };
+  await writeReportFile(ctx.nightDir, clean);
+  const client = ctx.io.reportGithub ?? new GitHubClient({ token: ctx.env.GITHUB_TOKEN, repo: reportRepo });
+  const published = await publishReport({
+    client,
+    night: window.name,
+    report: clean,
+    firewall: ctx.firewall,
+    recordDecision: (d) => ctx.ledger.recordDecision(d),
+  });
+  ctx.io.out(`Morning report ${published.status}: ${published.url}`);
+  ctx.io.out(clean.phone.replace("<issue link>", published.url));
+}
+
+async function planOrThrow(ctx: Context, nightDir: string): Promise<void> {
+  const code = await planMain(["--write", nightDir], { out: ctx.io.out, env: ctx.io.env });
+  if (code !== 0) throw new Error(`Planning the night failed with exit code ${code}`);
+}
+
+async function runScheduled(ctx: Context, window: NightWindow): Promise<void> {
+  await withQueue(ctx, async (queue, spend) => {
+    await runWindow({
+      window,
+      now: ctx.now,
+      // A real night never reports before 07:00, so nothing asks a human for input inside the window.
+      holdUntilClose: !window.trial,
+      ...(ctx.io.sleep === undefined ? {} : { sleep: ctx.io.sleep }),
+      beforeWindow: async () => {
+        const result = reviewBetweenNights(await loadLadder(ctx.ladderPath), ctx.now());
+        if (result.moves.length > 0) await saveLadder(ctx.ladderPath, result.ladder);
+        for (const m of result.moves) ctx.io.out(`${m.rule} moved to ${m.to}: ${m.reason}`);
+      },
+      open: async () => {
+        // A restart inside the window keeps the plan it made, so finished work is never redone.
+        if (await exists(join(ctx.state, PLAN_FILE))) await ctx.ledger.log("run.resumed", ctx.runId, { night: window.name });
+        else await (ctx.io.plan ?? ((dir) => planOrThrow(ctx, dir)))(ctx.nightDir);
+        await enqueuePlan(ctx, queue, ctx.nightDir);
+      },
+      step: () => step(ctx, queue, spend),
+      close: async (summary) => {
+        await prStep(ctx);
+        await report(ctx, window, summary);
+      },
+      log: async (event, details) => {
+        await ctx.ledger.log("step.completed", ctx.runId, { step: event, ...details });
+      },
+    });
+  });
+}
+
+function windowFromArgs(argv: readonly string[], now: Date): NightWindow | undefined {
+  const trial = flag(argv, "--trial");
+  if (trial !== undefined) return trialWindow(now, Number(trial));
+  return argv.includes("--scheduled") ? nightWindowFor(now) : undefined;
+}
+
+/** The night folder, or undefined when the arguments do not make sense. */
+function nightDirFrom(argv: readonly string[], window: NightWindow | undefined): string | undefined {
+  if (window !== undefined) return join(flag(argv, "--runs") ?? "runs", window.name);
+  const byHand = argv.includes("--prs-only") || flag(argv, "--plan") !== undefined;
+  return byHand ? flag(argv, "--night") : undefined;
+}
+
 export async function main(argv: readonly string[], io: NightIo): Promise<number> {
-  const missing = REQUIRED.filter((key) => (io.env[key] ?? "").trim() === "");
+  const now = io.now ?? (() => new Date());
+  const window = windowFromArgs(argv, now());
+  const needs = window === undefined ? REQUIRED : [...REQUIRED, "REPORT_REPO" as const];
+  const missing = needs.filter((key) => (io.env[key] ?? "").trim() === "");
   if (missing.length > 0) {
     io.out(`Missing settings in .env: ${missing.join(", ")}`);
     return 1;
   }
   const env = Object.fromEntries(REQUIRED.map((key) => [key, (io.env[key] ?? "").trim()])) as Env;
-  const nightDir = flag(argv, "--night");
+  const nightDir = nightDirFrom(argv, window);
   const planPath = flag(argv, "--plan");
   const prsOnly = argv.includes("--prs-only");
-  if (nightDir === undefined || (!prsOnly && planPath === undefined)) {
-    io.out("Usage: npm run night -- --night <night folder> (--plan <plan> [--batches 3] | --prs-only)");
+  if (nightDir === undefined) {
+    io.out("Usage: npm run night -- (--scheduled | --trial <minutes> | --night <dir> (--plan <plan> [--batches 3] | --prs-only))");
     return 1;
   }
-  const count = Number(flag(argv, "--batches") ?? 3);
-  const stamp = (io.now?.() ?? new Date()).toISOString().replace(/[:.]/g, "-");
-  const config = await loadConfig();
-  await mkdir(nightDir, { recursive: true });
+  const config = io.config ?? (await loadConfig());
+  const scrub = scrubFromEnv(io.env);
+  await mkdir(stateDir(nightDir), { recursive: true });
+  const stamp = now().toISOString().replace(/[:.]/g, "-");
   const ctx: Context = {
     io,
     env,
     config,
     nightDir,
+    state: stateDir(nightDir),
     runId: `night-${stamp}`,
-    ledger: new Ledger(join(nightDir, LEDGER_FILE)),
+    ledger: new Ledger(join(nightDir, LEDGER_FILE), { scrub, now }),
     firewall: new ToolFirewall(config.toolFirewall),
     local: io.local ?? new WebApiSource({ name: "local SonarQube", baseUrl: env.SONAR_LOCAL_URL, token: env.SONAR_LOCAL_TOKEN }),
     github: io.github ?? new GitHubClient({ token: env.GITHUB_TOKEN, repo: env.TARGET_REPO }),
+    scrub,
+    ladderPath: io.ladderPath ?? LADDER_FILE,
+    now,
+    budget: { estimate: 0, spentRules: new Map(), night: null },
   };
-  await ctx.ledger.log(prsOnly ? "run.resumed" : "run.started", ctx.runId, { step: prsOnly ? "prs" : "all" });
+  const mode = window === undefined ? { step: prsOnly ? "prs" : "all" } : { step: "window", night: window.name };
+  await ctx.ledger.log(prsOnly ? "run.resumed" : "run.started", ctx.runId, mode);
   try {
-    if (!prsOnly && planPath !== undefined) await solveAll(ctx, planPath, count);
-    const prs = await prStep(ctx);
+    if (window !== undefined) await runScheduled(ctx, window);
+    else {
+      if (!prsOnly && planPath !== undefined) await solveByHand(ctx, planPath, Number(flag(argv, "--batches") ?? 3));
+      await prStep(ctx);
+    }
     const receipts = await readReceipts(nightDir);
-    const accepted = receipts.filter((r) => r.verdict === "accepted").length;
-    io.out(`${plural(receipts.length, "receipt")}, ${accepted} accepted, ${plural(prs.filter((p) => p.status === "created").length, "PR")} opened`);
-    await ctx.ledger.log("run.completed", ctx.runId, { receipts: receipts.length, accepted });
+    const accepted = receipts.filter((r) => r.verdict === "accepted");
+    const opened = accepted.filter((r) => r.prNumber !== null).length;
+    io.out(`${plural(receipts.length, "receipt")}, ${accepted.length} accepted, ${plural(opened, "PR")} open`);
+    await ctx.ledger.log("run.completed", ctx.runId, { receipts: receipts.length, accepted: accepted.length });
     return 0;
   } catch (error) {
     await ctx.ledger.log("run.failed", ctx.runId, { reason: error instanceof Error ? error.message : String(error) });

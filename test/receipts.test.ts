@@ -22,7 +22,7 @@ describe("buildReceipt", () => {
       sonarTaskIds: { before: "task-b", after: "task-a" },
       violations: { before: 5, after: 0 },
       prGate: "pending",
-      prUrl: null,
+      prNumber: null,
       omegaRunId: "night-1",
       verifiedTreeRunId: "night-1:S3358-01",
       observeTraceId: null,

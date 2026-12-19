@@ -123,11 +123,14 @@ describe("SpendGuard", () => {
     expect(() => { guard.charge("S2259", 1); }).toThrow(BudgetExceededError);
     expect(() => { guard.charge("S2259", 1); }).toThrow("rule S2259");
     expect(guard.snapshot().nightUsd).toBe(1.5);
+    const error = (() => { try { guard.charge("S2259", 1); } catch (e) { return e; } return null; })();
+    expect((error as BudgetExceededError).scope).toBe("rule");
   });
 
   it("blocks a cost that would break the night budget", () => {
     const guard = new SpendGuard(CONFIG.budget, { nightUsd: 7.5, byRule: {} });
     expect(() => { guard.charge("S1", 1); }).toThrow("Budget limit hit for the night");
+    expect(new BudgetExceededError("x", { status: "blocked" } as never).scope).toBe("night");
   });
 
   it("rejects negative or invalid costs", () => {

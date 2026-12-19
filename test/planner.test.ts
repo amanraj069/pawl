@@ -350,6 +350,15 @@ describe("plan script", () => {
     const r = run(["--write", dir]);
     await expect(r.done).resolves.toBe(0);
     expect(r.lines.at(-1)).toBe(`Plan written to ${join(dir, "plan.json")}`);
+    const raw = await readFile(join(dir, ".state", "plan.json"), "utf8");
+    expect(JSON.parse(raw)).toEqual(JSON.parse(await readFile(join(dir, "plan.json"), "utf8")));
+  });
+
+  it("scrubs the target's name from the plan it writes", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "pawl-plan-"));
+    const plan = { night: "n", backlogProject: "owner_MoonBase" } as unknown as Parameters<typeof writePlan>[0];
+    await writePlan(plan, dir, (text) => text.replaceAll("MoonBase", "target-app"));
+    expect(await readFile(join(dir, "plan.json"), "utf8")).toContain('"backlogProject": "owner_target-app"');
   });
 
   it("needs a folder after --write", async () => {

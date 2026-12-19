@@ -39,6 +39,8 @@ const LOG_POLICY: OmegaAccessPolicy = {
 
 export interface LedgerOptions {
   readonly now?: () => Date;
+  /** Applied to every entry before it is hashed, to keep names out of a log that is committed. */
+  readonly scrub?: (text: string) => string;
 }
 
 /** Hash chained run log on top of Omega's file audit ledger. */
@@ -46,11 +48,17 @@ export class Ledger {
   readonly filePath: string;
   private readonly store: FileOmegaAuditLogStore;
   private readonly now: () => Date;
+  private readonly scrub: (text: string) => string;
 
   constructor(filePath: string, options: LedgerOptions = {}) {
     this.filePath = filePath;
     this.store = new FileOmegaAuditLogStore(filePath);
     this.now = options.now ?? (() => new Date());
+    this.scrub = options.scrub ?? ((text) => text);
+  }
+
+  private clean<T>(value: T): T {
+    return JSON.parse(this.scrub(JSON.stringify(value))) as T;
   }
 
   /** Writes one crew event for a run. */
@@ -65,7 +73,7 @@ export class Ledger {
 
   /** Writes a firewall decision that was already made by Omega. */
   async recordDecision(authorization: OmegaOperationAuthorization): Promise<OmegaAuditLogEntry> {
-    return this.store.record(authorization, { recordedAt: this.now().toISOString() });
+    return this.store.record(this.clean(authorization), { recordedAt: this.now().toISOString() });
   }
 
   /** Entries in chain order, oldest first. */
@@ -85,7 +93,7 @@ export class Ledger {
       { id: principalId, roles: [role] },
       { action: event, resource: LOG_RESOURCE },
       LOG_POLICY,
-      { at, metadata },
+      { at, metadata: this.clean(metadata) },
     );
     return this.store.record(authorization, { recordedAt: at });
   }
