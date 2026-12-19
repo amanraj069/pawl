@@ -389,6 +389,8 @@ export interface StartAnalysisOptions {
   /** Scanner work folder. Keep it outside the target app so the scan writes nothing there. */
   readonly workDir: string;
   readonly sources?: string;
+  /** Only these files are analysed, for a quick before and after check of one batch. */
+  readonly inclusions?: readonly string[];
   readonly run?: CommandRunner;
 }
 
@@ -403,6 +405,7 @@ export async function startAnalysis(options: StartAnalysisOptions): Promise<stri
     `-Dsonar.sources=${options.sources ?? "src"}`,
     `-Dsonar.working.directory=${options.workDir}`,
     "-Dsonar.scm.disabled=true",
+    ...(options.inclusions === undefined || options.inclusions.length === 0 ? [] : [`-Dsonar.inclusions=${options.inclusions.join(",")}`]),
   ];
   const code = await (options.run ?? runCommand)("npx", args, { ...process.env, SONAR_TOKEN: options.token });
   if (code !== 0) throw new SonarApiError("scanner", "analysis start", `scanner exited with code ${code}`);
