@@ -73,6 +73,7 @@ export interface NightIo {
   readonly local?: SonarSource;
   readonly cleanup?: (repo: string, solve: SolveOutcome) => Promise<void>;
   readonly plan?: (nightDir: string) => Promise<void>;
+  readonly config?: PawlConfig;
 }
 
 function flag(argv: readonly string[], name: string): string | undefined {
@@ -94,6 +95,17 @@ interface Context {
   readonly scrub: Scrub;
   readonly ladderPath: string;
   readonly now: () => Date;
+  readonly budget: BudgetState;
+}
+
+/** What the night's budget allows from here on. */
+interface BudgetState {
+  /** The largest real batch cost tonight, the estimate for the next batch. */
+  estimate: number;
+  /** Rules whose budget is spent, with the reason. */
+  readonly spentRules: Map<string, string>;
+  /** Set once the night's budget is spent. */
+  night: string | null;
 }
 
 /** Raw outputs of a batch, kept out of git. */
@@ -173,6 +185,46 @@ async function updateLadder(ctx: Context, change: (ladder: Ladder) => Ladder): P
   return after;
 }
 
+/** Records a budget limit. A spent rule gets no more batches tonight, a spent night gets no more work. */
+async function noteLimit(ctx: Context, job: BatchJob, error: BudgetExceededError): Promise<void> {
+  const message = error.message;
+  if (error.scope === "night") ctx.budget.night = message;
+  else ctx.budget.spentRules.set(job.rule, message);
+  await ctx.ledger.log("budget.limit", ctx.runId, { batch: job.batchId, rule: job.rule, scope: error.scope, reason: message });
+  ctx.io.out(`${job.batchId}: budget limit, ${message}`);
+}
+
+/** The cost is already spent when Tirion finishes, so a batch over the limit still finishes its checks. */
+async function chargeBatch(ctx: Context, spend: SpendGuard, job: BatchJob, usd: number): Promise<void> {
+  ctx.budget.estimate = Math.max(ctx.budget.estimate, usd);
+  try {
+    spend.charge(job.rule, usd);
+  } catch (error) {
+    if (!(error instanceof BudgetExceededError)) throw error;
+    await noteLimit(ctx, job, error);
+  }
+}
+
+/** Checks the next batch against the budget before Tirion runs, using the largest cost seen tonight. */
+async function fitsBudget(ctx: Context, spend: SpendGuard, job: BatchJob): Promise<boolean> {
+  if (ctx.budget.estimate === 0) return true;
+  try {
+    new SpendGuard(ctx.config.budget, spend.snapshot()).charge(job.rule, ctx.budget.estimate);
+    return true;
+  } catch (error) {
+    if (!(error instanceof BudgetExceededError)) throw error;
+    await noteLimit(ctx, job, error);
+    return false;
+  }
+}
+
+/** Why no new batch may start, or null when one may. */
+async function stopReason(ctx: Context): Promise<string | null> {
+  if (ctx.budget.night !== null) return `the night budget was spent: ${ctx.budget.night}`;
+  const accepted = (await readReceipts(ctx.nightDir)).filter((r) => r.verdict === "accepted").length;
+  return accepted >= ctx.config.maxPrsPerNight ? `the PR cap of ${ctx.config.maxPrsPerNight} was reached` : null;
+}
+
 /** One batch from lease to receipt. Worktrees are always removed. */
 async function runBatch(ctx: Context, job: BatchJob, spend: SpendGuard): Promise<Receipt> {
   const outDir = rawDir(ctx, job.batchId);
@@ -193,7 +245,7 @@ async function runBatch(ctx: Context, job: BatchJob, spend: SpendGuard): Promise
     keepWorktree: true,
   });
   try {
-    spend.charge(job.rule, solve.costUsd ?? 0);
+    await chargeBatch(ctx, spend, job, solve.costUsd ?? 0);
     let verification: Verification | null = null;
     if (solve.verdict === "fixed") {
       const patch = await readFile(join(outDir, "diff.patch"), "utf8");
@@ -249,15 +301,33 @@ async function readPlanJobs(planPath: string): Promise<BatchJob[]> {
   return jobsFromPlan(planSchema.parse(JSON.parse(await readFile(file, "utf8"))));
 }
 
+/** Why a batch gets no work tonight, or null when it may run. */
+async function skipReason(ctx: Context, job: BatchJob): Promise<string | null> {
+  const state = stateOf(await loadLadder(ctx.ladderPath), job.rule);
+  if (!canFix(state)) return `${job.rule} is ${state}`;
+  if (ctx.budget.spentRules.has(job.rule)) return `the budget for ${job.rule} is spent`;
+  // Fixed on an earlier night and still waiting for review: never solve it twice.
+  const open = await ctx.github.findOpenPr(job.idempotencyKey);
+  return open === undefined ? null : `target app PR #${open.number} is already open for it`;
+}
+
 /** Leases and runs one batch. Says whether there is more to do. */
 async function step(ctx: Context, queue: BatchQueue, spend: SpendGuard): Promise<StepResult> {
+  const stop = await stopReason(ctx);
+  if (stop !== null) return { more: false, reason: stop };
   const lease = queue.lease(ctx.runId);
   if (lease === undefined) return { more: false, reason: "no batch was left in the queue" };
   const { job } = lease;
-  const state = stateOf(await loadLadder(ctx.ladderPath), job.rule);
-  if (!canFix(state)) {
-    queue.complete(lease.leaseId, { verdict: "skipped", reason: `${job.rule} is ${state}` });
-    ctx.io.out(`${job.batchId}: skipped, ${job.rule} is ${state}`);
+  const skip = await skipReason(ctx, job);
+  if (skip !== null) {
+    queue.complete(lease.leaseId, { verdict: "skipped", reason: skip });
+    ctx.io.out(`${job.batchId}: skipped, ${skip}`);
+    return { more: true };
+  }
+  if (!(await fitsBudget(ctx, spend, job))) {
+    // A rule over budget is skipped. A night over budget leaves the batch queued and stops.
+    if (ctx.budget.night === null) queue.complete(lease.leaseId, { verdict: "skipped", reason: ctx.budget.spentRules.get(job.rule) ?? "" });
+    else queue.fail(lease.leaseId, ctx.budget.night, true);
     return { more: true };
   }
   ctx.io.out(`${job.batchId}: solving ${job.rule} in ${plural(job.files.length, "file")}`);
@@ -270,12 +340,6 @@ async function step(ctx: Context, queue: BatchQueue, spend: SpendGuard): Promise
     return { more: true };
   } catch (error) {
     const message = ctx.scrub(error instanceof Error ? error.message : String(error));
-    if (error instanceof BudgetExceededError) {
-      queue.fail(lease.leaseId, message, false);
-      await ctx.ledger.log("budget.limit", ctx.runId, { batch: job.batchId, reason: message });
-      ctx.io.out(`${job.batchId}: stopped, ${message}`);
-      return { more: false, reason: `the budget was hit: ${message}` };
-    }
     queue.fail(lease.leaseId, message, error instanceof SolverError || error instanceof VerifierError);
     ctx.io.out(`${job.batchId}: error, ${message}`);
     return { more: true };
@@ -343,6 +407,8 @@ async function runScheduled(ctx: Context, window: NightWindow): Promise<void> {
     await runWindow({
       window,
       now: ctx.now,
+      // A real night never reports before 07:00, so nothing asks a human for input inside the window.
+      holdUntilClose: !window.trial,
       ...(ctx.io.sleep === undefined ? {} : { sleep: ctx.io.sleep }),
       beforeWindow: async () => {
         const result = reviewBetweenNights(await loadLadder(ctx.ladderPath), ctx.now());
@@ -397,7 +463,7 @@ export async function main(argv: readonly string[], io: NightIo): Promise<number
     io.out("Usage: npm run night -- (--scheduled | --trial <minutes> | --night <dir> (--plan <plan> [--batches 3] | --prs-only))");
     return 1;
   }
-  const config = await loadConfig();
+  const config = io.config ?? (await loadConfig());
   const scrub = scrubFromEnv(io.env);
   await mkdir(stateDir(nightDir), { recursive: true });
   const stamp = now().toISOString().replace(/[:.]/g, "-");
@@ -415,6 +481,7 @@ export async function main(argv: readonly string[], io: NightIo): Promise<number
     scrub,
     ladderPath: io.ladderPath ?? LADDER_FILE,
     now,
+    budget: { estimate: 0, spentRules: new Map(), night: null },
   };
   const mode = window === undefined ? { step: prsOnly ? "prs" : "all" } : { step: "window", night: window.name };
   await ctx.ledger.log(prsOnly ? "run.resumed" : "run.started", ctx.runId, mode);

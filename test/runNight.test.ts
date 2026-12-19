@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { demoteForFailedCheck, loadLadder, saveLadder, stateOf, type Review } from "../src/ladder.ts";
+import { loadConfig } from "../src/config.ts";
 import { Ledger } from "../src/ledger.ts";
 import { GitHubClient } from "../src/prs.ts";
 import { readReceipts } from "../src/receipts.ts";
@@ -175,16 +176,69 @@ describe("run-night", () => {
     expect(s.cleaned).toEqual(["S3358-01"]);
   });
 
-  it("stops at the budget and records the limit", async () => {
+  it("checks the budget before Tirion runs and skips a rule whose budget is spent", async () => {
     const s = await setup();
     const base = s.io();
-    const solve: NightIo["solve"] = async (o) => ({ ...(await (base.solve ?? (() => Promise.reject(new Error("no solve"))))(o)), costUsd: 1.5 });
+    let runs = 0;
+    const solve: NightIo["solve"] = async (o) => {
+      runs += 1;
+      return { ...(await (base.solve ?? (() => Promise.reject(new Error("no solve"))))(o)), costUsd: 1.5 };
+    };
     await main(["--night", s.night, "--plan", join(s.dir, "plan.json")], s.io({ solve }));
-    expect(s.lines.some((l) => l.startsWith("S3358-02: stopped"))).toBe(true);
+    // The first batch costs $1.50, so a second one would break the $2 rule budget and never starts.
+    expect(runs).toBe(1);
+    expect(s.lines.find((l) => l.startsWith("S3358-02: budget limit, Budget limit hit for rule typescript:S3358"))).toBeDefined();
+    expect(s.lines).toContain("S3358-03: skipped, the budget for typescript:S3358 is spent");
     expect((await readReceipts(s.night)).map((r) => r.batch)).toEqual(["S3358-01"]);
     const ledger = await new Ledger(join(s.night, "ledger.json")).entries();
-    expect(ledger.some((e) => e.authorization.action === "budget.limit")).toBe(true);
-    expect(s.cleaned).toEqual(["S3358-01", "S3358-02"]);
+    expect(ledger.filter((e) => e.authorization.action === "budget.limit").map((e) => e.authorization.metadata?.scope)).toEqual(["rule"]);
+    expect(s.cleaned).toEqual(["S3358-01"]);
+  });
+
+  it("keeps a batch whose real cost went over the budget, and starts no more for that rule", async () => {
+    const s = await setup();
+    const base = s.io();
+    const solve: NightIo["solve"] = async (o) => ({ ...(await (base.solve ?? (() => Promise.reject(new Error("no solve"))))(o)), costUsd: 2.5 });
+    await main(["--night", s.night, "--plan", join(s.dir, "plan.json")], s.io({ solve }));
+    expect((await readReceipts(s.night)).map((r) => [r.batch, r.verdict])).toEqual([["S3358-01", "accepted"]]);
+    expect(s.gh.pulls).toHaveLength(1);
+    expect(s.lines).toContain("S3358-02: skipped, the budget for typescript:S3358 is spent");
+  });
+
+  it("stops new work when the night budget is spent, and leaves the batch queued", async () => {
+    const s = await setup();
+    const base = s.io();
+    const config = { ...(await loadConfig()), budget: { maxRunUsdPerNight: 1, maxRunUsdPerRule: 5 } };
+    const solve: NightIo["solve"] = async (o) => ({ ...(await (base.solve ?? (() => Promise.reject(new Error("no solve"))))(o)), costUsd: 0.6 });
+    await main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "5"], s.io({ solve, config }));
+    expect((await readReceipts(s.night)).map((r) => r.batch)).toEqual(["S3358-01"]);
+    const ledger = await new Ledger(join(s.night, "ledger.json")).entries();
+    expect(ledger.filter((e) => e.authorization.action === "budget.limit").map((e) => e.authorization.metadata?.scope)).toEqual(["night"]);
+    expect(s.lines.filter((l) => l.includes("solving"))).toHaveLength(1);
+  });
+
+  it("never solves a batch again while its PR from an earlier night is still open", async () => {
+    const s = await setup();
+    await main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "1"], s.io());
+    let runs = 0;
+    const base = s.io();
+    const solve: NightIo["solve"] = async (o) => {
+      runs += 1;
+      return (base.solve ?? (() => Promise.reject(new Error("no solve"))))(o);
+    };
+    const next = join(s.dir, "next-night");
+    await main(["--night", next, "--plan", join(s.dir, "plan.json"), "--batches", "2"], s.io({ solve }));
+    expect(s.lines).toContain("S3358-01: skipped, target app PR #1 is already open for it");
+    expect(runs).toBe(1);
+    expect(s.gh.pulls).toHaveLength(2);
+  });
+
+  it("starts no new batch once the PR cap is reached", async () => {
+    const s = await setup();
+    const config = { ...(await loadConfig()), maxPrsPerNight: 2 };
+    await main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "5"], s.io({ config }));
+    expect((await readReceipts(s.night)).map((r) => r.batch)).toEqual(["S3358-01", "S3358-02"]);
+    expect(s.gh.pulls).toHaveLength(2);
   });
 
   it("marks a failing batch for a retry and moves on", async () => {

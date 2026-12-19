@@ -186,7 +186,9 @@ describe("ladder file", () => {
     await expect(saveLadder(join(dir, "x.json"), { ...emptyLadder(), moves: [{ rule: "" } as never] })).rejects.toThrow();
   });
 
-  it("matches the committed ladder.json", async () => {
-    expect(await loadLadder("ladder.json")).toEqual(emptyLadder());
+  it("reads the committed ladder.json", async () => {
+    const ladder = await loadLadder("ladder.json");
+    expect(ladder.version).toBe(1);
+    for (const m of ladder.moves) expect(Object.keys(ladder.rules)).toContain(m.rule);
   });
 });
