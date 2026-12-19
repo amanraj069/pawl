@@ -1,0 +1,244 @@
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { emptyLadder, ensureRule, recordReview, saveLadder } from "../src/ladder.ts";
+import { Ledger } from "../src/ledger.ts";
+import { buildReceipt, writeReceipt, type Receipt } from "../src/receipts.ts";
+import {
+  blobUrl,
+  buildSite,
+  checkRow,
+  crashesIn,
+  limitsIn,
+  logEntries,
+  parseReport,
+  reportUrl,
+  trajectoryByRule,
+  vortexLine,
+} from "../src/site.ts";
+import { main as siteData } from "../scripts/site-data.ts";
+import { solveOutcome, verification } from "./fixtures.ts";
+
+const REPO = "owner/pawl";
+const OPENED = new Date("2026-12-19T17:30:00.000Z");
+const CONFIG = `allowedPaths: ["src/**"]
+maxPrsPerNight: 2
+maxLinesPerPr: 200
+budget: { maxRunUsdPerNight: 8, maxRunUsdPerRule: 2 }
+toolFirewall: { default: deny, allow: [sonar.read] }
+pauseLabel: pawl-pause
+evals: { setOn: "2026-12-20", thresholds: { steps: 0.7 } }
+`;
+
+function receipt(batch: string, over: Partial<Receipt> = {}): Receipt {
+  const base = buildReceipt({ solve: solveOutcome({ batchId: batch, idempotencyKey: `typescript:S3358:${batch}` }), verification: verification(), omegaRunId: "night-1" });
+  return { ...base, createdAt: "2026-12-19T18:00:00.000Z", ...over };
+}
+
+function clock(start: Date): () => Date {
+  let t = start.getTime();
+  return () => {
+    t += 60_000;
+    return new Date(t);
+  };
+}
+
+/** A night folder written the way the crew writes one, with a crash and a resume in its log. */
+async function night(root: string, name: string, withReport = true): Promise<void> {
+  const dir = join(root, "runs", name);
+  await mkdir(join(dir, "batches", "S3358-01"), { recursive: true });
+  const ledger = new Ledger(join(dir, "ledger.json"), { now: clock(OPENED) });
+  await ledger.log("step.completed", "run-a", { step: "window.opened", closesAt: "2026-12-20T01:30:00.000Z", trial: false });
+  await ledger.log("budget.limit", "run-a", { reason: "the rule budget of $2 is spent" });
+  await ledger.log("run.started", "run-b");
+  await ledger.log("refusal", "run-b", { batch: "S3358-03", rule: "typescript:S3358", reason: "Tirion asked for a permission" });
+  await ledger.log("refusal", "run-b", { batch: "S3358-02", rule: "typescript:S3358", reason: "in its receipt" });
+  await ledger.log("step.completed", "run-b", { step: "window.closed", reason: "no batch was left in the queue" });
+  await ledger.log("run.completed", "run-b");
+  await writeReceipt(dir, receipt("S3358-01", { prNumber: 54, costUsd: 0.4, trajectoryScore: 0.8 }));
+  await writeReceipt(dir, receipt("S3358-02", { verdict: "refused", reason: "tests failed", costUsd: null, createdAt: "2026-12-19T18:05:00.000Z" }));
+  await writeFile(join(dir, "batches", "S3358-01", "diff.patch"), "--- a/src/a.ts\n+++ b/src/a.ts\n");
+  await writeFile(join(dir, "plan.json"), JSON.stringify({ createdAt: "2026-12-19T17:31:00.000Z", rules: [{ key: "typescript:S3358", name: "Ternary operators should not be nested", impact: "MAINTAINABILITY:MEDIUM", violations: 175, files: 56 }] }));
+  await mkdir(join(dir, "activation"));
+  await writeFile(join(dir, "activation", "typescript-S3358.json"), JSON.stringify({ rule: "typescript:S3358", eslintRule: "sonarjs/no-nested-conditional", ready: true, reason: null, prNumber: 70, violationsOnMain: 0, createdAt: "2026-12-20T01:40:00.000Z" }));
+  if (withReport) await writeFile(join(dir, "morning-report.md"), `# Pawl morning report ${name}: 1 fix verified, 2 refused\n\n**Night ${name}: 1 fix.**\n`);
+}
+
+async function repoRoot(): Promise<string> {
+  const root = await mkdtemp(join(tmpdir(), "pawl-site-"));
+  await writeFile(join(root, "pawl.config.yaml"), CONFIG);
+  let ladder = ensureRule(emptyLadder(), "typescript:S3358", new Date("2026-12-19T17:40:00.000Z"));
+  ladder = recordReview(ladder, "typescript:S3358", { fix: "k1", batch: "S3358-01", receipt: "r", prNumber: 54, verdict: "accepted", source: "merge", decidedAt: "2026-12-20T03:00:00.000Z" }, new Date("2026-12-20T03:00:00.000Z"));
+  await saveLadder(join(root, "ladder.json"), ladder);
+  return root;
+}
+
+function input(root: string) {
+  return { runsDir: join(root, "runs"), ladderPath: join(root, "ladder.json"), configPath: join(root, "pawl.config.yaml"), plugTestPath: join(root, "plug-test.json"), repo: REPO, now: new Date("2026-12-20T04:00:00.000Z") };
+}
+
+describe("buildSite", () => {
+  it("builds a night from the crew's own files", async () => {
+    const root = await repoRoot();
+    await night(root, "2026-12-20");
+    const site = await buildSite(input(root));
+    expect(site.problems).toEqual([]);
+    const n = site.nights[0];
+    expect(n).toBeDefined();
+    if (n === undefined) return;
+    expect(n).toMatchObject({ name: "2026-12-20", trial: false, verdict: "Night 2026-12-20: 1 fix.", closesAt: "2026-12-20T01:30:00.000Z", closeReason: "no batch was left in the queue" });
+    expect(n.numbers).toMatchObject({ accepted: 1, refused: 2, removed: 5, rules: 1, unknownCost: 1, perFixUsd: 0.4, promoted: 0, reviewMinutes: 1 });
+    expect(n.numbers.demoted).toBe(0);
+    // In time order: the refusal without a receipt was logged before the receipts were written.
+    expect(n.batches.map((b) => [b.batch, b.verdict, b.receipt === null])).toEqual([
+      ["S3358-03", "refused", true],
+      ["S3358-01", "accepted", false],
+      ["S3358-02", "refused", false],
+    ]);
+    expect(n.batches[1]?.patch).toContain("+++ b/src/a.ts");
+    expect(n.batches[1]?.receiptUrl).toBe("https://github.com/owner/pawl/blob/main/runs/2026-12-20/receipts/S3358-01.json");
+    expect(n.batches[0]).toMatchObject({ reason: "Tirion asked for a permission", receiptUrl: null, patch: null });
+    expect(n.limits).toEqual(["Budget: the rule budget of $2 is spent"]);
+    expect(n.crashes).toEqual([{ stoppedAt: n.stretches[0]?.end, resumedAt: n.stretches[1]?.start }]);
+    expect(n.chain).toEqual({ ok: true, entries: 7, brokenAt: null });
+    expect(n.unattendedMs).toBe(5 * 60_000);
+    expect(n.trajectory).toEqual([{ rule: "typescript:S3358", mean: 0.8, runs: 1 }]);
+    expect(n.activations[0]).toMatchObject({ ready: true, prNumber: 70 });
+  });
+
+  it("builds rules, settings and the plug test", async () => {
+    const root = await repoRoot();
+    await night(root, "2026-12-20");
+    await writeFile(join(root, "plug-test.json"), JSON.stringify({ mode: "quick", doubles: ["Tirion"], startedAt: "2026-12-19T10:00:00.000Z", finishedAt: "2026-12-19T11:00:00.000Z", runsAsked: 1, cleanRuns: 1, passed: true, runs: [] }));
+    const site = await buildSite(input(root));
+    expect(site.rules).toEqual([
+      expect.objectContaining({ rule: "typescript:S3358", name: "Ternary operators should not be nested", state: "probation", accepted: 1, reviewed: 1, reverted: 0, planned: { violations: 175, files: 56, night: "2026-12-20", at: "2026-12-19T17:31:00.000Z" } }),
+    ]);
+    expect(site.rules[0]?.activation).toMatchObject({ night: "2026-12-20", prNumber: 70 });
+    expect(site.rules[0]?.moves[0]?.to).toBe("probation");
+    expect(site.settings).toMatchObject({ evals: { setOn: "2026-12-20", thresholds: { steps: 0.7 } }, maxPrsPerNight: 2 });
+    expect(site.settings.safetyFile).toBe(CONFIG);
+    expect(site.plugTest?.passed).toBe(true);
+  });
+
+  it("leaves out nights without a report and says which files could not be read", async () => {
+    const root = await repoRoot();
+    await night(root, "2026-12-20", false);
+    await mkdir(join(root, "runs", ".hidden"));
+    await mkdir(join(root, "runs", "2026-12-21"));
+    await writeFile(join(root, "runs", "2026-12-21", "morning-report.md"), "# t\n");
+    await writeFile(join(root, "runs", "2026-12-21", "ledger.json"), "not json");
+    await writeFile(join(root, "plug-test.json"), "{}");
+    const site = await buildSite(input(root));
+    expect(site.nights).toEqual([]);
+    expect(site.problems).toHaveLength(2);
+    expect(site.problems[0]).toMatch(/^runs\/2026-12-21 could not be read/);
+    expect(site.problems[1]).toMatch(/^plug-test.json could not be read/);
+    expect(site.plugTest).toBeNull();
+  });
+
+  it("falls back to the log's first and last entries and the folder name", async () => {
+    const root = await repoRoot();
+    const dir = join(root, "runs", "2026-12-19-trial");
+    await mkdir(dir, { recursive: true });
+    const ledger = new Ledger(join(dir, "ledger.json"), { now: clock(OPENED) });
+    await ledger.log("run.started", "run-a");
+    await ledger.log("refusal", "run-a", { reason: "no batch named" });
+    await ledger.log("step.completed", "run-a", { step: "pull decisions" });
+    await writeFile(join(dir, "morning-report.md"), "no title\n");
+    const site = await buildSite(input(root));
+    expect(site.nights[0]).toMatchObject({ trial: true, title: "", verdict: "", closeReason: null, batches: [], openedAt: "2026-12-19T17:31:00.000Z", closedAt: "2026-12-19T17:33:00.000Z", closesAt: "2026-12-19T17:33:00.000Z" });
+    expect(site.nights[0]?.numbers.perFixUsd).toBeNull();
+  });
+
+  it("reports a file it cannot read for a reason other than missing", async () => {
+    const root = await repoRoot();
+    await mkdir(join(root, "runs", "2026-12-20", "morning-report.md"), { recursive: true });
+    await mkdir(join(root, "plug-test.json"));
+    const site = await buildSite(input(root));
+    expect(site.problems).toHaveLength(2);
+    expect(site.problems[0]).toContain("EISDIR");
+  });
+
+  it("works with no runs folder at all", async () => {
+    const root = await repoRoot();
+    const site = await buildSite(input(root));
+    expect(site).toMatchObject({ nights: [], plugTest: null, problems: [], timeZone: "Asia/Kolkata", ladderUrl: "https://github.com/owner/pawl/blob/main/ladder.json" });
+  });
+});
+
+describe("helpers", () => {
+  it("reads the title and verdict of a report", () => {
+    expect(parseReport("# Pawl morning report x\n\n**Night x: done.**\n")).toEqual({ title: "Pawl morning report x", verdict: "Night x: done." });
+    expect(parseReport("nothing")).toEqual({ title: "", verdict: "" });
+  });
+
+  it("links to the files and the report issue", () => {
+    expect(blobUrl(REPO, "ladder.json")).toBe("https://github.com/owner/pawl/blob/main/ladder.json");
+    expect(reportUrl(REPO, "Pawl morning report 2026-12-20")).toBe(`https://github.com/owner/pawl/issues?q=${encodeURIComponent('is:issue in:title "Pawl morning report 2026-12-20"')}`);
+  });
+
+  it("shows checks that did not run", () => {
+    expect(checkRow(null).map((c) => `${c.letter}${c.status}`)).toEqual(["Anot run", "Snot run", "Bnot run", "Tnot run", "Qnot run", "Enot run"]);
+  });
+
+  it("only counts a stop that did not finish as a crash", () => {
+    const run = (start: string, finished: "completed" | "failed" | "open") => ({ runId: start, start, end: `${start}z`, durationMs: 0, resumes: 0, finished, humanInputs: 0, longestUnattendedMs: 0 });
+    expect(crashesIn([run("b", "completed"), run("a", "completed")])).toEqual([]);
+    expect(crashesIn([run("b", "completed"), run("a", "failed")])).toEqual([{ stoppedAt: "az", resumedAt: "b" }]);
+  });
+
+  it("writes Vortex and trajectory lines like the report", () => {
+    const measured = receipt("S3358-01", { vortex: { phase: "ready", introduced: 2, solvedByVortex: 1, leftAfterFreshAnalysis: 0 } });
+    expect(vortexLine([measured])).toBe("Introduced 2, solved by Vortex 1.");
+    expect(vortexLine([])).toBe("Not measured, Vortex is off for this SonarQube organization.");
+    expect(vortexLine([receipt("a"), receipt("b", { vortex: { phase: "pending", introduced: null, solvedByVortex: null, leftAfterFreshAnalysis: null } })])).toMatch(/^Not measured, Vortex is \w+ or pending/);
+    const partial = receipt("c", { vortex: { phase: "ready", introduced: 1, solvedByVortex: null, leftAfterFreshAnalysis: null } });
+    expect(vortexLine([partial])).toBe("Introduced 1, solved by Vortex 0.");
+    expect(trajectoryByRule([receipt("a", { trajectoryScore: 0.5 }), receipt("b", { trajectoryScore: 1 }), receipt("c")])).toEqual([{ rule: "typescript:S3358", mean: 0.75, runs: 2 }]);
+  });
+
+  it("lists budget limits, firewall denials and a full PR cap", () => {
+    const entry = (action: string, decision: string, metadata: Record<string, string> = {}) => ({ authorization: { action, decision, metadata } }) as unknown as Parameters<typeof limitsIn>[0][number];
+    expect(limitsIn([entry("budget.limit", "allow"), entry("github.pr.create", "deny"), entry("scan.local", "allow")], 2, 2)).toEqual([
+      "Budget: a budget limit was hit",
+      "Firewall denied github.pr.create",
+      "PR cap of 2 reached",
+    ]);
+  });
+
+  it("shows log entries without the run id", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "pawl-site-log-"));
+    const ledger = new Ledger(join(dir, "ledger.json"), { now: clock(OPENED) });
+    await ledger.log("refusal", "run-a", { batch: "S3358-01", count: 2 });
+    const [entry] = logEntries(await ledger.entries());
+    expect(entry).toMatchObject({ index: 0, action: "refusal", decision: "allow", details: "batch S3358-01, count 2" });
+  });
+});
+
+describe("site-data script", () => {
+  it("writes the data file and scrubs the target's name", async () => {
+    const root = await repoRoot();
+    await night(root, "2026-12-20");
+    const out = join(root, "dashboard", "data", "site.json");
+    const lines: string[] = [];
+    const io = { out: (l: string) => lines.push(l), env: { REPORT_REPO: REPO, TARGET_REPO: "owner/pawl" }, now: () => new Date("2026-12-20T04:00:00.000Z") };
+    expect(await siteData(["--root", root, "--out", out], io)).toBe(0);
+    const text = await readFile(out, "utf8");
+    expect(text).not.toContain("owner/pawl/");
+    expect(text).toContain("owner/target-app/blob/main/ladder.json");
+    expect(lines[0]).toBe(`Wrote ${out}: 1 nights, 1 rules, plug test not run yet`);
+  });
+
+  it("needs the repo and lists problems", async () => {
+    const root = await repoRoot();
+    const lines: string[] = [];
+    const io = { out: (l: string) => lines.push(l), env: {}, now: () => new Date() };
+    expect(await siteData(["--root", root], io)).toBe(1);
+    expect(lines[0]).toContain("owner/name");
+    await writeFile(join(root, "plug-test.json"), "{}");
+    expect(await siteData(["--root", root, "--repo", REPO, "--out", join(root, "s.json")], io)).toBe(0);
+    expect(lines.at(-1)).toMatch(/^\* plug-test.json could not be read/);
+  });
+});
