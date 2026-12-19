@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { access, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, isAbsolute, join } from "node:path";
+import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { z } from "zod";
 import {
@@ -559,6 +559,22 @@ async function runTirion(ctx: RunContext, resume: boolean): Promise<Attempt> {
   };
 }
 
+/** The session id and model from the stream header, for when Tirion wrote no result file. */
+export function headerFromStream(stream: string): { sessionId: string | null; model: string | null } {
+  for (const line of stream.split("\n")) {
+    if (!line.includes('"stream_header"')) continue;
+    try {
+      const event = JSON.parse(line) as { type?: string; data?: { session_id?: unknown; model?: unknown } };
+      if (event.type !== "stream_header") continue;
+      const { session_id: id, model } = event.data ?? {};
+      return { sessionId: typeof id === "string" ? id : null, model: typeof model === "string" ? model : null };
+    } catch {
+      // Not JSON, keep looking.
+    }
+  }
+  return { sessionId: null, model: null };
+}
+
 /** Runs Tirion, and once more in the same session if the provider was lost. */
 async function runWithRetry(ctx: RunContext): Promise<{ attempt: Attempt; attempts: number }> {
   const first = await runTirion(ctx, false);
@@ -581,7 +597,9 @@ async function writeOutputs(outDir: string, attempt: Attempt, patch: string, vor
 
 const HANDLED_EXITS = new Set([EXIT_OK, EXIT_FAILED, EXIT_PROVIDER_LOST, EXIT_TERMINATED]);
 
-export async function solveBatch(options: SolveOptions): Promise<SolveOutcome> {
+export async function solveBatch(input: SolveOptions): Promise<SolveOutcome> {
+  // Tirion runs inside the worktree, so a relative output path would land there instead.
+  const options: SolveOptions = { ...input, outDir: resolve(input.outDir) };
   const { job } = options;
   const env = options.env ?? process.env;
   const timeoutSeconds = options.timeoutSeconds ?? TIRION_TIMEOUT_SECONDS;
@@ -639,6 +657,7 @@ export async function solveBatch(options: SolveOptions): Promise<SolveOutcome> {
     const { verdict, reason } = verdictOf(attempt, diff.files.length, timeoutSeconds);
     await writeOutputs(options.outDir, attempt, patch, vortex.raw, secrets);
 
+    const header = headerFromStream(attempt.stdout);
     const outcome: SolveOutcome = {
       verdict,
       reason,
@@ -646,10 +665,10 @@ export async function solveBatch(options: SolveOptions): Promise<SolveOutcome> {
       batchId: job.batchId,
       idempotencyKey: job.idempotencyKey,
       runId: options.runId,
-      tirionSessionId: attempt.result?.sessionId ?? null,
+      tirionSessionId: attempt.result?.sessionId ?? header.sessionId,
       exitCode: attempt.timedOut ? EXIT_TERMINATED : attempt.exitCode,
       attempts,
-      model: attempt.result?.model ?? null,
+      model: attempt.result?.model ?? header.model,
       costUsd: attempt.result?.costUsd ?? null,
       subscriptionCoveredUsd: attempt.result?.subscriptionCoveredUsd ?? null,
       vortex: vortex.counts,
