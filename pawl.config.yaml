@@ -17,9 +17,10 @@ budget:
 ruleDenylist: []
 
 # Default deny. Only the tools below may run. SonarQube writes are never allowed at night.
+# scan.local sends a fresh analysis of one batch to the local verify project only, never to SonarQube Cloud.
 toolFirewall:
   default: deny
-  allow: [worktree.write, git.commit, github.draftPr.create, github.pr.create, sonar.read]
+  allow: [worktree.write, git.commit, github.draftPr.create, github.pr.create, sonar.read, scan.local]
   morningOnly: [github.activationPr.create]
 
 # Adding this label to the report issue pauses the crew between steps.
