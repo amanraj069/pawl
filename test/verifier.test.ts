@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { parseConfig } from "../src/config.ts";
 import { Ledger } from "../src/ledger.ts";
 import { idempotencyKey, type BatchJob } from "../src/queue.ts";
-import type { AnalysisTask, SonarIssue, SonarSource } from "../src/sonar/client.ts";
+import { SonarApiError, type AnalysisTask, type SonarIssue, type SonarSource } from "../src/sonar/client.ts";
 import {
   CHECKS,
   compareIssues,
@@ -17,6 +17,7 @@ import {
   listSome,
   parsePlaywrightReport,
   portOpen,
+  resumableScan,
   specsFor,
   targetEnv,
   verifyBatch,
@@ -312,6 +313,14 @@ describe("withBaseCheckout", () => {
     expect(seen).toEqual({ content: "export const a = 1;\n", modules: true });
     expect(existsSync(dir)).toBe(false);
     expect((await git(repo, "worktree", "list")).trim().split("\n")).toHaveLength(1);
+
+    // A crew killed mid check leaves its checkout behind. The restart clears it and checks out again.
+    await git(repo, "worktree", "add", "--quiet", "--detach", dir, base);
+    const again = await withBaseCheckout(repo, base, dir, (d) => readFile(join(d, "a.ts"), "utf8"));
+    expect(again).toBe("export const a = 1;\n");
+    await mkdir(dir);
+    await writeFile(join(dir, "stray.txt"), "left by a crash");
+    expect(await withBaseCheckout(repo, base, dir, (d) => readFile(join(d, "a.ts"), "utf8"))).toBe("export const a = 1;\n");
     await rm(root, { recursive: true, force: true });
   });
 });
@@ -389,6 +398,66 @@ function fakeSonar(tasks: Record<string, AnalysisTask>, issues: SonarIssue[]): S
     measureHistory: fail,
   };
 }
+
+describe("resumableScan", () => {
+  const pending: AnalysisTask = { id: "x", status: "PENDING", analysisId: null, error: null };
+  const done = (id: string): AnalysisTask => ({ id, status: "SUCCESS", analysisId: `analysis-${id}`, error: null });
+
+  function source(poll: (id: string) => Promise<AnalysisTask>): SonarSource {
+    return { ...fakeSonar({}, [{ key: "i", rule: "typescript:S3358", file: "src/a.ts", line: 1, message: "m", status: "OPEN" }]), analysisTask: poll };
+  }
+
+  it("saves the task id before polling, so a restart polls it instead of starting another", async () => {
+    const stateDir = await mkdtemp(join(tmpdir(), "pawl-resume-"));
+    const starts: string[] = [];
+    let polls = 0;
+    const scan = resumableScan({
+      source: source((id) => { polls += 1; return Promise.resolve(polls < 2 ? pending : done(id)); }),
+      sonarProject: "verify",
+      stateDir,
+      start: (dir) => { starts.push(dir); return Promise.resolve("task-1"); },
+      poll: { intervalMs: 1 },
+    });
+    expect((await scan("/w/fix", ["src/a.ts"], "after")).issues).toHaveLength(1);
+    const again = await scan("/w/fix", ["src/a.ts"], "after");
+    expect(again.taskId).toBe("task-1");
+    expect(starts).toEqual(["/w/fix"]);
+    expect(JSON.parse(await readFile(join(stateDir, "analysis-after.json"), "utf8"))).toMatchObject({ taskId: "task-1", starts: 1 });
+    await rm(stateDir, { recursive: true, force: true });
+  });
+
+  it("runs exactly one new analysis when the server dropped the saved task, and says why", async () => {
+    const stateDir = await mkdtemp(join(tmpdir(), "pawl-resume-"));
+    await writeFile(join(stateDir, "analysis-before.json"), "{}");
+    const first = resumableScan({ source: source((id) => Promise.resolve(done(id))), sonarProject: "verify", stateDir, start: () => Promise.resolve("task-old") });
+    await first("/w/base", ["src/a.ts"], "before");
+    const reasons: string[] = [];
+    let starts = 0;
+    const gone = new SonarApiError("local", "analysis task", "HTTP 404 not found");
+    const scan = resumableScan({
+      source: source((id) => (id === "task-old" ? Promise.reject(gone) : Promise.resolve(done(id)))),
+      sonarProject: "verify",
+      stateDir,
+      start: () => { starts += 1; return Promise.resolve("task-new"); },
+      onRestart: (reason) => { reasons.push(reason); return Promise.resolve(); },
+    });
+    expect((await scan("/w/base", ["src/a.ts"], "before")).taskId).toBe("task-new");
+    expect(starts).toBe(1);
+    expect(reasons).toEqual(["analysis task-old was no longer on the server, so one new analysis ran"]);
+    expect(JSON.parse(await readFile(join(stateDir, "analysis-before.json"), "utf8"))).toMatchObject({ taskId: "task-new", starts: 2 });
+    await rm(stateDir, { recursive: true, force: true });
+  });
+
+  it("does not start again for any other error, and fails on a task that did not succeed", async () => {
+    const stateDir = await mkdtemp(join(tmpdir(), "pawl-resume-"));
+    const down = resumableScan({ source: source(() => Promise.reject(new SonarApiError("local", "analysis task", "HTTP 500 down"))), sonarProject: "verify", stateDir, start: () => Promise.resolve("t") });
+    await expect(down("/w/a", ["src/a.ts"], "after")).rejects.toThrow("HTTP 500");
+    await expect(down("/w/a", ["src/a.ts"], "after")).rejects.toThrow("HTTP 500");
+    const failed = resumableScan({ source: source((id) => Promise.resolve({ id, status: "FAILED", analysisId: null, error: null })), sonarProject: "verify", stateDir, start: () => Promise.resolve("f") });
+    await expect(failed("/w/b", ["src/a.ts"], "before")).rejects.toThrow("analysis f ended FAILED: no error given");
+    await rm(stateDir, { recursive: true, force: true });
+  });
+});
 
 describe("defaultPorts", () => {
   async function setup(tasks: Record<string, AnalysisTask> = {}, issues: SonarIssue[] = []) {

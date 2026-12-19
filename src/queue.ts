@@ -129,6 +129,14 @@ export class BatchQueue {
     return { leaseId: leased.leaseId, itemId: leased.item.id, attempts: leased.item.attempts, job: jobOf(leased.item) };
   }
 
+  /**
+   * Puts back every batch a crashed crew left leased, so a restart does not wait out the lease.
+   * Only safe with one crew per night, which the night runner's lock makes sure of.
+   */
+  recoverAbandoned(): number {
+    return this.queue.expireLeases({ now: Number.MAX_SAFE_INTEGER }).length;
+  }
+
   renew(leaseId: string): void {
     this.queue.renewLease(leaseId);
   }

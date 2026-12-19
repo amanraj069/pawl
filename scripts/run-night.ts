@@ -4,7 +4,7 @@
 //   --night <dir> --plan <p>   a few batches by hand, with --batches N
 //   --night <dir> --prs-only   reruns only the PR step
 import { realpathSync } from "node:fs";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,8 +43,9 @@ import { scrubFromEnv, scrubJson, stateDir, type Scrub } from "../src/scrub.ts";
 import { WebApiSource, type SonarSource } from "../src/sonar/client.ts";
 import { removeWorktree, SolverError, solveBatch, vortexSettingsFromEnv, type SolveOptions, type SolveOutcome } from "../src/solver.ts";
 import { defaultPorts, verifyBatch, VerifierError, withBaseCheckout, withNodeOnPath, type Verification } from "../src/verifier.ts";
-import { BudgetExceededError, SpendGuard, ToolDeniedError, ToolFirewall } from "../src/workflow.ts";
+import { BudgetExceededError, SpendGuard, ToolDeniedError, ToolFirewall, type SpendSnapshot } from "../src/workflow.ts";
 import { main as planMain } from "./plan.ts";
+import { writeFileAtomic } from "../src/atomicFile.ts";
 
 const REQUIRED = [
   "TARGET_APP_PATH",
@@ -145,8 +146,9 @@ function publicDir(ctx: Context, batch: string): string {
   return join(ctx.nightDir, "batches", batch);
 }
 
+/** True for a file or a folder. */
 async function exists(path: string): Promise<boolean> {
-  return readFile(path).then(
+  return access(path).then(
     () => true,
     () => false,
   );
@@ -171,10 +173,12 @@ function realVerify(ctx: Context): NonNullable<NightIo["verify"]> {
         runId: `${ctx.runId}:${job.batchId}`,
         firewall: ctx.firewall,
         ledger: ctx.ledger,
+        checkpointFile: join(rawDir(ctx, job.batchId), "checks.json"),
         ports: defaultPorts({
           env: withNodeOnPath(ctx.io.env),
           sonar: { source: ctx.local, hostUrl: ctx.env.SONAR_LOCAL_URL, token: ctx.env.SONAR_LOCAL_TOKEN, project: ctx.env.SONAR_LOCAL_VERIFY_PROJECT_KEY },
           stateDir: rawDir(ctx, job.batchId),
+          onScanRestart: (reason) => ctx.ledger.log("step.completed", ctx.runId, { step: "analysis", outcome: "restarted", batch: job.batchId, reason }).then(() => undefined),
         }),
       }),
     );
@@ -192,7 +196,7 @@ async function saveChanges(ctx: Context, job: BatchJob, solve: SolveOutcome): Pr
     files.push({ path, content });
   }
   const changes: Changes = { baseSha: solve.worktree.baseSha, ruleName: job.ruleName, notes: solve.finalText, files };
-  await writeFile(join(rawDir(ctx, job.batchId), CHANGES_FILE), `${JSON.stringify(changes, null, 2)}\n`);
+  await writeFileAtomic(join(rawDir(ctx, job.batchId), CHANGES_FILE), `${JSON.stringify(changes, null, 2)}\n`);
 }
 
 /** Copies the batch's evidence into the night folder with the target's name scrubbed. */
@@ -410,13 +414,41 @@ async function trajectoryFor(ctx: Context, solve: SolveOutcome, violations: Retu
 }
 
 /** One batch from lease to receipt. Worktrees are always removed. */
-async function runBatch(ctx: Context, job: BatchJob, spend: SpendGuard): Promise<Receipt> {
-  const outDir = rawDir(ctx, job.batchId);
-  await mkdir(outDir, { recursive: true });
+const CHECKPOINT_FILE = "checkpoint.json";
+
+/** A batch's finished steps, so a restart after a crash goes on from the step it was in. */
+interface Checkpoint {
+  readonly solve?: SolveOutcome;
+  readonly verification?: Verification | null;
+}
+
+async function loadCheckpoint(outDir: string): Promise<Checkpoint> {
+  try {
+    return JSON.parse(await readFile(join(outDir, CHECKPOINT_FILE), "utf8")) as Checkpoint;
+  } catch {
+    return {};
+  }
+}
+
+async function saveCheckpoint(outDir: string, checkpoint: Checkpoint): Promise<void> {
+  await writeFileAtomic(join(outDir, CHECKPOINT_FILE), `${JSON.stringify(checkpoint)}\n`);
+}
+
+/** A solve from before a crash, when its worktree is still there to verify. */
+async function solvedBefore(ctx: Context, job: BatchJob, checkpoint: Checkpoint): Promise<SolveOutcome | null> {
+  const solve = checkpoint.solve;
+  if (solve === undefined) return null;
+  if (!(await exists(solve.worktree.dir))) return null;
+  await ctx.ledger.log("run.resumed", ctx.runId, { batch: job.batchId, from: "verify" });
+  ctx.io.out(`${job.batchId}: resumed after a crash, Tirion's change is kept`);
+  return solve;
+}
+
+async function solveFresh(ctx: Context, job: BatchJob, outDir: string): Promise<SolveOutcome> {
   const files = new Set(job.files);
   const issues = (await ctx.local.searchIssues(ctx.env.SONAR_LOCAL_PROJECT_KEY, { rules: [job.rule] })).filter((i) => files.has(i.file));
   const vortex = vortexSettingsFromEnv(ctx.io.env);
-  const solve = await (ctx.io.solve ?? solveBatch)({
+  return (ctx.io.solve ?? solveBatch)({
     job,
     issues,
     repo: ctx.env.TARGET_APP_PATH,
@@ -428,12 +460,31 @@ async function runBatch(ctx: Context, job: BatchJob, spend: SpendGuard): Promise
     ledger: ctx.ledger,
     keepWorktree: true,
   });
+}
+
+/** The receipt of a batch that finished before a crash, if any. */
+async function receiptBefore(ctx: Context, job: BatchJob): Promise<Receipt | null> {
+  return (await readReceipts(ctx.nightDir)).find((r) => r.batch === job.batchId) ?? null;
+}
+
+async function runBatch(ctx: Context, job: BatchJob, spend: SpendGuard): Promise<Receipt> {
+  const finished = await receiptBefore(ctx, job);
+  if (finished !== null) return finished;
+  const outDir = rawDir(ctx, job.batchId);
+  await mkdir(outDir, { recursive: true });
+  const checkpoint = await loadCheckpoint(outDir);
+  let solve = await solvedBefore(ctx, job, checkpoint);
+  if (solve === null) {
+    solve = await solveFresh(ctx, job, outDir);
+    await saveCheckpoint(outDir, { solve });
+  }
   try {
     await chargeBatch(ctx, spend, job, solve.costUsd ?? 0);
-    let verification: Verification | null = null;
-    if (solve.verdict === "fixed") {
+    let verification: Verification | null = checkpoint.solve === undefined ? null : (checkpoint.verification ?? null);
+    if (solve.verdict === "fixed" && checkpoint.verification === undefined) {
       const patch = await readFile(join(outDir, "diff.patch"), "utf8");
       verification = await (ctx.io.verify ?? realVerify(ctx))(job, solve, patch, ctx.config);
+      await saveCheckpoint(outDir, { solve, verification });
     }
     const receipt = applyTrajectory(buildReceipt({ solve, verification, omegaRunId: ctx.runId, now: ctx.now }), await trajectoryFor(ctx, solve, freshCounts(verification), outDir));
     if (receipt.verdict === "accepted") await saveChanges(ctx, job, solve);
@@ -530,10 +581,75 @@ async function step(ctx: Context, queue: BatchQueue, spend: SpendGuard): Promise
   }
 }
 
+const LOCK_FILE = "crew.lock";
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** One crew per night. A lock left by a crew that was killed is taken over. */
+async function takeLock(state: string, runId: string): Promise<() => Promise<void>> {
+  const file = join(state, LOCK_FILE);
+  try {
+    const held = (JSON.parse(await readFile(file, "utf8")) as { pid?: number }).pid;
+    if (typeof held === "number" && held !== process.pid && alive(held)) throw new Error(`Another crew (process ${held}) is running this night`);
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("Another crew")) throw error;
+  }
+  await writeFile(file, `${JSON.stringify({ pid: process.pid, runId })}\n`);
+  return () => rm(file, { force: true });
+}
+
+/**
+ * Omega's ledger lock, left behind when a crew is killed mid write. Omega's advice is to stop every
+ * writer, then move the lock aside. The crew lock means no other writer runs, so it is moved into the
+ * state folder for inspection, unless a live process still holds it.
+ */
+export async function setAsideLedgerLock(nightDir: string, out: (line: string) => void): Promise<boolean> {
+  const lock = join(nightDir, `${LEDGER_FILE}.lock`);
+  let text: string;
+  try {
+    text = await readFile(lock, "utf8");
+  } catch {
+    return false;
+  }
+  let holder: unknown;
+  try {
+    holder = (JSON.parse(text) as { pid?: unknown }).pid;
+  } catch {
+    holder = undefined;
+  }
+  if (typeof holder === "number" && holder !== process.pid && alive(holder)) throw new Error(`The ledger is locked by process ${String(holder)}, which is still running`);
+  await rename(lock, join(stateDir(nightDir), `ledger-lock-set-aside-${new Date().toISOString().replace(/[:.]/g, "-")}.json`));
+  out("Set aside the ledger lock a stopped crew left");
+  return true;
+}
+
+/** What the night has spent so far, from its receipts, so a restart keeps the budget. */
+async function spentSoFar(ctx: Context): Promise<SpendSnapshot> {
+  const byRule: Record<string, number> = {};
+  let nightUsd = 0;
+  for (const r of await readReceipts(ctx.nightDir)) {
+    nightUsd += r.costUsd ?? 0;
+    byRule[r.rule] = (byRule[r.rule] ?? 0) + (r.costUsd ?? 0);
+  }
+  return { nightUsd, byRule };
+}
+
 async function withQueue<T>(ctx: Context, fn: (queue: BatchQueue, spend: SpendGuard) => Promise<T>): Promise<T> {
   const queue = BatchQueue.open(ctx.state);
   try {
-    return await fn(queue, new SpendGuard(ctx.config.budget));
+    const recovered = queue.recoverAbandoned();
+    if (recovered > 0) {
+      await ctx.ledger.log("run.resumed", ctx.runId, { recoveredLeases: recovered });
+      ctx.io.out(`Recovered ${plural(recovered, "batch", "batches")} a stopped crew left leased`);
+    }
+    return await fn(queue, new SpendGuard(ctx.config.budget, await spentSoFar(ctx)));
   } finally {
     queue.close();
   }
@@ -662,10 +778,43 @@ export async function main(argv: readonly string[], io: NightIo): Promise<number
     io.out("Usage: npm run night -- (--scheduled | --trial <minutes> | --night <dir> (--plan <plan> [--batches 3] | --prs-only))");
     return 1;
   }
-  const config = io.config ?? (await loadConfig());
-  const scrub = scrubFromEnv(io.env);
   await mkdir(stateDir(nightDir), { recursive: true });
   const stamp = now().toISOString().replace(/[:.]/g, "-");
+  // The crew lock comes first, so nothing else writes this night while a stale ledger lock is cleared.
+  const release = await takeLock(stateDir(nightDir), `night-${stamp}`);
+  try {
+    await setAsideLedgerLock(nightDir, io.out);
+    return await runNight(io, {
+      env,
+      config: io.config ?? (await loadConfig()),
+      nightDir,
+      window,
+      planPath,
+      prsOnly,
+      batches: Number(flag(argv, "--batches") ?? 3),
+      stamp,
+      now,
+    });
+  } finally {
+    await release();
+  }
+}
+
+interface NightArgs {
+  readonly env: Env;
+  readonly config: PawlConfig;
+  readonly nightDir: string;
+  readonly window: NightWindow | undefined;
+  readonly planPath: string | undefined;
+  readonly prsOnly: boolean;
+  readonly batches: number;
+  readonly stamp: string;
+  readonly now: () => Date;
+}
+
+async function runNight(io: NightIo, args: NightArgs): Promise<number> {
+  const { env, config, nightDir, window, planPath, prsOnly, stamp, now } = args;
+  const scrub = scrubFromEnv(io.env);
   const ctx: Context = {
     io,
     env,
@@ -687,7 +836,7 @@ export async function main(argv: readonly string[], io: NightIo): Promise<number
   try {
     if (window !== undefined) await runScheduled(ctx, window);
     else {
-      if (!prsOnly && planPath !== undefined) await solveByHand(ctx, planPath, Number(flag(argv, "--batches") ?? 3));
+      if (!prsOnly && planPath !== undefined) await solveByHand(ctx, planPath, args.batches);
       await prStep(ctx);
     }
     const receipts = await readReceipts(nightDir);

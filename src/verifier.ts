@@ -12,8 +12,9 @@ import type { PawlConfig } from "./config.ts";
 import type { Ledger } from "./ledger.ts";
 import { isAllowedPath, plural } from "./planner.ts";
 import type { BatchJob } from "./queue.ts";
-import { pollAnalysis, startAnalysis, type SonarIssue, type SonarSource } from "./sonar/client.ts";
+import { pollAnalysis, SonarApiError, startAnalysis, type AnalysisTask, type PollOptions, type SonarIssue, type SonarSource } from "./sonar/client.ts";
 import { ToolDeniedError, type ToolFirewall } from "./workflow.ts";
+import { writeFileAtomic } from "./atomicFile.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -142,6 +143,8 @@ export interface VerifyInput {
   /** Fresh analyses go through the tool firewall as scan.local. */
   readonly firewall?: ToolFirewall;
   readonly ledger?: Ledger;
+  /** Where finished checks are saved, so a restart after a crash does not run them again. */
+  readonly checkpointFile?: string;
 }
 
 export interface Verification {
@@ -268,18 +271,42 @@ function certifyRoot(node: TaskNode): CertifyResult {
 }
 
 /** Runs every check once, in order. After a failure the rest are skipped, never passed. */
+interface SavedChecks {
+  readonly results: Partial<Record<CheckName, CheckResult>>;
+  readonly state: CheckState;
+}
+
+async function loadChecks(file: string | undefined): Promise<SavedChecks | null> {
+  if (file === undefined) return null;
+  try {
+    return JSON.parse(await readFile(file, "utf8")) as SavedChecks;
+  } catch {
+    return null;
+  }
+}
+
 export async function verifyBatch(input: VerifyInput): Promise<Verification> {
   const results = new Map<CheckName, CheckResult>();
-  const state: CheckState = { sonar: null, tests: null };
+  // Checks that passed before a crash are not run again. Their results come from the checkpoint file.
+  const saved = await loadChecks(input.checkpointFile);
+  const state: CheckState = saved?.state ?? { sonar: null, tests: null };
+  const save = async (): Promise<void> => {
+    if (input.checkpointFile === undefined) return;
+    await writeFileAtomic(input.checkpointFile, `${JSON.stringify({ results: Object.fromEntries(results), state })}\n`);
+  };
   let failedCheck: CheckName | null = null;
 
   const tree = await runVerifiedTaskTree(`Accept batch ${input.job.batchId} for ${input.job.rule}`, {
     solve: async (node) => {
       if (!isCheckName(node.goal)) return { output: { batch: input.job.batchId } };
-      const result =
-        failedCheck === null ? await runCheck(node.goal, input, state) : { name: node.goal, status: "skipped" as const, evidence: `not run because ${failedCheck} failed` };
+      const earlier = saved?.results[node.goal];
+      let result: CheckResult;
+      if (failedCheck !== null) result = { name: node.goal, status: "skipped", evidence: `not run because ${failedCheck} failed` };
+      else if (earlier?.status === "passed") result = earlier;
+      else result = await runCheck(node.goal, input, state);
       if (result.status === "failed") failedCheck = node.goal;
       results.set(node.goal, result);
+      await save();
       return { output: result as unknown as JsonObject, claim: result.evidence };
     },
     certify: (node) => {
@@ -315,6 +342,15 @@ export async function verifyBatch(input: VerifyInput): Promise<Verification> {
 
 // A checkout of the base commit
 
+async function pathExists(path: string): Promise<boolean> {
+  try {
+    await access(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function git(cwd: string, args: readonly string[]): Promise<string> {
   const { stdout } = await execFileAsync("git", ["-c", "core.hooksPath=/dev/null", ...args], { cwd, maxBuffer: 64 * 1024 * 1024 });
   return stdout;
@@ -322,6 +358,11 @@ async function git(cwd: string, args: readonly string[]): Promise<string> {
 
 /** Runs fn with a detached checkout of baseSha next to the worktrees, then removes it. */
 export async function withBaseCheckout<T>(repo: string, baseSha: string, dir: string, fn: (dir: string) => Promise<T>): Promise<T> {
+  // A crew stopped mid check leaves its base checkout behind. Clear it so the restart can check out again.
+  if (await pathExists(dir)) {
+    await git(repo, ["worktree", "remove", "--force", dir]).catch(() => rm(dir, { recursive: true, force: true }));
+    await git(repo, ["worktree", "prune"]);
+  }
   await git(repo, ["worktree", "add", "--quiet", "--detach", dir, baseSha]);
   try {
     try {
@@ -427,6 +468,76 @@ export interface DefaultPortsOptions {
   /** Where task ids are saved, so a restart polls the same analysis instead of starting another. */
   readonly stateDir: string;
   readonly devPort?: number;
+  /** Told why a saved analysis was started again, for the ledger. */
+  readonly onScanRestart?: (reason: string) => Promise<void>;
+}
+
+export interface ResumableScanOptions {
+  readonly source: SonarSource;
+  /** Where task ids are saved, so a restart polls the same analysis instead of starting another. */
+  readonly stateDir: string;
+  /** Starts one analysis and returns its compute task id. */
+  readonly start: (dir: string, files: readonly string[]) => Promise<string>;
+  readonly poll?: PollOptions;
+  readonly onRestart?: (reason: string) => Promise<void>;
+  /** The SonarQube project the fresh analyses land in. */
+  readonly sonarProject: string;
+}
+
+/** What is saved for one analysis. starts counts every analysis begun for it. */
+export interface SavedAnalysis {
+  readonly taskId: string;
+  readonly fingerprint: string;
+  readonly starts: number;
+}
+
+async function savedAnalysis(file: string, fingerprint: string): Promise<SavedAnalysis | null> {
+  try {
+    const saved = JSON.parse(await readFile(file, "utf8")) as Partial<SavedAnalysis>;
+    if (saved.fingerprint !== fingerprint || typeof saved.taskId !== "string") return null;
+    return { taskId: saved.taskId, fingerprint, starts: saved.starts ?? 1 };
+  } catch {
+    return null;
+  }
+}
+
+/** A task the server no longer knows, for example one dropped from its history. */
+function taskGone(error: unknown): error is SonarApiError {
+  return error instanceof SonarApiError && /HTTP 404/.test(error.message);
+}
+
+/**
+ * Scans with the compute task id saved before polling. After a crash the same task is polled.
+ * Only when the server has dropped it does exactly one new analysis run, and the reason is logged.
+ */
+export function resumableScan(options: ResumableScanOptions): VerifierPorts["scan"] {
+  return async (dir, files, label) => {
+    await mkdir(options.stateDir, { recursive: true });
+    const stateFile = join(options.stateDir, `analysis-${label}.json`);
+    const fingerprint = createHash("sha256").update([dir, ...files].join("\n")).digest("hex").slice(0, 16);
+    const saved = await savedAnalysis(stateFile, fingerprint);
+    let starts = saved?.starts ?? 0;
+    const start = async (): Promise<string> => {
+      const id = await options.start(dir, files);
+      starts += 1;
+      await writeFileAtomic(stateFile, `${JSON.stringify({ taskId: id, fingerprint, starts } satisfies SavedAnalysis)}\n`);
+      return id;
+    };
+    let taskId = saved?.taskId ?? (await start());
+    let task: AnalysisTask;
+    try {
+      task = await pollAnalysis(options.source, taskId, options.poll);
+    } catch (error) {
+      if (saved === null || !taskGone(error)) throw error;
+      await options.onRestart?.(`analysis ${taskId} was no longer on the server, so one new analysis ran`);
+      taskId = await start();
+      task = await pollAnalysis(options.source, taskId, options.poll);
+    }
+    if (task.status !== "SUCCESS") throw new VerifierError(`analysis ${taskId} ended ${task.status}: ${task.error ?? "no error given"}`);
+    const wanted = new Set(files);
+    const issues = (await options.source.searchIssues(options.sonarProject)).filter((i) => wanted.has(i.file));
+    return { taskId, analysisId: task.analysisId, issues };
+  };
 }
 
 async function waitForServer(port: number, timeoutMs: number): Promise<void> {
@@ -505,32 +616,20 @@ export function defaultPorts(options: DefaultPortsOptions): VerifierPorts {
         await rm(work, { recursive: true, force: true });
       }
     },
-    scan: async (dir, files, label) => {
-      await mkdir(options.stateDir, { recursive: true });
-      const stateFile = join(options.stateDir, `analysis-${label}.json`);
-      const fingerprint = createHash("sha256").update([dir, ...files].join("\n")).digest("hex").slice(0, 16);
-      let taskId: string | undefined;
-      try {
-        const saved = JSON.parse(await readFile(stateFile, "utf8")) as { taskId?: string; fingerprint?: string };
-        if (saved.fingerprint === fingerprint) taskId = saved.taskId;
-      } catch {
-        // Nothing saved yet.
-      }
-      if (taskId === undefined) {
+    scan: resumableScan({
+      source: options.sonar.source,
+      sonarProject: options.sonar.project,
+      stateDir: options.stateDir,
+      start: async (dir, files) => {
         const workDir = await mkdtemp(join(tmpdir(), "pawl-scan-"));
         try {
-          taskId = await startAnalysis({ projectDir: dir, projectKey: options.sonar.project, hostUrl: options.sonar.hostUrl, token: options.sonar.token, workDir, inclusions: files });
+          return await startAnalysis({ projectDir: dir, projectKey: options.sonar.project, hostUrl: options.sonar.hostUrl, token: options.sonar.token, workDir, inclusions: files });
         } finally {
           await rm(workDir, { recursive: true, force: true });
         }
-        await writeFile(stateFile, `${JSON.stringify({ taskId, fingerprint })}\n`);
-      }
-      const task = await pollAnalysis(options.sonar.source, taskId);
-      if (task.status !== "SUCCESS") throw new VerifierError(`analysis ${taskId} ended ${task.status}: ${task.error ?? "no error given"}`);
-      const wanted = new Set(files);
-      const issues = (await options.sonar.source.searchIssues(options.sonar.project)).filter((i) => wanted.has(i.file));
-      return { taskId, analysisId: task.analysisId, issues };
-    },
+      },
+      ...(options.onScanRestart === undefined ? {} : { onRestart: options.onScanRestart }),
+    }),
   };
 }
 
