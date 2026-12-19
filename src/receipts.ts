@@ -1,9 +1,10 @@
 // One JSON receipt per batch in runs/<night>/receipts/, linking every proof of the fix.
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import type { SolveOutcome } from "./solver.ts";
 import type { Verification } from "./verifier.ts";
+import { writeFileAtomic } from "./atomicFile.ts";
 
 export const RECEIPTS_DIR = "receipts";
 
@@ -112,7 +113,7 @@ export async function writeReceipt(nightDir: string, receipt: Receipt, scrub: (t
   const valid = receiptSchema.parse(JSON.parse(scrub(JSON.stringify(receipt))));
   await mkdir(join(nightDir, RECEIPTS_DIR), { recursive: true });
   const path = receiptPath(nightDir, valid.batch);
-  await writeFile(path, `${JSON.stringify(valid, null, 2)}\n`);
+  await writeFileAtomic(path, `${JSON.stringify(valid, null, 2)}\n`);
   return path;
 }
 

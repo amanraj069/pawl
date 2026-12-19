@@ -14,6 +14,7 @@ import { isAllowedPath, plural } from "./planner.ts";
 import type { BatchJob } from "./queue.ts";
 import { pollAnalysis, SonarApiError, startAnalysis, type AnalysisTask, type PollOptions, type SonarIssue, type SonarSource } from "./sonar/client.ts";
 import { ToolDeniedError, type ToolFirewall } from "./workflow.ts";
+import { writeFileAtomic } from "./atomicFile.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -291,7 +292,7 @@ export async function verifyBatch(input: VerifyInput): Promise<Verification> {
   const state: CheckState = saved?.state ?? { sonar: null, tests: null };
   const save = async (): Promise<void> => {
     if (input.checkpointFile === undefined) return;
-    await writeFile(input.checkpointFile, `${JSON.stringify({ results: Object.fromEntries(results), state })}\n`);
+    await writeFileAtomic(input.checkpointFile, `${JSON.stringify({ results: Object.fromEntries(results), state })}\n`);
   };
   let failedCheck: CheckName | null = null;
 
@@ -519,7 +520,7 @@ export function resumableScan(options: ResumableScanOptions): VerifierPorts["sca
     const start = async (): Promise<string> => {
       const id = await options.start(dir, files);
       starts += 1;
-      await writeFile(stateFile, `${JSON.stringify({ taskId: id, fingerprint, starts } satisfies SavedAnalysis)}\n`);
+      await writeFileAtomic(stateFile, `${JSON.stringify({ taskId: id, fingerprint, starts } satisfies SavedAnalysis)}\n`);
       return id;
     };
     let taskId = saved?.taskId ?? (await start());

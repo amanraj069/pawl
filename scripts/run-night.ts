@@ -45,6 +45,7 @@ import { removeWorktree, SolverError, solveBatch, vortexSettingsFromEnv, type So
 import { defaultPorts, verifyBatch, VerifierError, withBaseCheckout, withNodeOnPath, type Verification } from "../src/verifier.ts";
 import { BudgetExceededError, SpendGuard, ToolDeniedError, ToolFirewall, type SpendSnapshot } from "../src/workflow.ts";
 import { main as planMain } from "./plan.ts";
+import { writeFileAtomic } from "../src/atomicFile.ts";
 
 const REQUIRED = [
   "TARGET_APP_PATH",
@@ -195,7 +196,7 @@ async function saveChanges(ctx: Context, job: BatchJob, solve: SolveOutcome): Pr
     files.push({ path, content });
   }
   const changes: Changes = { baseSha: solve.worktree.baseSha, ruleName: job.ruleName, notes: solve.finalText, files };
-  await writeFile(join(rawDir(ctx, job.batchId), CHANGES_FILE), `${JSON.stringify(changes, null, 2)}\n`);
+  await writeFileAtomic(join(rawDir(ctx, job.batchId), CHANGES_FILE), `${JSON.stringify(changes, null, 2)}\n`);
 }
 
 /** Copies the batch's evidence into the night folder with the target's name scrubbed. */
@@ -430,10 +431,7 @@ async function loadCheckpoint(outDir: string): Promise<Checkpoint> {
 }
 
 async function saveCheckpoint(outDir: string, checkpoint: Checkpoint): Promise<void> {
-  // Written to a temp file and renamed, so a crash mid write never leaves half a checkpoint.
-  const tmp = join(outDir, `${CHECKPOINT_FILE}.tmp`);
-  await writeFile(tmp, `${JSON.stringify(checkpoint)}\n`);
-  await rename(tmp, join(outDir, CHECKPOINT_FILE));
+  await writeFileAtomic(join(outDir, CHECKPOINT_FILE), `${JSON.stringify(checkpoint)}\n`);
 }
 
 /** A solve from before a crash, when its worktree is still there to verify. */

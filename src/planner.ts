@@ -1,10 +1,11 @@
 // Plain code planner, no LLM. Ranks rules by SonarQube impact and fills the night's queue.
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { join, matchesGlob } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 import type { PawlConfig } from "./config.ts";
 import { type Impact, type SonarIssue, type SonarRule, type SonarSource } from "./sonar/client.ts";
+import { writeFileAtomic } from "./atomicFile.ts";
 
 export const DEFAULT_CANDIDATES_PATH = "sonar/candidates.yaml";
 export const PLAN_FILE = "plan.json";
@@ -291,7 +292,7 @@ export async function buildPlan(input: PlannerInput): Promise<NightPlan> {
 export async function writePlan(plan: NightPlan, nightDir: string, scrub: (text: string) => string = (t) => t): Promise<string> {
   const path = join(nightDir, PLAN_FILE);
   await mkdir(nightDir, { recursive: true });
-  await writeFile(path, `${scrub(JSON.stringify(plan, null, 2))}\n`);
+  await writeFileAtomic(path, `${scrub(JSON.stringify(plan, null, 2))}\n`);
   return path;
 }
 
