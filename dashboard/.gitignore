@@ -1,0 +1,7 @@
+# Built from runs/ by npm run data, never committed
+data/
+.next/
+out/
+next-env.d.ts
+test-results/
+playwright-report/
