@@ -63,6 +63,8 @@ export interface WindowHooks {
   /** Runs after the last step, for example to write the morning report. */
   readonly close: (summary: WindowSummary) => Promise<void>;
   readonly log?: (event: string, details: Record<string, string | number | boolean>) => Promise<void>;
+  /** When work runs out early, wait for the window to close before closing. A real night does this. */
+  readonly holdUntilClose?: boolean;
 }
 
 export interface WindowSummary {
@@ -107,6 +109,13 @@ export async function runWindow(hooks: WindowHooks): Promise<WindowSummary> {
     steps += 1;
     if (!result.more) {
       reason = result.reason;
+      if (hooks.holdUntilClose === true) {
+        // The crew stays up, untouched, and says nothing to anyone until the window closes.
+        const at = now().toISOString();
+        await log("idle", { reason, at });
+        await waitUntil(window.end, now, sleep);
+        reason = `${result.reason} at ${at}, then the window closed`;
+      }
       break;
     }
   }

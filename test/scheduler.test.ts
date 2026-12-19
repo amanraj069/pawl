@@ -123,6 +123,29 @@ describe("runWindow", () => {
     expect(summary).toMatchObject({ steps: 2, reason: "no batch was left in the queue" });
   });
 
+  it("holds until 07:00 when work runs out early in a real night", async () => {
+    const clock = fakeClock("2026-12-19T18:00:00.000Z");
+    const events: string[] = [];
+    const summary = await runWindow({
+      window: nightWindowFor(clock.now()),
+      now: clock.now,
+      sleep: clock.sleep,
+      holdUntilClose: true,
+      step: () => Promise.resolve({ more: false, reason: "no batch was left in the queue" }),
+      close: (s) => {
+        events.push(`close at ${clock.now().toISOString()}`);
+        expect(s.reason).toBe("no batch was left in the queue at 2026-12-19T18:00:00.000Z, then the window closed");
+        return Promise.resolve();
+      },
+      log: (event) => {
+        events.push(event);
+        return Promise.resolve();
+      },
+    });
+    expect(events).toEqual(["window.opened", "idle", "window.closed", "close at 2026-12-20T01:30:00.000Z"]);
+    expect(summary.closedAt).toBe("2026-12-20T01:30:00.000Z");
+  });
+
   it("refuses a window that has already closed", async () => {
     const clock = fakeClock("2026-12-20T02:00:00.000Z");
     const closed = { start: at("2026-12-19T17:30:00.000Z"), end: at("2026-12-20T01:30:00.000Z"), name: "2026-12-20", trial: false };
