@@ -3,7 +3,7 @@ import type { SolveOutcome } from "../src/solver.ts";
 import type { Verification } from "../src/verifier.ts";
 
 export const TOKEN = "github_pat_test_value_000";
-export const REPO = "owner/target";
+export const REPO = "owner/MoonBase";
 
 export function solveOutcome(over: Partial<SolveOutcome> = {}): SolveOutcome {
   return {
@@ -101,12 +101,33 @@ export class FakeGitHub {
     if (p === "/pulls") return method === "GET" ? this.listPulls(url) : this.createPull(body);
     if (p.startsWith("/labels")) return this.label(method, p, body);
     if (p.startsWith("/git/")) return this.gitData(method, p, body);
+    if (p === "/issues" || /^\/issues\/\d+$/.test(p)) return this.issue(method, p, url, body);
     if (method === "POST" && /^\/issues\/\d+\/labels$/.test(p)) {
       const pr = this.pulls.find((x) => x.number === Number(p.split("/")[2]));
       pr?.labels.push(...(body?.labels as string[]));
       return this.json([]);
     }
     return this.json({ message: `unexpected ${method} ${p}` }, 500);
+  }
+
+  issues: { number: number; html_url: string; title: string; body: string }[] = [];
+
+  private issue(method: string, p: string, url: URL, body: Record<string, unknown> | undefined): Response {
+    if (method === "GET") {
+      const page = Number(url.searchParams.get("page") ?? 1);
+      return this.json(this.issues.slice((page - 1) * 100, page * 100));
+    }
+    if (method === "POST") {
+      const number = 900 + this.issues.length + 1;
+      const issue = { number, html_url: `https://github.com/${REPO}/issues/${number}`, title: String(body?.title), body: String(body?.body) };
+      this.issues.push(issue);
+      return this.json(issue, 201);
+    }
+    const found = this.issues.find((i) => i.number === Number(p.split("/")[2]));
+    if (found === undefined) return this.json({ message: "Not Found" }, 404);
+    found.title = String(body?.title);
+    found.body = String(body?.body);
+    return this.json(found);
   }
 
   private listPulls(url: URL): Response {

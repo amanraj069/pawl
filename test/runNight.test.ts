@@ -1,7 +1,8 @@
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
+import { demoteForFailedCheck, loadLadder, saveLadder, stateOf, type Review } from "../src/ladder.ts";
 import { Ledger } from "../src/ledger.ts";
 import { GitHubClient } from "../src/prs.ts";
 import { readReceipts } from "../src/receipts.ts";
@@ -78,19 +79,22 @@ async function setup(): Promise<Setup> {
     const wt = join(dir, `wt-${options.job.batchId}`);
     await mkdir(join(wt, "src"), { recursive: true });
     const file = options.job.files[0] ?? "";
-    await writeFile(join(wt, file), "export const fixed = true;\n");
-    await writeFile(join(options.outDir, "diff.patch"), `diff --git a/${file} b/${file}\n`);
+    await writeFile(join(wt, file), "import MoonBaseLoading from './x';\nexport const fixed = true;\n");
+    await writeFile(join(options.outDir, "diff.patch"), `diff --git a/${file} b/${file}\n+import MoonBaseLoading from './x';\n`);
+    await writeFile(join(options.outDir, "stream.jsonl"), `{"type":"text_delta","data":{"text":"in moon-base app"}}\n`);
     return solveOutcome({
       batchId: options.job.batchId,
       idempotencyKey: options.job.idempotencyKey,
       diff: { files: [file], added: 1, removed: 1, outsideBatch: [] },
       worktree: { dir: wt, branch: `pawl/x/${options.job.batchId}`, baseSha: "9da015b", kept: true },
       costUsd: 0.25,
+      reason: null,
     });
   };
   const io = (over: Partial<NightIo> = {}): NightIo => ({
     out: (line) => lines.push(line),
-    env: ENV,
+    env: { ...ENV, REPORT_REPO: REPO },
+    ladderPath: join(dir, "ladder.json"),
     now: () => new Date("2026-12-19T03:00:00.000Z"),
     solve,
     verify: () => Promise.resolve(verification()),
@@ -111,10 +115,10 @@ describe("run-night", () => {
     const code = await main(["--night", s.night, "--plan", join(s.dir, "plan.json")], s.io());
     expect(code).toBe(0);
     const receipts = await readReceipts(s.night);
-    expect(receipts.map((r) => [r.batch, r.verdict, r.prUrl])).toEqual([
-      ["S3358-01", "accepted", `https://github.com/${REPO}/pull/1`],
-      ["S3358-02", "accepted", `https://github.com/${REPO}/pull/2`],
-      ["S3358-03", "accepted", `https://github.com/${REPO}/pull/3`],
+    expect(receipts.map((r) => [r.batch, r.verdict, r.prNumber])).toEqual([
+      ["S3358-01", "accepted", 1],
+      ["S3358-02", "accepted", 2],
+      ["S3358-03", "accepted", 3],
     ]);
     expect(s.gh.pulls.map((p) => [p.draft, p.labels])).toEqual([
       [true, ["probation"]],
@@ -122,9 +126,9 @@ describe("run-night", () => {
       [true, ["probation"]],
     ]);
     expect(s.cleaned).toEqual(["S3358-01", "S3358-02", "S3358-03"]);
-    expect(s.lines.at(-1)).toBe("3 receipts, 3 accepted, 3 PRs opened");
-    const changes = JSON.parse(await readFile(join(s.night, "batches", "S3358-01", "changes.json"), "utf8")) as { files: unknown[]; baseSha: string };
-    expect(changes).toMatchObject({ baseSha: "9da015b", files: [{ path: "src/a.tsx", content: "export const fixed = true;\n" }] });
+    expect(s.lines.at(-1)).toBe("3 receipts, 3 accepted, 3 PRs open");
+    const changes = JSON.parse(await readFile(join(s.night, ".state", "batches", "S3358-01", "changes.json"), "utf8")) as { files: unknown[]; baseSha: string };
+    expect(changes).toMatchObject({ baseSha: "9da015b", files: [{ path: "src/a.tsx", content: "import MoonBaseLoading from './x';\nexport const fixed = true;\n" }] });
     const ledger = await new Ledger(join(s.night, "ledger.json")).entries();
     const actions = ledger.map((e) => e.authorization.action);
     expect(actions.filter((a) => a === "github.draftPr.create")).toHaveLength(3);
@@ -141,7 +145,7 @@ describe("run-night", () => {
     expect(s.gh.pulls).toHaveLength(3);
     expect(s.gh.calls.filter((c) => c.method !== "GET")).toHaveLength(writes);
     expect(s.lines.filter((l) => l.includes("already open, none made"))).toHaveLength(6);
-    expect(s.lines.at(-1)).toBe("3 receipts, 3 accepted, 0 PRs opened");
+    expect(s.lines.at(-1)).toBe("3 receipts, 3 accepted, 3 PRs open");
   });
 
   it("writes a refusal receipt with its reason, logs it, and opens no PR for it", async () => {
@@ -150,7 +154,7 @@ describe("run-night", () => {
     const verify: NightIo["verify"] = (job) => Promise.resolve(job.batchId === "S3358-02" ? refused : verification());
     await main(["--night", s.night, "--plan", join(s.dir, "plan.json")], s.io({ verify }));
     const receipts = await readReceipts(s.night);
-    expect(receipts[1]).toMatchObject({ verdict: "refused", reason: "anti-gaming: src/b.tsx line 3 adds NOSONAR", prUrl: null });
+    expect(receipts[1]).toMatchObject({ verdict: "refused", reason: "anti-gaming: src/b.tsx line 3 adds NOSONAR", prNumber: null });
     expect(s.gh.pulls).toHaveLength(2);
     const ledger = await new Ledger(join(s.night, "ledger.json")).entries();
     expect(ledger.find((e) => e.authorization.action === "refusal")?.authorization.metadata).toMatchObject({ batch: "S3358-02" });
@@ -190,7 +194,7 @@ describe("run-night", () => {
       o.job.batchId === "S3358-01" ? Promise.reject(new SolverError("Tirion exited with 75")) : (base.solve ?? (() => Promise.reject(new Error("no solve"))))(o);
     await main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "2"], s.io({ solve }));
     expect(s.lines).toContain("S3358-01: error, Tirion exited with 75");
-    const queue = (await readFile(join(s.night, "queue.jsonl"), "utf8")).trim().split("\n");
+    const queue = (await readFile(join(s.night, ".state", "queue.jsonl"), "utf8")).trim().split("\n");
     expect(queue.length).toBeGreaterThan(3);
   });
 
@@ -211,4 +215,153 @@ describe("run-night", () => {
     const ledger = await new Ledger(join(s.night, "ledger.json")).entries();
     expect(ledger.at(-1)?.authorization.action).toBe("run.failed");
   });
+
+  it("keeps the target's name out of everything in the night folder, but not out of the raw state", async () => {
+    const s = await setup();
+    await main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "1"], s.io());
+    const leaks = (await listFiles(s.night)).filter((f) => !f.includes(`${sep}.state${sep}`));
+    expect(leaks.length).toBeGreaterThan(3);
+    for (const file of leaks) expect(await readFile(file, "utf8"), file).not.toMatch(/moon[\s_-]?base/i);
+    expect(await readFile(join(s.night, "batches", "S3358-01", "diff.patch"), "utf8")).toContain("target-appLoading");
+    const raw = await readFile(join(s.night, ".state", "batches", "S3358-01", "changes.json"), "utf8");
+    expect(raw).toContain("MoonBaseLoading");
+    expect(s.gh.pulls[0]?.body).toContain("Pawl fixed every violation of `typescript:S3358`");
+  });
+
+  it("skips batches of a demoted rule without running Tirion", async () => {
+    const s = await setup();
+    const ladder = demoteForFailedCheck(
+      { version: 1, rules: { [RULE]: { state: "promoted", reviews: [] } }, moves: [] },
+      RULE,
+      "runs/x/receipts/a.json",
+      "tests failed",
+      new Date("2026-12-19T03:00:00.000Z"),
+    );
+    await saveLadder(join(s.dir, "ladder.json"), ladder);
+    let solved = 0;
+    await main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "2"], s.io({ solve: () => { solved += 1; return Promise.reject(new Error("must not run")); } }));
+    expect(solved).toBe(0);
+    expect(s.lines.filter((l) => l.endsWith(`skipped, ${RULE} is demoted`))).toHaveLength(2);
+  });
+
+  it("demotes a promoted rule at once when a check fails, and opens its PRs as promoted drafts", async () => {
+    const s = await setup();
+    await saveLadder(join(s.dir, "ladder.json"), { version: 1, rules: { [RULE]: { state: "promoted", reviews: [] } }, moves: [] });
+    const verify: NightIo["verify"] = (job) => Promise.resolve(job.batchId === "S3358-02" ? verification({ accepted: false, reason: "build: lint fails" }) : verification());
+    await main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "3"], s.io({ verify }));
+    const ladder = await loadLadder(join(s.dir, "ladder.json"));
+    expect(stateOf(ladder, RULE)).toBe("demoted");
+    expect(ladder.moves.at(-1)?.reason).toBe("a check failed on a promoted rule: build: lint fails");
+    expect(s.gh.pulls[0]?.labels).toEqual([]);
+    expect(s.lines).toContain(`S3358-03: skipped, ${RULE} is demoted`);
+  });
+
+  it("runs a trial window: plans, runs every batch, opens PRs and posts one report", async () => {
+    const s = await setup();
+    const runs = join(s.dir, "runs");
+    const plan: NightIo["plan"] = async (nightDir) => {
+      await mkdir(join(nightDir, ".state"), { recursive: true });
+      await writeFile(join(nightDir, ".state", "plan.json"), JSON.stringify(PLAN));
+      await writeFile(join(nightDir, "plan.json"), JSON.stringify(PLAN));
+    };
+    const io = s.io({ plan, reportGithub: new GitHubClient({ token: TOKEN, repo: REPO, fetch: s.gh.fetch }) });
+    expect(await main(["--trial", "30", "--runs", runs], io)).toBe(0);
+    const night = join(runs, "2026-12-19-trial");
+    expect((await readReceipts(night)).map((r) => r.verdict)).toEqual(["accepted", "accepted", "accepted"]);
+    expect(s.gh.pulls).toHaveLength(3);
+    expect(s.gh.issues).toHaveLength(1);
+    expect(s.gh.issues[0]?.title).toBe("Pawl morning report 2026-12-19-trial: 3 fixes verified, 0 refused");
+    const report = await readFile(join(night, "morning-report.md"), "utf8");
+    expect(report).toContain("Trial 2026-12-19: 15 violations of 1 rule fixed, pending your merge");
+    expect(s.lines).toContain(`Morning report created: https://github.com/${REPO}/issues/901`);
+    expect(s.lines.find((l) => l.startsWith("Pawl, trial 2026-12-19: 3 fixes verified"))?.split("\n")).toEqual([
+      "Pawl, trial 2026-12-19: 3 fixes verified, 0 refused",
+      "Ready to switch on: none yet",
+      "3 probation fixes wait for you (about 3 minutes)",
+      "Cost $0.75, 0h 0m unattended, 0 crashes",
+      `Report: https://github.com/${REPO}/issues/901`,
+    ]);
+    const ledger = await new Ledger(join(night, "ledger.json")).entries();
+    expect(ledger.some((e) => e.authorization.action === "github.report.write" && e.authorization.decision === "allow")).toBe(true);
+
+    // A rerun of the same trial window updates the one report and opens no new PR.
+    expect(await main(["--trial", "30", "--runs", runs], io)).toBe(0);
+    expect(s.gh.issues).toHaveLength(1);
+    expect(s.gh.pulls).toHaveLength(3);
+    expect(s.lines).toContain(`Morning report updated: https://github.com/${REPO}/issues/901`);
+  });
+
+  it("waits for 23:00 IST, reviews the ladder between nights, and stops new work at 07:00", async () => {
+    const s = await setup();
+    let clock = Date.parse("2026-12-19T17:00:00.000Z"); // 22:30 IST
+    const slept: number[] = [];
+    const now = (): Date => new Date(clock);
+    const sleep = (ms: number): Promise<void> => {
+      slept.push(ms);
+      clock += ms;
+      return Promise.resolve();
+    };
+    // Each batch takes three hours on this clock, so only some fit before 07:00.
+    const base = s.io();
+    const solve: NightIo["solve"] = async (o) => {
+      clock += 3 * 60 * 60 * 1000;
+      return (base.solve ?? (() => Promise.reject(new Error("no solve"))))(o);
+    };
+    const accepted = (fix: string, batch: string): Review => ({
+      fix,
+      batch,
+      receipt: `runs/2026-12-19/receipts/${batch}.json`,
+      prNumber: null,
+      verdict: "accepted",
+      source: "checkbox",
+      decidedAt: "2026-12-19T03:30:00.000Z",
+    });
+    await saveLadder(join(s.dir, "ladder.json"), {
+      version: 1,
+      rules: { "typescript:S1854": { state: "probation", reviews: [accepted("a", "S1854-01"), accepted("b", "S1854-02"), accepted("c", "S1854-03")] } },
+      moves: [],
+    });
+    const plan: NightIo["plan"] = async (nightDir) => {
+      await mkdir(join(nightDir, ".state"), { recursive: true });
+      await writeFile(join(nightDir, ".state", "plan.json"), JSON.stringify(PLAN));
+    };
+    const io = s.io({ now, sleep, solve, plan, reportGithub: new GitHubClient({ token: TOKEN, repo: REPO, fetch: s.gh.fetch }) });
+    expect(await main(["--scheduled", "--runs", join(s.dir, "runs")], io)).toBe(0);
+    expect(slept.reduce((a, b) => a + b, 0)).toBe(30 * 60 * 1000);
+    expect(Math.max(...slept)).toBeLessThanOrEqual(60_000);
+    expect(s.lines).toContain("typescript:S1854 moved to promoted: you accepted 3 fixes");
+    const night = join(s.dir, "runs", "2026-12-20");
+    // 23:00, 02:00 and 05:00 start a batch. 08:00 is past the window, so the third ends the night.
+    expect((await readReceipts(night)).map((r) => r.batch)).toEqual(["S3358-01", "S3358-02", "S3358-03"]);
+    const report = await readFile(join(night, "morning-report.md"), "utf8");
+    expect(report).toContain("because the window closed");
+    expect(s.gh.issues).toHaveLength(1);
+  });
+
+  it("resumes inside the window with the plan it already made", async () => {
+    const s = await setup();
+    const runs = join(s.dir, "runs");
+    let plans = 0;
+    const plan: NightIo["plan"] = async (nightDir) => {
+      plans += 1;
+      await mkdir(join(nightDir, ".state"), { recursive: true });
+      await writeFile(join(nightDir, ".state", "plan.json"), JSON.stringify(PLAN));
+    };
+    const io = s.io({ plan, reportGithub: new GitHubClient({ token: TOKEN, repo: REPO, fetch: s.gh.fetch }) });
+    await main(["--trial", "30", "--runs", runs], io);
+    await main(["--trial", "30", "--runs", runs], io);
+    expect(plans).toBe(1);
+    const ledger = await new Ledger(join(runs, "2026-12-19-trial", "ledger.json")).entries();
+    expect(ledger.filter((e) => e.authorization.action === "run.resumed")).toHaveLength(1);
+  });
 });
+
+async function listFiles(dir: string): Promise<string[]> {
+  const out: string[] = [];
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...(await listFiles(path)));
+    else out.push(path);
+  }
+  return out;
+}
