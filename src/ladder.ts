@@ -239,6 +239,13 @@ export function enforce(ladder: Ladder, rule: string, activationPr: number, now:
   return move(ladder, rule, "enforced", now, `you merged activation PR #${activationPr}`, { ...NO_EVIDENCE, prNumbers: [activationPr] });
 }
 
+/** The rule is no longer on in the ESLint config on main, for example after you reverted its activation PR. */
+export function unenforce(ladder: Ladder, rule: string, now: Date): Ladder {
+  outsideNight(now, "Switching a rule off");
+  if (stateOf(ladder, rule) !== "enforced") return ladder;
+  return move(ladder, rule, "demoted", now, "the rule is no longer on in the ESLint config on main, so it was switched off");
+}
+
 /** You reset a demoted rule, so it starts again on probation. */
 export function resetRule(ladder: Ladder, rule: string, now: Date): Ladder {
   outsideNight(now, "Resetting a rule");
