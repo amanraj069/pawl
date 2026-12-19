@@ -2,7 +2,8 @@ import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
-import { demoteForFailedCheck, loadLadder, saveLadder, stateOf, type Review } from "../src/ladder.ts";
+import { emptyLadder, ensureRule, demoteForFailedCheck, loadLadder, saveLadder, stateOf, type Review } from "../src/ladder.ts";
+import type { ActivationProof, ProfileWriter } from "../src/activation.ts";
 import { loadConfig } from "../src/config.ts";
 import { Ledger } from "../src/ledger.ts";
 import { GitHubClient } from "../src/prs.ts";
@@ -475,3 +476,167 @@ async function listFiles(dir: string): Promise<string[]> {
   }
   return out;
 }
+
+describe("rule activation", () => {
+  const CLEARED = "typescript:S4634";
+  const CONFIG = "const eslintConfig = [\n  ...compat.extends(\"next/core-web-vitals\"),\n];\n\nexport default eslintConfig;\n";
+  const proof = (over: Partial<ActivationProof> = {}): ActivationProof => ({
+    rule: CLEARED,
+    eslintRule: "sonarjs/prefer-promise-shorthand",
+    idempotencyKey: `${CLEARED}:activate`,
+    baseSha: "9da015b0000",
+    ready: true,
+    reason: null,
+    violationsOnMain: 0,
+    sonarTaskId: "task-1",
+    tests: { run: 223, passed: 223 },
+    checks: [{ name: "sonarqube", status: "passed", evidence: "fresh analysis of /code/MoonBase finds no open violation" }],
+    files: [{ path: "eslint.config.mjs", content: "// MoonBase config" }],
+    createdAt: "2026-12-19T03:00:00.000Z",
+    ...over,
+  });
+
+  async function trial(over: Partial<NightIo> = {}, prove: NightIo["prove"] = () => Promise.resolve([proof()]), before?: (s: Setup) => void) {
+    const s = await setup();
+    const runs = join(s.dir, "runs");
+    const plan: NightIo["plan"] = async (nightDir) => {
+      await mkdir(join(nightDir, ".state"), { recursive: true });
+      await writeFile(join(nightDir, ".state", "plan.json"), JSON.stringify(PLAN));
+    };
+    await saveLadder(join(s.dir, "ladder.json"), ensureRule(emptyLadder(), CLEARED, new Date("2026-12-18T03:00:00.000Z")));
+    s.gh.closedPulls.push({ number: 40, html_url: "u", node_id: "n", body: `Pawl-Key: ${CLEARED}:aaa`, merged_at: "2026-12-18T05:00:00Z", merge_commit_sha: "m40" });
+    s.gh.files.set("eslint.config.mjs", CONFIG);
+    before?.(s);
+    const seen: Parameters<NonNullable<NightIo["prove"]>>[0][] = [];
+    const io = s.io({
+      plan,
+      prove: (input) => {
+        seen.push(input);
+        return prove(input);
+      },
+      reportGithub: new GitHubClient({ token: TOKEN, repo: REPO, fetch: s.gh.fetch }),
+      ...over,
+    });
+    expect(await main(["--trial", "30", "--runs", runs], io)).toBe(0);
+    return { s, seen, night: join(runs, "2026-12-19-trial") };
+  }
+
+  it("proves a cleared rule inside the window and opens its activation PR after it", async () => {
+    const { s, seen, night } = await trial();
+    expect(seen).toEqual([{ rules: [CLEARED], enforced: [], mergedFixes: new Map([[CLEARED, ["m40"]]]) }]);
+    expect(s.lines).toContain(`${CLEARED}: ready to switch on`);
+    const activation = s.gh.pulls.find((p) => p.body.includes(`Pawl-Key: ${CLEARED}:activate`));
+    expect(activation).toMatchObject({ draft: false, labels: ["pawl-activation"] });
+    expect(s.lines).toContain(`${CLEARED}: target app activation PR #${activation?.number ?? 0} opened`);
+    const shown = await readFile(join(night, "activation", "typescript-S4634.json"), "utf8");
+    expect(shown).not.toContain("MoonBase");
+    expect(JSON.parse(shown)).toMatchObject({ files: ["eslint.config.mjs"], prNumber: activation?.number });
+    expect(await readFile(join(night, ".state", "activation", "typescript-S4634.json"), "utf8")).toContain("// MoonBase config");
+    const report = await readFile(join(night, "morning-report.md"), "utf8");
+    expect(report).toContain(`* Switch on \`${CLEARED}\`: merge target app PR #${activation?.number ?? 0}`);
+    expect(report.split("\n")[2]).toContain("1 rule ready to switch on");
+  });
+
+  it("says why a cleared rule is not ready, and opens no PR for it", async () => {
+    const { s, night } = await trial({}, () => Promise.resolve([proof({ ready: false, reason: "ratchet: no merged fix reverts cleanly on main" })]));
+    expect(s.lines).toContain(`${CLEARED}: not ready to switch on, ratchet: no merged fix reverts cleanly on main`);
+    expect(s.gh.pulls.some((p) => p.body.includes(":activate"))).toBe(false);
+    expect(await readFile(join(night, "morning-report.md"), "utf8")).toContain("not ready to switch on: ratchet");
+  });
+
+  it("checks nothing while an activation PR is still open, and nothing without a merged fix", async () => {
+    let proved = 0;
+    const prove: NightIo["prove"] = () => {
+      proved += 1;
+      return Promise.resolve([]);
+    };
+    const open = await trial({}, prove, (s) => {
+      s.gh.pulls.push({ number: 77, html_url: "u", node_id: "n", draft: false, body: `Pawl-Key: ${CLEARED}:activate`, head: "h", labels: [] });
+    });
+    expect(open.s.lines).toContain("An activation PR is still open, so no rule is checked for switching on tonight");
+    await trial({}, prove, (s) => {
+      s.gh.closedPulls.length = 0;
+    });
+    expect(proved).toBe(0);
+  });
+
+  it("goes on with the night when the proof fails, and when the firewall denies the PR", async () => {
+    const failed = await trial({}, () => Promise.reject(new Error("npm ci failed in /code/MoonBase")));
+    expect(failed.s.lines).toContain("Could not check rules for switching on: npm ci failed in /code/target-app");
+    expect(await readReceipts(failed.night)).toHaveLength(3);
+    const config = { ...(await loadConfig()) };
+    const denied = await trial({ config: { ...config, toolFirewall: { ...config.toolFirewall, morningOnly: [] } } });
+    expect(denied.s.lines).toContain(`${CLEARED}: no activation PR: the firewall denied github.activationPr.create`);
+  });
+
+  it("sends the phone summary when Telegram is set up, and logs a failure", async () => {
+    const env = (await setup()).io().env;
+    const ok: typeof fetch = () => Promise.resolve(Response.json({ ok: true, result: { message_id: 1 } }));
+    const sent = await trial({ env: { ...env, TELEGRAM_BOT_TOKEN: "1:x", TELEGRAM_CHAT_ID: "42" }, phoneFetch: ok });
+    expect(sent.s.lines).toContain("Phone summary sent");
+    const refused: typeof fetch = () => Promise.resolve(Response.json({ ok: false, description: "chat not found" }, { status: 400 }));
+    const failed = await trial({ env: { ...env, TELEGRAM_BOT_TOKEN: "1:x", TELEGRAM_CHAT_ID: "42" }, phoneFetch: refused });
+    expect(failed.s.lines.some((l) => l.startsWith("Phone summary not sent"))).toBe(true);
+  });
+
+  it("before a night, enforces a rule whose activation PR you merged and keeps the profile in step", async () => {
+    const s = await setup();
+    let clock = Date.parse("2026-12-19T17:29:00.000Z"); // 22:59 IST
+    const now = (): Date => new Date(clock);
+    const sleep = (ms: number): Promise<void> => {
+      clock += ms;
+      return Promise.resolve();
+    };
+    const plan: NightIo["plan"] = async (nightDir) => {
+      await mkdir(join(nightDir, ".state"), { recursive: true });
+      await writeFile(join(nightDir, ".state", "plan.json"), JSON.stringify(PLAN));
+    };
+    await saveLadder(join(s.dir, "ladder.json"), ensureRule(emptyLadder(), CLEARED, new Date("2026-12-18T03:00:00.000Z")));
+    s.gh.files.set("eslint.config.mjs", CONFIG.replace("];", '  // pawl: enforced rules start\n  { plugins: { sonarjs }, rules: { "sonarjs/prefer-promise-shorthand": "error" } },\n  // pawl: enforced rules end\n];'));
+    s.gh.closedPulls.push({ number: 41, html_url: "u", node_id: "n", body: `Pawl-Key: ${CLEARED}:activate`, merged_at: "2026-12-19T05:00:00Z", merge_commit_sha: "m41" });
+    const profile: string[] = [];
+    const profiles: ProfileWriter = {
+      ensureProfile: () => Promise.resolve("p1"),
+      activeRules: () => Promise.resolve([]),
+      setRuleActive: (_k, rule, active) => {
+        profile.push(`${active ? "on" : "off"} ${rule}`);
+        return Promise.resolve();
+      },
+    };
+    const io = s.io({ now, sleep, plan, profiles, prove: () => Promise.resolve([]), reportGithub: new GitHubClient({ token: TOKEN, repo: REPO, fetch: s.gh.fetch }) });
+    expect(await main(["--scheduled", "--runs", join(s.dir, "runs")], io)).toBe(0);
+    expect(stateOf(await loadLadder(join(s.dir, "ladder.json")), CLEARED)).toBe("enforced");
+    expect(s.lines).toContain(`${CLEARED} is enforced: you merged activation PR #41`);
+    expect(s.lines).toContain(`${CLEARED} added to the Pawl enforced profile`);
+    expect(profile).toEqual([`on ${CLEARED}`]);
+    const ledger = await new Ledger(join(s.dir, "runs", "2026-12-20", "ledger.json")).entries();
+    expect(ledger.some((e) => e.authorization.action === "sonar.profile.write" && e.authorization.decision === "allow")).toBe(true);
+  });
+
+  it("goes on with the night when main's ESLint config cannot be read", async () => {
+    const s = await setup();
+    let clock = Date.parse("2026-12-19T17:29:30.000Z");
+    const plan: NightIo["plan"] = async (nightDir) => {
+      await mkdir(join(nightDir, ".state"), { recursive: true });
+      await writeFile(join(nightDir, ".state", "plan.json"), JSON.stringify(PLAN));
+    };
+    // The first call on the target's GitHub before the night is the read of its ESLint config.
+    s.gh.failNext = { status: 502, message: "bad gateway" };
+    const reports = new FakeGitHub();
+    const io = s.io({
+      now: () => new Date(clock),
+      sleep: (ms) => {
+        clock += ms;
+        return Promise.resolve();
+      },
+      plan,
+      prove: () => Promise.resolve([]),
+      reportGithub: new GitHubClient({ token: TOKEN, repo: REPO, fetch: reports.fetch }),
+    });
+    expect(await main(["--scheduled", "--runs", join(s.dir, "runs")], io)).toBe(0);
+    const line = s.lines.find((l) => l.startsWith("Could not follow the ESLint config on main: GitHub GET"));
+    expect(line).toContain("502");
+    expect(line).not.toContain("MoonBase");
+    expect(reports.issues).toHaveLength(1);
+  });
+});

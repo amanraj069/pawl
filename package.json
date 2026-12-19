@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@future-agi/omega-core": "1.5.0",
+    "@future-agi/omega-gateway": "1.5.0",
     "@traceai/fi-core": "1.4.2",
     "yaml": "2.9.1",
     "zod": "4.6.7"

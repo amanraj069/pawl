@@ -22,7 +22,10 @@ ruleDenylist: []
 toolFirewall:
   default: deny
   allow: [worktree.write, git.commit, github.draftPr.create, github.pr.create, sonar.read, scan.local, github.report.write]
-  morningOnly: [github.activationPr.create]
+  # Morning only: allowed outside the night window, never between 23:00 and 07:00.
+  # sonar.profile.write keeps the enforced profile on the local SonarQube server in step with main.
+  # notify.phone sends the five line summary through Omega's Telegram gateway.
+  morningOnly: [github.activationPr.create, sonar.profile.write, notify.phone]
 
 # Adding this label to the report issue pauses the crew between steps.
 pauseLabel: pawl-pause

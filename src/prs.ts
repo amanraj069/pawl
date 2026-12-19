@@ -2,6 +2,7 @@
 // and the crew looks for that key in open PRs before it opens one.
 import type { Ledger } from "./ledger.ts";
 import { plural } from "./planner.ts";
+import type { ActivationProof } from "./activation.ts";
 import type { Receipt } from "./receipts.ts";
 import type { GateStatus } from "./sonar/client.ts";
 import { ToolDeniedError, type ToolFirewall } from "./workflow.ts";
@@ -58,6 +59,25 @@ interface PullJson {
   node_id: string;
   draft?: boolean;
   body?: string | null;
+  merged_at?: string | null;
+  merge_commit_sha?: string | null;
+}
+
+/** A merged PR, with the commit its merge made on the base branch. */
+export interface MergedPull {
+  readonly number: number;
+  readonly body: string;
+  readonly mergeSha: string;
+  readonly mergedAt: string;
+}
+
+/** The idempotency key a Pawl PR body carries, or null. */
+export function keyOf(body: string): string | null {
+  for (const line of body.split("\n")) {
+    const t = line.trim();
+    if (t.startsWith(`${KEY_PREFIX} `)) return t.slice(KEY_PREFIX.length + 1).trim();
+  }
+  return null;
 }
 
 function toPull(p: PullJson): PullRequest {
@@ -110,6 +130,43 @@ export class GitHubClient {
       const hit = pulls.find((p) => (p.body ?? "").split("\n").some((l) => l.trim() === line));
       if (hit !== undefined) return toPull(hit);
       if (pulls.length < 100) return undefined;
+    }
+  }
+
+  /** The Pawl keys of every open PR. */
+  async openKeys(): Promise<string[]> {
+    const keys: string[] = [];
+    for (let page = 1; ; page += 1) {
+      const pulls = await this.request<PullJson[]>("GET", `/repos/${this.repo}/pulls?state=open&per_page=100&page=${page}`);
+      for (const p of pulls) {
+        const key = keyOf(p.body ?? "");
+        if (key !== null) keys.push(key);
+      }
+      if (pulls.length < 100) return keys;
+    }
+  }
+
+  /** Every merged PR, newest first. Reads every page of closed PRs. */
+  async mergedPulls(): Promise<MergedPull[]> {
+    const merged: MergedPull[] = [];
+    for (let page = 1; ; page += 1) {
+      const pulls = await this.request<PullJson[]>("GET", `/repos/${this.repo}/pulls?state=closed&per_page=100&page=${page}`);
+      for (const p of pulls) {
+        if (p.merged_at == null || p.merge_commit_sha == null) continue;
+        merged.push({ number: p.number, body: p.body ?? "", mergeSha: p.merge_commit_sha, mergedAt: p.merged_at });
+      }
+      if (pulls.length < 100) return merged;
+    }
+  }
+
+  /** A text file on a branch, or null when it does not exist. */
+  async readFile(path: string, ref = "main"): Promise<string | null> {
+    try {
+      const file = await this.request<{ content: string }>("GET", `/repos/${this.repo}/contents/${path}?ref=${ref}`);
+      return Buffer.from(file.content, "base64").toString("utf8");
+    } catch (error) {
+      if (error instanceof GitHubError && error.status === 404) return null;
+      throw error;
     }
   }
 
@@ -284,4 +341,70 @@ export async function markReadyIfGatePasses(client: GitHubClient, pr: PullReques
   const status = await gate();
   if (status.status === "OK" && pr.draft) await client.markReady(pr);
   return status;
+}
+
+// Activation PRs. User facing copy: plain sentences, no semicolons and no dashes.
+
+/** The only files an activation PR may change. The lockfile is exempt from the line cap. */
+export const ACTIVATION_FILES = ["eslint.config.mjs", "package.json", "package-lock.json"] as const;
+export const ACTIVATION_LABEL = "pawl-activation";
+
+export interface ActivationPrInput {
+  readonly client: GitHubClient;
+  readonly proof: ActivationProof;
+  readonly ruleName: string;
+  readonly baseBranch: string;
+  readonly firewall?: ToolFirewall;
+  readonly ledger?: Ledger;
+}
+
+export function activationTitle(proof: ActivationProof, ruleName: string): string {
+  return `Switch on ${proof.rule} as an error: ${ruleName}`;
+}
+
+export function activationBody(proof: ActivationProof, ruleName: string): string {
+  const checks = proof.checks.map((c) => `${c.status === "passed" ? "✅" : "❌"} ${c.name}: ${c.evidence}`);
+  const files = proof.files.map((f) => `\`${f.path}\``).join(", ");
+  return [
+    `Every violation of \`${proof.rule}\` (${ruleName}) is gone from main. Merging this PR turns \`${proof.eslintRule ?? proof.rule}\` on as an error in the ESLint config.`,
+    "",
+    "The production build runs ESLint, so after this is merged any PR that brings the violation back fails CI. Revert this PR to switch the rule off again. Pawl reads the ESLint config on main every evening and follows it. Pawl never merges its own PRs.",
+    "",
+    "### Checks on main",
+    "",
+    ...checks,
+    "",
+    "### Proof",
+    "",
+    `Main at ${proof.baseSha.slice(0, 7)}, open violations of the rule: ${proof.violationsOnMain}`,
+    `Fresh analysis task: ${proof.sonarTaskId}`,
+    `Playwright: ${proof.tests === null ? "not run" : String(proof.tests.passed) + " of " + String(proof.tests.run) + " passed"}`,
+    `Files changed: ${files}. The lockfile change only adds ${ACTIVATION_PLUGIN} and is not counted against the line cap.`,
+    "",
+    `${KEY_PREFIX} ${proof.idempotencyKey}`,
+  ].join("\n");
+}
+
+const ACTIVATION_PLUGIN = "eslint-plugin-sonarjs";
+
+/** Opens the activation PR for a rule proved ready, unless one with its key is already open. Morning only. */
+export async function openActivationPr(input: ActivationPrInput): Promise<OpenPrResult> {
+  const { client, proof } = input;
+  if (!proof.ready) throw new Error(`${proof.rule} is not proved ready, so it gets no activation PR`);
+  const outside = proof.files.filter((f) => !(ACTIVATION_FILES as readonly string[]).includes(f.path)).map((f) => f.path);
+  if (outside.length > 0) throw new Error(`An activation PR may only change ${ACTIVATION_FILES.join(", ")}, not ${outside.join(", ")}`);
+  const branch = branchFor(proof.idempotencyKey);
+  const existing = await client.findOpenPr(proof.idempotencyKey);
+  if (existing !== undefined) return { status: "existing", pr: existing, branch };
+  if (input.firewall !== undefined) {
+    const decision = input.firewall.check("github.activationPr.create", { rule: proof.rule });
+    await input.ledger?.recordDecision(decision);
+    if (decision.decision !== "allow") throw new ToolDeniedError(decision);
+  }
+  const title = activationTitle(proof, input.ruleName);
+  await client.commitFiles({ baseSha: proof.baseSha, branch, message: `${title}\n\nPawl activation for ${proof.rule}, proved on main at ${proof.baseSha.slice(0, 7)}.`, files: proof.files });
+  const pr = await client.createPull({ title, head: branch, base: input.baseBranch, body: activationBody(proof, input.ruleName), draft: false });
+  await client.ensureLabel(ACTIVATION_LABEL, "0e8a16", "Pawl asks to switch a cleared rule on");
+  await client.addLabels(pr.number, [ACTIVATION_LABEL]);
+  return { status: "created", pr, branch };
 }

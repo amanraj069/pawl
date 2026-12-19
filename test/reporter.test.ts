@@ -99,6 +99,28 @@ describe("buildReport", () => {
     expect(gated).toContain("Trajectory scores, used as a gate:");
   });
 
+  it("asks the activation question for a rule proved ready, and says why a cleared rule is held", () => {
+    const activations = [
+      { rule: "typescript:S4634", eslintRule: "sonarjs/prefer-promise-shorthand", ready: true, reason: null, prNumber: 70, tests: { run: 223, passed: 223 } },
+      { rule: "typescript:S5843", eslintRule: "sonarjs/regex-complexity", ready: false, reason: "ratchet: no merged fix to revert yet", prNumber: null, tests: null },
+    ];
+    const r = buildReport(input({ activations }));
+    expect(r.markdown.split("\n")[0]).toContain("1 rule ready to switch on");
+    expect(r.markdown).toContain(
+      "* Switch on `typescript:S4634`: merge target app PR #70 to turn `sonarjs/prefer-promise-shorthand` on as an error. Main has no open violation, ESLint passes with it on, reverting a merged fix makes ESLint fail, and 223 of 223 tests passed on main.",
+    );
+    expect(r.markdown).toContain("* `typescript:S5843` has no violations left on main but is not ready to switch on: ratchet: no merged fix to revert yet");
+    expect(r.markdown).not.toContain("No rule is ready to switch on yet.");
+    expect(r.phone.split("\n")[1]).toBe("Ready to switch on: typescript:S4634 (sonarjs/prefer-promise-shorthand)");
+    const [ready, held] = activations as [(typeof activations)[0], (typeof activations)[1]];
+    const unopened = buildReport(input({ activations: [{ ...ready, prNumber: null }] }));
+    expect(unopened.markdown.split("\n")[0]).toContain("no rule ready to switch on yet");
+    const bare = buildReport(input({ activations: [{ rule: "r", eslintRule: null, ready: true, reason: null, prNumber: 3, tests: null }, { ...held, reason: null }] }));
+    expect(bare.markdown).toContain("* Switch on `r`: merge target app PR #3 to turn `r` on as an error. Main has no open violation, ESLint passes with it on, reverting a merged fix makes ESLint fail.");
+    expect(bare.markdown).toContain("not ready to switch on: no reason recorded");
+    expect(bare.phone).toContain("Ready to switch on: r (no ESLint rule)");
+  });
+
   it("writes Pawl's own copy with no semicolons and no dashes", () => {
     const copy = ownCopy(buildReport(input()).markdown);
     expect(copy).not.toMatch(/;/);

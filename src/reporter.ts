@@ -28,6 +28,22 @@ export interface ReportInput {
   /** owner/name of the Pawl repo, for links to receipts and the log. */
   readonly reportRepo: string;
   readonly prCap: number;
+  /** Rules with no open violation left on main tonight, ready to switch on or not. */
+  readonly activations?: readonly ActivationSummary[];
+}
+
+/** What the report says about one cleared rule. */
+export interface ActivationSummary {
+  readonly rule: string;
+  readonly eslintRule: string | null;
+  readonly ready: boolean;
+  readonly reason: string | null;
+  readonly prNumber: number | null;
+  readonly tests: { readonly run: number; readonly passed: number } | null;
+}
+
+function readyRules(input: ReportInput): ActivationSummary[] {
+  return (input.activations ?? []).filter((a) => a.ready && a.prNumber !== null);
 }
 
 export interface Report {
@@ -83,7 +99,9 @@ export function verdictLine(input: ReportInput): string {
       ? "no fix verified"
       : `${plural(n.removed, "violation")} of ${plural(n.rules, "rule")} fixed, pending your merge`;
   const waiting = n.accepted.length === 0 ? "nothing needs you" : `${plural(n.accepted.length, "fix", "fixes")} wait for you`;
-  return `${nightLabel(input.window)}: ${fixed}, no rule ready to switch on yet, ${n.demoted} demoted, ${waiting}.`;
+  const ready = readyRules(input).length;
+  const switchOn = ready === 0 ? "no rule ready to switch on yet" : `${plural(ready, "rule")} ready to switch on`;
+  return `${nightLabel(input.window)}: ${fixed}, ${switchOn}, ${n.demoted} demoted, ${waiting}.`;
 }
 
 function fileLink(repo: string, path: string): string {
@@ -105,8 +123,19 @@ function decideSection(input: ReportInput, n: Numbers): string[] {
     "",
     ...(lines.length === 0 ? ["Nothing to review tonight."] : ["Tick the fixes you accept. Merging or closing a draft PR counts the same way.", "", ...lines]),
     "",
-    "No rule is ready to switch on yet. A rule is asked about only once it has no open violations left on main.",
+    ...activationLines(input),
   ];
+}
+
+function activationLines(input: ReportInput): string[] {
+  const all = input.activations ?? [];
+  const ready = readyRules(input).map((a) => {
+    const tests = a.tests === null ? "" : `, and ${a.tests.passed} of ${a.tests.run} tests passed on main`;
+    return `* Switch on \`${a.rule}\`: merge target app PR #${a.prNumber ?? 0} to turn \`${a.eslintRule ?? a.rule}\` on as an error. Main has no open violation, ESLint passes with it on, reverting a merged fix makes ESLint fail${tests}.`;
+  });
+  const held = all.filter((a) => !a.ready).map((a) => `* \`${a.rule}\` has no violations left on main but is not ready to switch on: ${a.reason ?? "no reason recorded"}`);
+  if (ready.length === 0 && held.length === 0) return ["No rule is ready to switch on yet. A rule is asked about only once it has no open violations left on main."];
+  return [...ready, ...held];
 }
 
 function numbersSection(n: Numbers): string[] {
@@ -225,7 +254,7 @@ export function buildReport(input: ReportInput): Report {
   const crashes = input.ledger.filter((e) => e.authorization.action === "run.failed").length;
   const phone = [
     `Pawl, ${nightLabel(input.window).toLowerCase()}: ${plural(n.accepted.length, "fix", "fixes")} verified, ${n.refused.length} refused`,
-    "Ready to switch on: none yet",
+    `Ready to switch on: ${readyRules(input).map((a) => a.rule + " (" + (a.eslintRule ?? "no ESLint rule") + ")").join(", ") || "none yet"}`,
     `${plural(n.accepted.length, "probation fix", "probation fixes")} wait for you (about ${plural(minutes, "minute")})`,
     `Cost ${money(n.cost)}, ${duration(ms)} unattended, ${plural(crashes, "crash", "crashes")}`,
     "Report: <issue link>",

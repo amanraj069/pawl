@@ -146,8 +146,12 @@ export class FakeGitHub {
     return this.json(found);
   }
 
+  /** Closed PRs, merged or not, for state=closed listings. */
+  closedPulls: { number: number; html_url: string; node_id: string; body: string; merged_at: string | null; merge_commit_sha: string | null }[] = [];
+
   private listPulls(url: URL): Response {
     const page = Number(url.searchParams.get("page") ?? 1);
+    if (url.searchParams.get("state") === "closed") return this.json(this.closedPulls.slice((page - 1) * 100, page * 100));
     const filler = Array.from({ length: this.extraOpenPulls }, (_, i) => ({ number: 1000 + i, html_url: `u${i}`, node_id: `n${i}`, body: "other work" }));
     return this.json([...filler, ...this.pulls].slice((page - 1) * 100, page * 100));
   }
