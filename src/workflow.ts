@@ -137,10 +137,10 @@ export class SpendGuard {
   private nightUsd: number;
   private readonly byRule: Map<string, number>;
 
-  constructor(budget: PawlConfig["budget"], spent: SpendSnapshot = { nightUsd: 0, byRule: {} }) {
+  constructor(budget: PawlConfig["budget"], spent?: SpendSnapshot) {
     this.budget = budget;
-    this.nightUsd = spent.nightUsd;
-    this.byRule = new Map(Object.entries(spent.byRule));
+    this.nightUsd = spent?.nightUsd ?? 0;
+    this.byRule = new Map(Object.entries(spent?.byRule ?? {}));
   }
 
   private static decide(maxRunUsd: number, spentUsd: number, usd: number): OmegaSpendBudgetDecision {
