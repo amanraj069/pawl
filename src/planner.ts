@@ -288,10 +288,10 @@ export async function buildPlan(input: PlannerInput): Promise<NightPlan> {
 }
 
 /** Writes plan.json into the night's runs folder. Only the crew calls this during a run. */
-export async function writePlan(plan: NightPlan, nightDir: string): Promise<string> {
+export async function writePlan(plan: NightPlan, nightDir: string, scrub: (text: string) => string = (t) => t): Promise<string> {
   const path = join(nightDir, PLAN_FILE);
   await mkdir(nightDir, { recursive: true });
-  await writeFile(path, `${JSON.stringify(plan, null, 2)}\n`);
+  await writeFile(path, `${scrub(JSON.stringify(plan, null, 2))}\n`);
   return path;
 }
 

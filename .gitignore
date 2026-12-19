@@ -23,6 +23,9 @@ test-results/
 # git worktrees made during a run
 .worktrees/
 
+# raw crew state inside a night folder, kept out of git because it holds the target's own code
+runs/**/.state/
+
 # editors and OS
 .DS_Store
 .vscode/*
