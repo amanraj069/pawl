@@ -35,7 +35,7 @@ describe("loadConfig", () => {
     const config = await loadConfig("pawl.config.yaml");
     expect(config.toolFirewall.default).toBe("deny");
     expect(config.toolFirewall.allow).toContain("sonar.read");
-    expect(config.toolFirewall.morningOnly).toEqual(["github.activationPr.create"]);
+    expect(config.toolFirewall.morningOnly).toEqual(["github.activationPr.create", "sonar.profile.write", "notify.phone"]);
     expect(config.budget).toEqual({ maxRunUsdPerNight: 8, maxRunUsdPerRule: 2 });
     expect(config.pauseLabel).toBe("pawl-pause");
     expect(config.evals).toBeUndefined();
