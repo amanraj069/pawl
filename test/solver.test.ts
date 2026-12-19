@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 import { main } from "../scripts/solve-one.ts";
@@ -14,6 +14,7 @@ import {
   buildPrompt,
   cloudRegion,
   countFindings,
+  headerFromStream,
   EXIT_PROVIDER_LOST,
   parseTirionResult,
   refusalReason,
@@ -141,6 +142,13 @@ describe("countFindings", () => {
 });
 
 describe("vortexFromStream", () => {
+  it("reads the session id and model from the stream header", () => {
+    const stream = ["not json \"stream_header\"", JSON.stringify({ type: "other", data: {} }), JSON.stringify({ type: "stream_header", data: { session_id: "sess_1", model: "m" } })].join("\n");
+    expect(headerFromStream(stream)).toEqual({ sessionId: "sess_1", model: "m" });
+    expect(headerFromStream(JSON.stringify({ type: "stream_header", data: { session_id: 7 } }))).toEqual({ sessionId: null, model: null });
+    expect(headerFromStream("")).toEqual({ sessionId: null, model: null });
+  });
+
   it("counts what Vortex introduced, solved and left", () => {
     const stream = [
       JSON.stringify({ type: "stream_header", data: { session_id: "s" } }),
@@ -490,6 +498,26 @@ describe("solveBatch", () => {
     expect(second?.args).toContain("--resume-existing");
     expect(second?.args[1]).toMatch(/Continue the same task/);
     await rm(f.root, { recursive: true, force: true });
+  });
+
+  it("writes Tirion's result to the output folder when that folder is given as a relative path", async () => {
+    const f = await fixture();
+    const relativeOut = relative(process.cwd(), f.outDir);
+    expect(isAbsolute(relativeOut)).toBe(false);
+    const outcome = await solveBatch(await f.options([{ exit: 0, edits: { "src/a.ts": FIXED }, result: tirionResult() }], { outDir: relativeOut }));
+    expect(outcome.tirionSessionId).toBe("sess_fake01");
+    expect(outcome.costUsd).not.toBeNull();
+    expect(existsSync(join(f.outDir, "result.json"))).toBe(true);
+    const [call] = await f.calls();
+    const args = call?.args ?? [];
+    expect(args[args.indexOf("--result-file") + 1]).toBe(join(f.outDir, "result.json"));
+  });
+
+  it("takes the session id and model from the stream when Tirion wrote no result", async () => {
+    const f = await fixture();
+    const header = { type: "stream_header", data: { session_id: "sess_stream01", model: "claude-opus-5-5" } };
+    const outcome = await solveBatch(await f.options([{ exit: 0, edits: { "src/a.ts": FIXED }, stream: [header] }]));
+    expect(outcome).toMatchObject({ verdict: "fixed", tirionSessionId: "sess_stream01", model: "claude-opus-5-5", costUsd: null });
   });
 
   it("refuses after the provider is lost twice and logs the refusal", async () => {
