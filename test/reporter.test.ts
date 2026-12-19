@@ -7,7 +7,7 @@ import { parseConfig } from "../src/config.ts";
 import { emptyLadder, ensureRule, type Move } from "../src/ladder.ts";
 import { GitHubClient } from "../src/prs.ts";
 import { buildReceipt, type Receipt } from "../src/receipts.ts";
-import { buildReport, duration, FIX_MARKER, limitsHit, publishReport, REPORT_FILE, reviewMinutes, verdictLine, writeReportFile, type ReportInput } from "../src/reporter.ts";
+import { buildReport, duration, FIX_MARKER, limitsHit, publishReport, refusalsOf, REPORT_FILE, reviewMinutes, verdictLine, writeReportFile, type ReportInput } from "../src/reporter.ts";
 import { nightWindowFor, trialWindow } from "../src/scheduler.ts";
 import { ToolDeniedError, ToolFirewall } from "../src/workflow.ts";
 import { FakeGitHub, REPO, solveOutcome, TOKEN, verification } from "./fixtures.ts";
@@ -52,6 +52,20 @@ function ownCopy(markdown: string): string {
 }
 
 describe("buildReport", () => {
+  it("lists a refusal the log holds for a batch that never got a receipt", () => {
+    const ledger = [
+      entry("refusal", "allow", { batch: "S3358-07", rule: "typescript:S3358", reason: "Tirion asked for a permission and fail on ask refused it" }),
+      entry("refusal", "allow", { batch: "S3358-03", rule: "typescript:S3358", reason: "already in a receipt" }),
+      entry("refusal"),
+    ];
+    const report = buildReport(input({ ledger }));
+    expect(report.title).toBe("Pawl morning report 2026-12-20: 2 fixes verified, 2 refused");
+    expect(report.markdown).toContain("<summary>Refusals (2)</summary>");
+    expect(report.markdown).toContain("* S3358-07 for `typescript:S3358`: Tirion asked for a permission and fail on ask refused it");
+    expect(report.markdown).not.toContain("already in a receipt");
+    expect(refusalsOf([], [entry("refusal", "allow", { batch: "S3358-08" })])).toEqual([{ batch: "S3358-08", rule: "no rule recorded", reason: null }]);
+  });
+
   it("puts the verdict and the decisions first", () => {
     const report = buildReport(input());
     const lines = report.markdown.split("\n");
