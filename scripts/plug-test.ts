@@ -630,14 +630,32 @@ function spawnCrew(root: string): ChildProcess {
   return child;
 }
 
-function exited(child: ChildProcess): Promise<number> {
-  return new Promise((resolve) => {
+function groupAlive(pid: number): boolean {
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Waits until the crew and anything it started are gone, so nothing writes to the round after it. */
+async function exited(child: ChildProcess): Promise<number> {
+  const code = await new Promise<number>((resolve) => {
     const timer = setTimeout(() => { killGroup(child); }, CHILD_TIMEOUT_MS);
-    child.on("exit", (code) => {
+    child.on("exit", (exitCode) => {
       clearTimeout(timer);
-      resolve(code ?? 1);
+      resolve(exitCode ?? 1);
     });
   });
+  const pid = child.pid;
+  if (pid === undefined) return code;
+  const giveUp = Date.now() + 5000;
+  while (groupAlive(pid)) {
+    if (Date.now() > giveUp) killGroup(child);
+    await sleep(WATCH_MS);
+  }
+  return code;
 }
 
 /** SIGKILL to the whole process group, like pulling the plug. */
@@ -674,7 +692,10 @@ export async function runRound(point: KillPoint): Promise<RoundResult> {
     const code = killed === null ? 0 : await exited(spawnCrew(root));
     return await checkRound(paths, point, killed, code);
   } finally {
-    await rm(root, { recursive: true, force: true });
+    // macOS can be slow to let go of a folder, so the delete retries before it gives up.
+    await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch((error: unknown) => {
+      console.error(`Could not remove the round folder ${root}: ${error instanceof Error ? error.message : String(error)}`);
+    });
   }
 }
 
