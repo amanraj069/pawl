@@ -99,6 +99,8 @@ export class FakeGitHub {
     const p = url.pathname.replace(`/repos/${REPO}`, "");
     if (url.pathname === "/graphql") return this.json({ data: { markPullRequestReadyForReview: { pullRequest: { isDraft: false } } } });
     if (p === "/pulls") return method === "GET" ? this.listPulls(url) : this.createPull(body);
+    if (method === "GET" && /^\/pulls\/\d+$/.test(p)) return this.pullState(Number(p.split("/")[2]));
+    if (method === "GET" && p.startsWith("/contents/")) return this.content(p.slice("/contents/".length));
     if (p.startsWith("/labels")) return this.label(method, p, body);
     if (p.startsWith("/git/")) return this.gitData(method, p, body);
     if (p === "/issues" || /^\/issues\/\d+$/.test(p)) return this.issue(method, p, url, body);
@@ -111,6 +113,20 @@ export class FakeGitHub {
   }
 
   issues: { number: number; html_url: string; title: string; body: string }[] = [];
+  /** States of target PRs by number, for the decision recorder. Unknown numbers are 404. */
+  pullStates = new Map<number, { state: "open" | "closed"; merged_at: string | null; closed_at: string | null }>();
+  /** Files on main by path, for the contents API. */
+  files = new Map<string, string>();
+
+  private pullState(n: number): Response {
+    const state = this.pullStates.get(n);
+    return state === undefined ? this.json({ message: "Not Found" }, 404) : this.json({ number: n, ...state });
+  }
+
+  private content(path: string): Response {
+    const text = this.files.get(path);
+    return text === undefined ? this.json({ message: "Not Found" }, 404) : this.json({ path, content: Buffer.from(text, "utf8").toString("base64") });
+  }
 
   private issue(method: string, p: string, url: URL, body: Record<string, unknown> | undefined): Response {
     if (method === "GET") {

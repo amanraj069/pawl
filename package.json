@@ -16,7 +16,8 @@
     "dry-run": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/dry-run.ts",
     "plan": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/plan.ts",
     "solve-one": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/solve-one.ts",
-    "night": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/run-night.ts"
+    "night": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/run-night.ts",
+    "record-decisions": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/record-decisions.ts"
   },
   "dependencies": {
     "@future-agi/omega-core": "1.5.0",
