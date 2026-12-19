@@ -4,7 +4,7 @@
 //   --night <dir> --plan <p>   a few batches by hand, with --batches N
 //   --night <dir> --prs-only   reruns only the PR step
 import { realpathSync } from "node:fs";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,7 +43,7 @@ import { scrubFromEnv, scrubJson, stateDir, type Scrub } from "../src/scrub.ts";
 import { WebApiSource, type SonarSource } from "../src/sonar/client.ts";
 import { removeWorktree, SolverError, solveBatch, vortexSettingsFromEnv, type SolveOptions, type SolveOutcome } from "../src/solver.ts";
 import { defaultPorts, verifyBatch, VerifierError, withBaseCheckout, withNodeOnPath, type Verification } from "../src/verifier.ts";
-import { BudgetExceededError, SpendGuard, ToolDeniedError, ToolFirewall } from "../src/workflow.ts";
+import { BudgetExceededError, SpendGuard, ToolDeniedError, ToolFirewall, type SpendSnapshot } from "../src/workflow.ts";
 import { main as planMain } from "./plan.ts";
 
 const REQUIRED = [
@@ -145,8 +145,9 @@ function publicDir(ctx: Context, batch: string): string {
   return join(ctx.nightDir, "batches", batch);
 }
 
+/** True for a file or a folder. */
 async function exists(path: string): Promise<boolean> {
-  return readFile(path).then(
+  return access(path).then(
     () => true,
     () => false,
   );
@@ -171,10 +172,12 @@ function realVerify(ctx: Context): NonNullable<NightIo["verify"]> {
         runId: `${ctx.runId}:${job.batchId}`,
         firewall: ctx.firewall,
         ledger: ctx.ledger,
+        checkpointFile: join(rawDir(ctx, job.batchId), "checks.json"),
         ports: defaultPorts({
           env: withNodeOnPath(ctx.io.env),
           sonar: { source: ctx.local, hostUrl: ctx.env.SONAR_LOCAL_URL, token: ctx.env.SONAR_LOCAL_TOKEN, project: ctx.env.SONAR_LOCAL_VERIFY_PROJECT_KEY },
           stateDir: rawDir(ctx, job.batchId),
+          onScanRestart: (reason) => ctx.ledger.log("step.completed", ctx.runId, { step: "analysis", outcome: "restarted", batch: job.batchId, reason }).then(() => undefined),
         }),
       }),
     );
@@ -410,13 +413,44 @@ async function trajectoryFor(ctx: Context, solve: SolveOutcome, violations: Retu
 }
 
 /** One batch from lease to receipt. Worktrees are always removed. */
-async function runBatch(ctx: Context, job: BatchJob, spend: SpendGuard): Promise<Receipt> {
-  const outDir = rawDir(ctx, job.batchId);
-  await mkdir(outDir, { recursive: true });
+const CHECKPOINT_FILE = "checkpoint.json";
+
+/** A batch's finished steps, so a restart after a crash goes on from the step it was in. */
+interface Checkpoint {
+  readonly solve?: SolveOutcome;
+  readonly verification?: Verification | null;
+}
+
+async function loadCheckpoint(outDir: string): Promise<Checkpoint> {
+  try {
+    return JSON.parse(await readFile(join(outDir, CHECKPOINT_FILE), "utf8")) as Checkpoint;
+  } catch {
+    return {};
+  }
+}
+
+async function saveCheckpoint(outDir: string, checkpoint: Checkpoint): Promise<void> {
+  // Written to a temp file and renamed, so a crash mid write never leaves half a checkpoint.
+  const tmp = join(outDir, `${CHECKPOINT_FILE}.tmp`);
+  await writeFile(tmp, `${JSON.stringify(checkpoint)}\n`);
+  await rename(tmp, join(outDir, CHECKPOINT_FILE));
+}
+
+/** A solve from before a crash, when its worktree is still there to verify. */
+async function solvedBefore(ctx: Context, job: BatchJob, checkpoint: Checkpoint): Promise<SolveOutcome | null> {
+  const solve = checkpoint.solve;
+  if (solve === undefined) return null;
+  if (!(await exists(solve.worktree.dir))) return null;
+  await ctx.ledger.log("run.resumed", ctx.runId, { batch: job.batchId, from: "verify" });
+  ctx.io.out(`${job.batchId}: resumed after a crash, Tirion's change is kept`);
+  return solve;
+}
+
+async function solveFresh(ctx: Context, job: BatchJob, outDir: string): Promise<SolveOutcome> {
   const files = new Set(job.files);
   const issues = (await ctx.local.searchIssues(ctx.env.SONAR_LOCAL_PROJECT_KEY, { rules: [job.rule] })).filter((i) => files.has(i.file));
   const vortex = vortexSettingsFromEnv(ctx.io.env);
-  const solve = await (ctx.io.solve ?? solveBatch)({
+  return (ctx.io.solve ?? solveBatch)({
     job,
     issues,
     repo: ctx.env.TARGET_APP_PATH,
@@ -428,12 +462,31 @@ async function runBatch(ctx: Context, job: BatchJob, spend: SpendGuard): Promise
     ledger: ctx.ledger,
     keepWorktree: true,
   });
+}
+
+/** The receipt of a batch that finished before a crash, if any. */
+async function receiptBefore(ctx: Context, job: BatchJob): Promise<Receipt | null> {
+  return (await readReceipts(ctx.nightDir)).find((r) => r.batch === job.batchId) ?? null;
+}
+
+async function runBatch(ctx: Context, job: BatchJob, spend: SpendGuard): Promise<Receipt> {
+  const finished = await receiptBefore(ctx, job);
+  if (finished !== null) return finished;
+  const outDir = rawDir(ctx, job.batchId);
+  await mkdir(outDir, { recursive: true });
+  const checkpoint = await loadCheckpoint(outDir);
+  let solve = await solvedBefore(ctx, job, checkpoint);
+  if (solve === null) {
+    solve = await solveFresh(ctx, job, outDir);
+    await saveCheckpoint(outDir, { solve });
+  }
   try {
     await chargeBatch(ctx, spend, job, solve.costUsd ?? 0);
-    let verification: Verification | null = null;
-    if (solve.verdict === "fixed") {
+    let verification: Verification | null = checkpoint.solve === undefined ? null : (checkpoint.verification ?? null);
+    if (solve.verdict === "fixed" && checkpoint.verification === undefined) {
       const patch = await readFile(join(outDir, "diff.patch"), "utf8");
       verification = await (ctx.io.verify ?? realVerify(ctx))(job, solve, patch, ctx.config);
+      await saveCheckpoint(outDir, { solve, verification });
     }
     const receipt = applyTrajectory(buildReceipt({ solve, verification, omegaRunId: ctx.runId, now: ctx.now }), await trajectoryFor(ctx, solve, freshCounts(verification), outDir));
     if (receipt.verdict === "accepted") await saveChanges(ctx, job, solve);
@@ -530,12 +583,54 @@ async function step(ctx: Context, queue: BatchQueue, spend: SpendGuard): Promise
   }
 }
 
+const LOCK_FILE = "crew.lock";
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** One crew per night. A lock left by a crew that was killed is taken over. */
+async function takeLock(ctx: Context): Promise<() => Promise<void>> {
+  const file = join(ctx.state, LOCK_FILE);
+  try {
+    const held = (JSON.parse(await readFile(file, "utf8")) as { pid?: number }).pid;
+    if (typeof held === "number" && held !== process.pid && alive(held)) throw new Error(`Another crew (process ${held}) is running this night`);
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("Another crew")) throw error;
+  }
+  await writeFile(file, `${JSON.stringify({ pid: process.pid, runId: ctx.runId })}\n`);
+  return () => rm(file, { force: true });
+}
+
+/** What the night has spent so far, from its receipts, so a restart keeps the budget. */
+async function spentSoFar(ctx: Context): Promise<SpendSnapshot> {
+  const byRule: Record<string, number> = {};
+  let nightUsd = 0;
+  for (const r of await readReceipts(ctx.nightDir)) {
+    nightUsd += r.costUsd ?? 0;
+    byRule[r.rule] = (byRule[r.rule] ?? 0) + (r.costUsd ?? 0);
+  }
+  return { nightUsd, byRule };
+}
+
 async function withQueue<T>(ctx: Context, fn: (queue: BatchQueue, spend: SpendGuard) => Promise<T>): Promise<T> {
+  const release = await takeLock(ctx);
   const queue = BatchQueue.open(ctx.state);
   try {
-    return await fn(queue, new SpendGuard(ctx.config.budget));
+    const recovered = queue.recoverAbandoned();
+    if (recovered > 0) {
+      await ctx.ledger.log("run.resumed", ctx.runId, { recoveredLeases: recovered });
+      ctx.io.out(`Recovered ${plural(recovered, "batch", "batches")} a stopped crew left leased`);
+    }
+    return await fn(queue, new SpendGuard(ctx.config.budget, await spentSoFar(ctx)));
   } finally {
     queue.close();
+    await release();
   }
 }
 

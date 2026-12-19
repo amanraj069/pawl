@@ -11,6 +11,7 @@ import { readReceipts } from "../src/receipts.ts";
 import type { SonarIssue, SonarSource } from "../src/sonar/client.ts";
 import type { SolveOptions, SolveOutcome } from "../src/solver.ts";
 import { SolverError } from "../src/solver.ts";
+import { VerifierError } from "../src/verifier.ts";
 import type { Verification } from "../src/verifier.ts";
 import { main, type NightIo } from "../scripts/run-night.ts";
 import { FakeGitHub, REPO, solveOutcome, TOKEN, verification } from "./fixtures.ts";
@@ -135,6 +136,49 @@ describe("run-night", () => {
     const actions = ledger.map((e) => e.authorization.action);
     expect(actions.filter((a) => a === "github.draftPr.create")).toHaveLength(3);
     expect(actions.at(-1)).toBe("run.completed");
+  });
+
+  it("picks a batch up from its saved change when the crew stopped before verifying it", async () => {
+    const s = await setup();
+    const base = s.io();
+    let solves = 0;
+    let verifies = 0;
+    const io = s.io({
+      solve: (o) => { solves += 1; return (base.solve ?? (() => Promise.reject(new Error("no solve"))))(o); },
+      // The first check stops the crew before it saves a verdict, like a crash mid verify.
+      verify: () => { verifies += 1; return verifies === 1 ? Promise.reject(new VerifierError("stopped mid verify")) : Promise.resolve(verification()); },
+    });
+    expect(await main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "2"], io)).toBe(0);
+    expect(solves).toBe(1);
+    expect(s.lines).toContain("S3358-01: resumed after a crash, Tirion's change is kept");
+    expect((await readReceipts(s.night)).map((r) => [r.batch, r.verdict])).toEqual([["S3358-01", "accepted"]]);
+
+    // A batch whose receipt is written is never run again, even if the queue hands it out once more.
+    expect(await main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "1"], io)).toBe(0);
+    expect(solves).toBe(2);
+  });
+
+  it("refuses to run beside a live crew, and takes over the lock of a stopped one", async () => {
+    const s = await setup();
+    await mkdir(join(s.night, ".state"), { recursive: true });
+    const lock = join(s.night, ".state", "crew.lock");
+    await writeFile(lock, JSON.stringify({ pid: process.ppid }));
+    await expect(main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "1"], s.io())).rejects.toThrow(`Another crew (process ${String(process.ppid)}) is running this night`);
+    await writeFile(lock, JSON.stringify({ pid: 2_147_483_000 }));
+    expect(await main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "1"], s.io())).toBe(0);
+    await writeFile(lock, "not json");
+    expect(await main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "1"], s.io())).toBe(0);
+    await expect(readFile(lock)).rejects.toThrow();
+  });
+
+  it("keeps what the night already spent when the crew restarts", async () => {
+    const s = await setup();
+    const base = s.io();
+    const io = s.io({ solve: async (o) => ({ ...(await (base.solve ?? (() => Promise.reject(new Error("no solve"))))(o)), costUsd: 1.5 }) });
+    await main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "1"], io);
+    await main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "1"], io);
+    const ledger = await readFile(join(s.night, "ledger.json"), "utf8");
+    expect(ledger).toContain("budget.limit");
   });
 
   it("never makes a duplicate PR when the PR step runs again", async () => {
