@@ -1,5 +1,5 @@
 // Plain code planner, no LLM. Ranks rules by SonarQube impact and fills the night's queue.
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, matchesGlob } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
@@ -290,6 +290,7 @@ export async function buildPlan(input: PlannerInput): Promise<NightPlan> {
 /** Writes plan.json into the night's runs folder. Only the crew calls this during a run. */
 export async function writePlan(plan: NightPlan, nightDir: string): Promise<string> {
   const path = join(nightDir, PLAN_FILE);
+  await mkdir(nightDir, { recursive: true });
   await writeFile(path, `${JSON.stringify(plan, null, 2)}\n`);
   return path;
 }

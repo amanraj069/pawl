@@ -283,6 +283,12 @@ describe("writePlan and formatPlan", () => {
     expect(JSON.parse(await readFile(path, "utf8"))).toEqual(plan);
   });
 
+  it("makes the night folder when it is not there yet", async () => {
+    const dir = join(await mkdtemp(join(tmpdir(), "pawl-plan-")), "2026-12-21");
+    const path = await writePlan(await samplePlan(), dir);
+    expect(JSON.parse(await readFile(path, "utf8"))).toMatchObject({ project: "cand" });
+  });
+
   it("prints a readable plan", async () => {
     const text = formatPlan(await samplePlan());
     expect(text).toContain("Plan for cand, 2026-12-21T17:30:00.000Z");
