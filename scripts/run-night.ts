@@ -9,6 +9,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { loadConfig, type PawlConfig } from "../src/config.ts";
+import { fetchMainLadder, mergeLadders } from "../src/decisions.ts";
+import { applyTrajectory, evaluateTrajectory, measureTrajectory, readTirionResult, thresholdsFrom, type TrajectoryResult } from "../src/evals/trajectory.ts";
 import { canFix, demoteForFailedCheck, ensureRule, LADDER_FILE, loadLadder, movesBetween, reviewBetweenNights, saveLadder, stateOf, trustFor, type Ladder } from "../src/ladder.ts";
 import { Ledger, LEDGER_FILE } from "../src/ledger.ts";
 import { PLAN_FILE, plural } from "../src/planner.ts";
@@ -225,6 +227,36 @@ async function stopReason(ctx: Context): Promise<string | null> {
   return accepted >= ctx.config.maxPrsPerNight ? `the PR cap of ${ctx.config.maxPrsPerNight} was reached` : null;
 }
 
+/** The GitHub client for the Pawl repo, where reports and decisions live. */
+function reportClient(ctx: Context): GitHubClient {
+  return ctx.io.reportGithub ?? new GitHubClient({ token: ctx.env.GITHUB_TOKEN, repo: (ctx.io.env.REPORT_REPO ?? "").trim() });
+}
+
+/** Joins your decisions, recorded on main by the record decisions workflow, into the local ladder. */
+async function pullDecisions(ctx: Context, client: GitHubClient): Promise<void> {
+  try {
+    const remote = await fetchMainLadder(client);
+    if (remote === null) return;
+    await updateLadder(ctx, (local) => mergeLadders(local, remote));
+  } catch (error) {
+    // The night still runs on the local ladder, and the log says why.
+    const reason = ctx.scrub(error instanceof Error ? error.message : String(error));
+    await ctx.ledger.log("step.completed", ctx.runId, { step: "pull decisions", outcome: "failed", reason });
+    ctx.io.out(`Could not read decisions from main: ${reason}`);
+  }
+}
+
+/** The violation counts a fresh analysis gave, if it ran. */
+function freshCounts(v: Verification | null): { before: number | null; after: number | null } {
+  return { before: v?.sonar?.delta.ruleBefore ?? null, after: v?.sonar?.delta.ruleAfter ?? null };
+}
+
+/** Scores the Tirion run from its evidence, against the thresholds in the safety file. */
+async function trajectoryFor(ctx: Context, solve: SolveOutcome, violations: ReturnType<typeof freshCounts>, outDir: string): Promise<TrajectoryResult> {
+  const measures = measureTrajectory({ solve, violations, tirion: await readTirionResult(outDir), ledger: await ctx.ledger.entries() });
+  return evaluateTrajectory(measures, thresholdsFrom(ctx.config));
+}
+
 /** One batch from lease to receipt. Worktrees are always removed. */
 async function runBatch(ctx: Context, job: BatchJob, spend: SpendGuard): Promise<Receipt> {
   const outDir = rawDir(ctx, job.batchId);
@@ -250,14 +282,14 @@ async function runBatch(ctx: Context, job: BatchJob, spend: SpendGuard): Promise
     if (solve.verdict === "fixed") {
       const patch = await readFile(join(outDir, "diff.patch"), "utf8");
       verification = await (ctx.io.verify ?? realVerify(ctx))(job, solve, patch, ctx.config);
-      if (verification.accepted) await saveChanges(ctx, job, solve);
-      else {
-        const reason = verification.reason ?? "a check failed";
-        await ctx.ledger.log("refusal", ctx.runId, { batch: job.batchId, rule: job.rule, reason });
-        await updateLadder(ctx, (l) => demoteForFailedCheck(l, job.rule, receiptPath(ctx.nightDir, job.batchId), reason, ctx.now()));
-      }
     }
-    const receipt = buildReceipt({ solve, verification, omegaRunId: ctx.runId, now: ctx.now });
+    const receipt = applyTrajectory(buildReceipt({ solve, verification, omegaRunId: ctx.runId, now: ctx.now }), await trajectoryFor(ctx, solve, freshCounts(verification), outDir));
+    if (receipt.verdict === "accepted") await saveChanges(ctx, job, solve);
+    else if (verification !== null) {
+      const reason = receipt.reason ?? "a check failed";
+      await ctx.ledger.log("refusal", ctx.runId, { batch: job.batchId, rule: job.rule, reason });
+      await updateLadder(ctx, (l) => demoteForFailedCheck(l, job.rule, receiptPath(ctx.nightDir, job.batchId), reason, ctx.now()));
+    }
     await writeReceipt(ctx.nightDir, receipt, ctx.scrub);
     await publishEvidence(ctx, job.batchId);
     return receipt;
@@ -385,7 +417,7 @@ async function report(ctx: Context, window: NightWindow, summary: WindowSummary)
   });
   const clean = { title: ctx.scrub(built.title), markdown: ctx.scrub(built.markdown), phone: ctx.scrub(built.phone) };
   await writeReportFile(ctx.nightDir, clean);
-  const client = ctx.io.reportGithub ?? new GitHubClient({ token: ctx.env.GITHUB_TOKEN, repo: reportRepo });
+  const client = reportClient(ctx);
   const published = await publishReport({
     client,
     night: window.name,
@@ -411,6 +443,7 @@ async function runScheduled(ctx: Context, window: NightWindow): Promise<void> {
       holdUntilClose: !window.trial,
       ...(ctx.io.sleep === undefined ? {} : { sleep: ctx.io.sleep }),
       beforeWindow: async () => {
+        await pullDecisions(ctx, reportClient(ctx));
         const result = reviewBetweenNights(await loadLadder(ctx.ladderPath), ctx.now());
         if (result.moves.length > 0) await saveLadder(ctx.ladderPath, result.ladder);
         for (const m of result.moves) ctx.io.out(`${m.rule} moved to ${m.to}: ${m.reason}`);

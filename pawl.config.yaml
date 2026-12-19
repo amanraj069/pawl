@@ -27,4 +27,5 @@ toolFirewall:
 # Adding this label to the report issue pauses the crew between steps.
 pauseLabel: pawl-pause
 
-# Eval thresholds are added in Stage 6, with the date they were set.
+# Trajectory eval thresholds, set from night 1 data before night 2 and never changed during a run.
+# Until they are written here, every run is scored and the eval gates nothing.
