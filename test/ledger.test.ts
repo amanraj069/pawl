@@ -39,6 +39,18 @@ describe("Ledger", () => {
     await expect(ledger.verify()).resolves.toEqual({ ok: true, length: 3 });
   });
 
+  it("scrubs every entry before it is hashed, so the chain still verifies", async () => {
+    const file = join(await tempDir(), LEDGER_FILE);
+    const ledger = new Ledger(file, { scrub: (text) => text.replaceAll("MoonBase", "target-app") });
+    await ledger.log("refusal", "run_1", { reason: "git failed in /code/MoonBase" });
+    const decision = authorizeOmegaOperation({ id: "pawl-crew", roles: ["crew"] }, { action: "scan.local", resource: "MoonBase" }, { roles: [], defaultDecision: "deny" }, { at: "2026-12-19T03:00:00.000Z", metadata: { file: "src/MoonBase.tsx" } });
+    await ledger.recordDecision(decision);
+    const raw = await readFile(file, "utf8");
+    expect(raw).not.toContain("MoonBase");
+    expect((await ledger.entries())[0]?.authorization.metadata).toEqual({ reason: "git failed in /code/target-app", runId: "run_1" });
+    await expect(ledger.verify()).resolves.toEqual({ ok: true, length: 2 });
+  });
+
   it("survives a reload from disk", async () => {
     const file = join(await tempDir(), LEDGER_FILE);
     await new Ledger(file).log("run.started", "run_1");

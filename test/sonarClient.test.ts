@@ -387,6 +387,25 @@ describe("startAnalysis", () => {
     expect(seen?.args.join(" ")).not.toContain(TOKEN);
   });
 
+  it("limits the analysis to the given files", async () => {
+    const workDir = await mkdtemp(join(tmpdir(), "pawl-scan-"));
+    let args: readonly string[] = [];
+    await writeFile(join(workDir, "report-task.txt"), "ceTaskId=task-9\n");
+    await startAnalysis({
+      projectDir: ".",
+      projectKey: "verify",
+      hostUrl: "h",
+      token: TOKEN,
+      workDir,
+      inclusions: ["src/a.ts", "src/b.tsx"],
+      run: (_command, a) => {
+        args = a;
+        return Promise.resolve(0);
+      },
+    });
+    expect(args).toContain("-Dsonar.inclusions=src/a.ts,src/b.tsx");
+  });
+
   it("fails when the scanner fails", async () => {
     const workDir = await mkdtemp(join(tmpdir(), "pawl-scan-"));
     await expect(startAnalysis({ projectDir: ".", projectKey: "p", hostUrl: "h", token: TOKEN, workDir, sources: "app", run: () => Promise.resolve(2) }))

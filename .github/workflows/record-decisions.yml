@@ -1,0 +1,58 @@
+name: Record decisions
+
+# Turns ticked boxes in the morning report and merged or closed draft PRs into
+# accept or reject entries in ladder.json. Never records inside the night window.
+on:
+  issues:
+    types: [edited]
+  schedule:
+    # Every hour, to catch PRs merged or closed on the target app.
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: record-decisions
+  cancel-in-progress: false
+
+jobs:
+  record:
+    # An edit counts only on a report issue, and only when the repo owner made it.
+    if: github.event_name != 'issues' || (contains(github.event.issue.body, 'pawl-report:') && github.event.sender.login == github.repository_owner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Record decisions
+        run: npm run record-decisions
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPORT_REPO: ${{ github.repository }}
+          # A secret, so the target's name stays masked in the public log.
+          TARGET_REPO: ${{ secrets.TARGET_REPO }}
+
+      - name: Commit ladder.json
+        run: |
+          if git diff --quiet -- ladder.json; then
+            echo "ladder.json is unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ladder.json
+          git commit -m "UPD: record review decisions"
+          git push origin HEAD:main

@@ -2,6 +2,7 @@ import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { loadConfig } from "../src/config.ts";
 import { buildPlan, formatPlan, loadCandidates, writePlan } from "../src/planner.ts";
+import { scrubFromEnv, stateDir } from "../src/scrub.ts";
 import { cloudMcpSource, WebApiSource, withFallback, type SonarSource } from "../src/sonar/client.ts";
 
 export interface PlanIo {
@@ -68,7 +69,11 @@ export async function main(argv: readonly string[], io: PlanIo): Promise<number>
       backlog: { source: cloud, project: env.SONAR_CLOUD_PROJECT_KEY },
     });
     io.out(formatPlan(plan));
-    if (nightDir !== undefined) io.out(`Plan written to ${await writePlan(plan, nightDir)}`);
+    if (nightDir !== undefined) {
+      // The crew reads the raw plan. The copy in the night folder has the target's name scrubbed.
+      await writePlan(plan, stateDir(nightDir));
+      io.out(`Plan written to ${await writePlan(plan, nightDir, scrubFromEnv(io.env))}`);
+    }
     return 0;
   } finally {
     await local.close?.();

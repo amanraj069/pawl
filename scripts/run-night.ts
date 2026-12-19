@@ -1,0 +1,714 @@
+// Runs the crew: solve, verify, receipt and PR for each batch, then the morning report.
+//   --scheduled                the real night, 23:00 to 07:00 IST, in runs/<morning date>
+//   --trial <minutes>          a supervised trial window that starts now
+//   --night <dir> --plan <p>   a few batches by hand, with --batches N
+//   --night <dir> --prs-only   reruns only the PR step
+import { realpathSync } from "node:fs";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
+import { loadConfig, type PawlConfig } from "../src/config.ts";
+import {
+  ACTIVATION_TOOL,
+  activationCandidates,
+  checkoutMain,
+  defaultActivationPorts,
+  ENFORCED_PROFILE,
+  enforcedRulesIn,
+  ESLINT_CONFIG,
+  mergedFixesByRule,
+  PLUGIN_VERSION,
+  PROFILE_TOOL,
+  proveReadyRule,
+  syncLadderWithMain,
+  syncProfile,
+  type ActivationProof,
+  type ProfileWriter,
+  type ProveInput,
+} from "../src/activation.ts";
+import { fetchMainLadder, mergeLadders } from "../src/decisions.ts";
+import { phoneFromEnv, sendPhoneSummary } from "../src/notify.ts";
+import { applyTrajectory, evaluateTrajectory, measureTrajectory, readTirionResult, thresholdsFrom, type TrajectoryResult } from "../src/evals/trajectory.ts";
+import { canFix, demoteForFailedCheck, ensureRule, LADDER_FILE, loadLadder, movesBetween, reviewBetweenNights, saveLadder, stateOf, trustFor, type Ladder } from "../src/ladder.ts";
+import { Ledger, LEDGER_FILE } from "../src/ledger.ts";
+import { PLAN_FILE, plural } from "../src/planner.ts";
+import { GitHubClient, openActivationPr, openBatchPr, repoSlug, type FileChange, type OpenPrResult } from "../src/prs.ts";
+import { BatchQueue, jobsFromPlan, type BatchJob } from "../src/queue.ts";
+import { buildReceipt, readReceipts, receiptPath, writeReceipt, type Receipt } from "../src/receipts.ts";
+import { buildReport, publishReport, writeReportFile, type ActivationSummary } from "../src/reporter.ts";
+import { nightWindowFor, runWindow, trialWindow, type NightWindow, type StepResult, type WindowSummary } from "../src/scheduler.ts";
+import { scrubFromEnv, scrubJson, stateDir, type Scrub } from "../src/scrub.ts";
+import { WebApiSource, type SonarSource } from "../src/sonar/client.ts";
+import { removeWorktree, SolverError, solveBatch, vortexSettingsFromEnv, type SolveOptions, type SolveOutcome } from "../src/solver.ts";
+import { defaultPorts, verifyBatch, VerifierError, withBaseCheckout, withNodeOnPath, type Verification } from "../src/verifier.ts";
+import { BudgetExceededError, SpendGuard, ToolDeniedError, ToolFirewall } from "../src/workflow.ts";
+import { main as planMain } from "./plan.ts";
+
+const REQUIRED = [
+  "TARGET_APP_PATH",
+  "TARGET_REPO",
+  "GITHUB_TOKEN",
+  "SONAR_LOCAL_URL",
+  "SONAR_LOCAL_TOKEN",
+  "SONAR_LOCAL_PROJECT_KEY",
+  "SONAR_LOCAL_VERIFY_PROJECT_KEY",
+] as const;
+type Env = Record<(typeof REQUIRED)[number], string>;
+
+const BASE_BRANCH = "main";
+const CHANGES_FILE = "changes.json";
+/** Batch files copied into the committed night folder, with the target's name scrubbed. */
+const PUBLIC_FILES = ["diff.patch", "outcome.json", "vortex.json", "stream.jsonl", "stderr.txt"] as const;
+
+const changesSchema = z.strictObject({
+  baseSha: z.string(),
+  ruleName: z.string(),
+  notes: z.string(),
+  files: z.array(z.strictObject({ path: z.string(), content: z.string().nullable() })),
+});
+type Changes = z.infer<typeof changesSchema>;
+
+const planSchema = z.looseObject({
+  rules: z.array(
+    z.looseObject({
+      key: z.string(),
+      name: z.string(),
+      queuedBatches: z.number().int().nonnegative(),
+      batches: z.array(z.looseObject({ id: z.string(), files: z.array(z.string()).min(1), violations: z.number().int() })),
+    }),
+  ),
+});
+
+export interface NightIo {
+  readonly out: (line: string) => void;
+  readonly env: NodeJS.ProcessEnv;
+  readonly now?: () => Date;
+  readonly sleep?: (ms: number) => Promise<void>;
+  readonly ladderPath?: string;
+  /** Fakes for the outside systems in tests. */
+  readonly solve?: (options: SolveOptions) => Promise<SolveOutcome>;
+  readonly verify?: (job: BatchJob, solve: SolveOutcome, patch: string, config: PawlConfig) => Promise<Verification>;
+  readonly github?: GitHubClient;
+  readonly reportGithub?: GitHubClient;
+  readonly local?: SonarSource;
+  readonly cleanup?: (repo: string, solve: SolveOutcome) => Promise<void>;
+  readonly plan?: (nightDir: string) => Promise<void>;
+  readonly config?: PawlConfig;
+  /** Proves cleared rules ready on a fresh checkout of main. Tests pass a fake. */
+  readonly prove?: (input: Pick<ProveInput, "rules" | "enforced" | "mergedFixes">) => Promise<ActivationProof[]>;
+  readonly profiles?: ProfileWriter;
+  /** fetch for Telegram, in tests. */
+  readonly phoneFetch?: typeof fetch;
+}
+
+function flag(argv: readonly string[], name: string): string | undefined {
+  const at = argv.indexOf(name);
+  return at === -1 ? undefined : argv[at + 1];
+}
+
+interface Context {
+  readonly io: NightIo;
+  readonly env: Env;
+  readonly config: PawlConfig;
+  readonly nightDir: string;
+  readonly state: string;
+  readonly runId: string;
+  readonly ledger: Ledger;
+  readonly firewall: ToolFirewall;
+  readonly local: SonarSource;
+  readonly github: GitHubClient;
+  readonly scrub: Scrub;
+  readonly ladderPath: string;
+  readonly now: () => Date;
+  readonly budget: BudgetState;
+}
+
+/** What the night's budget allows from here on. */
+interface BudgetState {
+  /** The largest real batch cost tonight, the estimate for the next batch. */
+  estimate: number;
+  /** Rules whose budget is spent, with the reason. */
+  readonly spentRules: Map<string, string>;
+  /** Set once the night's budget is spent. */
+  night: string | null;
+}
+
+/** Raw outputs of a batch, kept out of git. */
+function rawDir(ctx: Context, batch: string): string {
+  return join(ctx.state, "batches", batch);
+}
+
+/** The evidence of a batch that is committed. */
+function publicDir(ctx: Context, batch: string): string {
+  return join(ctx.nightDir, "batches", batch);
+}
+
+async function exists(path: string): Promise<boolean> {
+  return readFile(path).then(
+    () => true,
+    () => false,
+  );
+}
+
+async function readChanges(ctx: Context, batch: string): Promise<Changes> {
+  return changesSchema.parse(JSON.parse(await readFile(join(rawDir(ctx, batch), CHANGES_FILE), "utf8")));
+}
+
+function realVerify(ctx: Context): NonNullable<NightIo["verify"]> {
+  return (job, solve, patch, config) =>
+    withBaseCheckout(ctx.env.TARGET_APP_PATH, solve.worktree.baseSha, `${solve.worktree.dir}-base`, (baseDir) =>
+      verifyBatch({
+        job,
+        patch,
+        changedFiles: solve.diff.files,
+        addedLines: solve.diff.added,
+        removedLines: solve.diff.removed,
+        baseDir,
+        fixDir: solve.worktree.dir,
+        config,
+        runId: `${ctx.runId}:${job.batchId}`,
+        firewall: ctx.firewall,
+        ledger: ctx.ledger,
+        ports: defaultPorts({
+          env: withNodeOnPath(ctx.io.env),
+          sonar: { source: ctx.local, hostUrl: ctx.env.SONAR_LOCAL_URL, token: ctx.env.SONAR_LOCAL_TOKEN, project: ctx.env.SONAR_LOCAL_VERIFY_PROJECT_KEY },
+          stateDir: rawDir(ctx, job.batchId),
+        }),
+      }),
+    );
+}
+
+async function saveChanges(ctx: Context, job: BatchJob, solve: SolveOutcome): Promise<void> {
+  const files: FileChange[] = [];
+  for (const path of solve.diff.files) {
+    let content: string | null;
+    try {
+      content = await readFile(join(solve.worktree.dir, path), "utf8");
+    } catch {
+      content = null;
+    }
+    files.push({ path, content });
+  }
+  const changes: Changes = { baseSha: solve.worktree.baseSha, ruleName: job.ruleName, notes: solve.finalText, files };
+  await writeFile(join(rawDir(ctx, job.batchId), CHANGES_FILE), `${JSON.stringify(changes, null, 2)}\n`);
+}
+
+/** Copies the batch's evidence into the night folder with the target's name scrubbed. */
+async function publishEvidence(ctx: Context, batch: string): Promise<void> {
+  const to = publicDir(ctx, batch);
+  await mkdir(to, { recursive: true });
+  for (const name of PUBLIC_FILES) {
+    const text = await readFile(join(rawDir(ctx, batch), name), "utf8").catch(() => null);
+    if (text !== null) await writeFile(join(to, name), ctx.scrub(text));
+  }
+}
+
+async function updateLadder(ctx: Context, change: (ladder: Ladder) => Ladder): Promise<Ladder> {
+  const before = await loadLadder(ctx.ladderPath);
+  const after = change(before);
+  if (after !== before) await saveLadder(ctx.ladderPath, after);
+  return after;
+}
+
+/** Records a budget limit. A spent rule gets no more batches tonight, a spent night gets no more work. */
+async function noteLimit(ctx: Context, job: BatchJob, error: BudgetExceededError): Promise<void> {
+  const message = error.message;
+  if (error.scope === "night") ctx.budget.night = message;
+  else ctx.budget.spentRules.set(job.rule, message);
+  await ctx.ledger.log("budget.limit", ctx.runId, { batch: job.batchId, rule: job.rule, scope: error.scope, reason: message });
+  ctx.io.out(`${job.batchId}: budget limit, ${message}`);
+}
+
+/** The cost is already spent when Tirion finishes, so a batch over the limit still finishes its checks. */
+async function chargeBatch(ctx: Context, spend: SpendGuard, job: BatchJob, usd: number): Promise<void> {
+  ctx.budget.estimate = Math.max(ctx.budget.estimate, usd);
+  try {
+    spend.charge(job.rule, usd);
+  } catch (error) {
+    if (!(error instanceof BudgetExceededError)) throw error;
+    await noteLimit(ctx, job, error);
+  }
+}
+
+/** Checks the next batch against the budget before Tirion runs, using the largest cost seen tonight. */
+async function fitsBudget(ctx: Context, spend: SpendGuard, job: BatchJob): Promise<boolean> {
+  if (ctx.budget.estimate === 0) return true;
+  try {
+    new SpendGuard(ctx.config.budget, spend.snapshot()).charge(job.rule, ctx.budget.estimate);
+    return true;
+  } catch (error) {
+    if (!(error instanceof BudgetExceededError)) throw error;
+    await noteLimit(ctx, job, error);
+    return false;
+  }
+}
+
+/** Why no new batch may start, or null when one may. */
+async function stopReason(ctx: Context): Promise<string | null> {
+  if (ctx.budget.night !== null) return `the night budget was spent: ${ctx.budget.night}`;
+  const accepted = (await readReceipts(ctx.nightDir)).filter((r) => r.verdict === "accepted").length;
+  return accepted >= ctx.config.maxPrsPerNight ? `the PR cap of ${ctx.config.maxPrsPerNight} was reached` : null;
+}
+
+// Rule activation
+
+const ACTIVATION_DIR = "activation";
+
+function proofFile(rule: string): string {
+  return `${rule.replace(/[^A-Za-z0-9]+/g, "-")}.json`;
+}
+
+/** One proof, raw in the state folder and scrubbed in the night folder, the public one without file contents. */
+interface PublicProof extends Omit<ActivationProof, "files"> {
+  readonly files: readonly string[];
+  readonly prNumber: number | null;
+}
+
+async function writeProof(ctx: Context, proof: ActivationProof, prNumber: number | null = null): Promise<void> {
+  const raw = join(ctx.state, ACTIVATION_DIR);
+  const pub = join(ctx.nightDir, ACTIVATION_DIR);
+  await mkdir(raw, { recursive: true });
+  await mkdir(pub, { recursive: true });
+  await writeFile(join(raw, proofFile(proof.rule)), `${JSON.stringify(proof, null, 2)}\n`);
+  const shown: PublicProof = { ...proof, files: proof.files.map((f) => f.path), prNumber };
+  await writeFile(join(pub, proofFile(proof.rule)), `${JSON.stringify(scrubJson(shown, ctx.scrub), null, 2)}\n`);
+}
+
+async function readProofs<T>(dir: string): Promise<T[]> {
+  let names: string[];
+  try {
+    names = (await readdir(dir)).filter((n) => n.endsWith(".json")).sort((a, b) => a.localeCompare(b));
+  } catch {
+    return [];
+  }
+  return Promise.all(names.map(async (n) => JSON.parse(await readFile(join(dir, n), "utf8")) as T));
+}
+
+/** Logs a failed side step, so the night goes on and the log says why. */
+async function sideStepFailed(ctx: Context, stepName: string, error: unknown, line: string): Promise<void> {
+  const reason = ctx.scrub(error instanceof Error ? error.message : String(error));
+  await ctx.ledger.log("step.completed", ctx.runId, { step: stepName, outcome: "failed", reason });
+  ctx.io.out(`${line}: ${reason}`);
+}
+
+function localProfiles(ctx: Context): ProfileWriter {
+  return new WebApiSource({ name: "local SonarQube", baseUrl: ctx.env.SONAR_LOCAL_URL, token: ctx.env.SONAR_LOCAL_TOKEN });
+}
+
+/** Before the night: follow the ESLint config on main, then keep the local enforced profile in step. */
+async function enforcementStep(ctx: Context): Promise<void> {
+  try {
+    const sync = syncLadderWithMain(await loadLadder(ctx.ladderPath), await ctx.github.readFile(ESLINT_CONFIG), await ctx.github.mergedPulls(), ctx.now());
+    if (sync.changes.length > 0) await saveLadder(ctx.ladderPath, sync.ladder);
+    for (const line of sync.changes) ctx.io.out(line);
+    const enforced = Object.entries(sync.ladder.rules).filter(([, e]) => e.state === "enforced").map(([rule]) => rule);
+    if (enforced.length === 0 && sync.changes.length === 0) return;
+    const decision = ctx.firewall.check(PROFILE_TOOL, { rules: enforced.length });
+    await ctx.ledger.recordDecision(decision);
+    if (decision.decision !== "allow") return;
+    const done = await syncProfile(ctx.io.profiles ?? localProfiles(ctx), enforced);
+    for (const rule of done.activated) ctx.io.out(`${rule} added to the ${ENFORCED_PROFILE} profile`);
+    for (const rule of done.deactivated) ctx.io.out(`${rule} taken out of the ${ENFORCED_PROFILE} profile`);
+  } catch (error) {
+    await sideStepFailed(ctx, "enforcement", error, "Could not follow the ESLint config on main");
+  }
+}
+
+function realProve(ctx: Context): NonNullable<NightIo["prove"]> {
+  return async (input) => {
+    const workDir = await mkdtemp(join(tmpdir(), "pawl-activation-"));
+    const checkout = await checkoutMain({ repo: ctx.env.TARGET_APP_PATH, workDir }, ctx.now());
+    try {
+      const env = withNodeOnPath(ctx.io.env);
+      const sonar = { source: ctx.local, hostUrl: ctx.env.SONAR_LOCAL_URL, token: ctx.env.SONAR_LOCAL_TOKEN, project: ctx.env.SONAR_LOCAL_VERIFY_PROJECT_KEY };
+      const tests = defaultPorts({ env, sonar, stateDir: join(ctx.state, ACTIVATION_DIR) });
+      const ports = defaultActivationPorts({ repo: ctx.env.TARGET_APP_PATH, workDir, env, sonar, tests, pluginVersion: PLUGIN_VERSION });
+      return await proveReadyRule({ ...input, checkout, ports, now: ctx.now });
+    } finally {
+      await checkout.cleanup();
+      await rm(workDir, { recursive: true, force: true });
+    }
+  };
+}
+
+/** Inside the window: proves at most one cleared rule ready to switch on. */
+async function activationStep(ctx: Context): Promise<void> {
+  try {
+    const candidates = activationCandidates(await loadLadder(ctx.ladderPath));
+    if (candidates.length === 0) return;
+    if ((await ctx.github.openKeys()).some((k) => k.endsWith(":activate"))) {
+      ctx.io.out("An activation PR is still open, so no rule is checked for switching on tonight");
+      return;
+    }
+    const mergedFixes = mergedFixesByRule(await ctx.github.mergedPulls());
+    const rules = candidates.filter((r) => mergedFixes.has(r));
+    if (rules.length === 0) return;
+    const decision = ctx.firewall.check("scan.local", { step: "activation" });
+    await ctx.ledger.recordDecision(decision);
+    if (decision.decision !== "allow") return;
+    const enforced = enforcedRulesIn((await ctx.github.readFile(ESLINT_CONFIG)) ?? "");
+    for (const proof of await (ctx.io.prove ?? realProve(ctx))({ rules, enforced, mergedFixes })) {
+      await writeProof(ctx, proof);
+      await ctx.ledger.log("step.completed", ctx.runId, { step: "activation", rule: proof.rule, ready: proof.ready });
+      ctx.io.out(proof.ready ? `${proof.rule}: ready to switch on` : `${proof.rule}: not ready to switch on, ${ctx.scrub(proof.reason ?? "")}`);
+    }
+  } catch (error) {
+    await sideStepFailed(ctx, "activation", error, "Could not check rules for switching on");
+  }
+}
+
+/** After the window: opens the activation PR for a rule proved ready. A morning only tool. */
+async function activationPrStep(ctx: Context): Promise<void> {
+  const shown = new Map((await readProofs<PublicProof>(join(ctx.nightDir, ACTIVATION_DIR))).map((p) => [p.rule, p]));
+  for (const proof of await readProofs<ActivationProof>(join(ctx.state, ACTIVATION_DIR))) {
+    if (!proof.ready || shown.get(proof.rule)?.prNumber != null) continue;
+    try {
+      const opened = await openActivationPr({ client: ctx.github, proof, ruleName: proof.eslintRule ?? proof.rule, baseBranch: BASE_BRANCH, firewall: ctx.firewall, ledger: ctx.ledger });
+      await writeProof(ctx, proof, opened.pr.number);
+      ctx.io.out(`${proof.rule}: target app activation PR #${opened.pr.number} ${opened.status === "created" ? "opened" : "already open"}`);
+    } catch (error) {
+      const why = error instanceof ToolDeniedError ? `the firewall denied ${ACTIVATION_TOOL}` : error;
+      await sideStepFailed(ctx, "activation PR", why, `${proof.rule}: no activation PR`);
+    }
+  }
+}
+
+async function activationSummaries(ctx: Context): Promise<ActivationSummary[]> {
+  return (await readProofs<PublicProof>(join(ctx.nightDir, ACTIVATION_DIR))).map((p) => ({ rule: p.rule, eslintRule: p.eslintRule, ready: p.ready, reason: p.reason, prNumber: p.prNumber, tests: p.tests }));
+}
+
+/** The GitHub client for the Pawl repo, where reports and decisions live. */
+function reportClient(ctx: Context): GitHubClient {
+  return ctx.io.reportGithub ?? new GitHubClient({ token: ctx.env.GITHUB_TOKEN, repo: (ctx.io.env.REPORT_REPO ?? "").trim() });
+}
+
+/** Joins your decisions, recorded on main by the record decisions workflow, into the local ladder. */
+async function pullDecisions(ctx: Context, client: GitHubClient): Promise<void> {
+  try {
+    const remote = await fetchMainLadder(client);
+    if (remote === null) return;
+    await updateLadder(ctx, (local) => mergeLadders(local, remote));
+  } catch (error) {
+    // The night still runs on the local ladder, and the log says why.
+    const reason = ctx.scrub(error instanceof Error ? error.message : String(error));
+    await ctx.ledger.log("step.completed", ctx.runId, { step: "pull decisions", outcome: "failed", reason });
+    ctx.io.out(`Could not read decisions from main: ${reason}`);
+  }
+}
+
+/** The violation counts a fresh analysis gave, if it ran. */
+function freshCounts(v: Verification | null): { before: number | null; after: number | null } {
+  return { before: v?.sonar?.delta.ruleBefore ?? null, after: v?.sonar?.delta.ruleAfter ?? null };
+}
+
+/** Scores the Tirion run from its evidence, against the thresholds in the safety file. */
+async function trajectoryFor(ctx: Context, solve: SolveOutcome, violations: ReturnType<typeof freshCounts>, outDir: string): Promise<TrajectoryResult> {
+  const measures = measureTrajectory({ solve, violations, tirion: await readTirionResult(outDir), ledger: await ctx.ledger.entries() });
+  return evaluateTrajectory(measures, thresholdsFrom(ctx.config));
+}
+
+/** One batch from lease to receipt. Worktrees are always removed. */
+async function runBatch(ctx: Context, job: BatchJob, spend: SpendGuard): Promise<Receipt> {
+  const outDir = rawDir(ctx, job.batchId);
+  await mkdir(outDir, { recursive: true });
+  const files = new Set(job.files);
+  const issues = (await ctx.local.searchIssues(ctx.env.SONAR_LOCAL_PROJECT_KEY, { rules: [job.rule] })).filter((i) => files.has(i.file));
+  const vortex = vortexSettingsFromEnv(ctx.io.env);
+  const solve = await (ctx.io.solve ?? solveBatch)({
+    job,
+    issues,
+    repo: ctx.env.TARGET_APP_PATH,
+    runId: ctx.runId,
+    outDir,
+    ...(vortex === undefined ? {} : { vortex }),
+    env: ctx.io.env,
+    firewall: ctx.firewall,
+    ledger: ctx.ledger,
+    keepWorktree: true,
+  });
+  try {
+    await chargeBatch(ctx, spend, job, solve.costUsd ?? 0);
+    let verification: Verification | null = null;
+    if (solve.verdict === "fixed") {
+      const patch = await readFile(join(outDir, "diff.patch"), "utf8");
+      verification = await (ctx.io.verify ?? realVerify(ctx))(job, solve, patch, ctx.config);
+    }
+    const receipt = applyTrajectory(buildReceipt({ solve, verification, omegaRunId: ctx.runId, now: ctx.now }), await trajectoryFor(ctx, solve, freshCounts(verification), outDir));
+    if (receipt.verdict === "accepted") await saveChanges(ctx, job, solve);
+    else if (verification !== null) {
+      const reason = receipt.reason ?? "a check failed";
+      await ctx.ledger.log("refusal", ctx.runId, { batch: job.batchId, rule: job.rule, reason });
+      await updateLadder(ctx, (l) => demoteForFailedCheck(l, job.rule, receiptPath(ctx.nightDir, job.batchId), reason, ctx.now()));
+    }
+    await writeReceipt(ctx.nightDir, receipt, ctx.scrub);
+    await publishEvidence(ctx, job.batchId);
+    return receipt;
+  } finally {
+    await (ctx.io.cleanup ?? ((repo, s) => removeWorktree(repo, s.worktree)))(ctx.env.TARGET_APP_PATH, solve);
+  }
+}
+
+async function prStep(ctx: Context): Promise<OpenPrResult[]> {
+  const ladder = await loadLadder(ctx.ladderPath);
+  const results: OpenPrResult[] = [];
+  for (const receipt of await readReceipts(ctx.nightDir)) {
+    if (receipt.verdict !== "accepted") continue;
+    const changes = await readChanges(ctx, receipt.batch);
+    const result = await openBatchPr({
+      client: ctx.github,
+      receipt,
+      ruleName: changes.ruleName,
+      notes: changes.notes,
+      files: changes.files,
+      baseSha: changes.baseSha,
+      baseBranch: BASE_BRANCH,
+      trust: trustFor(stateOf(ladder, receipt.rule)),
+      firewall: ctx.firewall,
+      ledger: ctx.ledger,
+    });
+    if (receipt.prNumber !== result.pr.number) await writeReceipt(ctx.nightDir, { ...receipt, prNumber: result.pr.number }, ctx.scrub);
+    ctx.io.out(`${receipt.batch}: target app PR #${result.pr.number} ${result.status === "created" ? "opened" : "already open, none made"}`);
+    results.push(result);
+  }
+  return results;
+}
+
+async function readPlanJobs(planPath: string): Promise<BatchJob[]> {
+  let file = planPath;
+  if (!planPath.endsWith(".json")) {
+    // Prefer the raw plan. The copy in the night folder has the target's name scrubbed from its paths.
+    const raw = join(stateDir(planPath), PLAN_FILE);
+    file = (await exists(raw)) ? raw : join(planPath, PLAN_FILE);
+  }
+  return jobsFromPlan(planSchema.parse(JSON.parse(await readFile(file, "utf8"))));
+}
+
+/** Why a batch gets no work tonight, or null when it may run. */
+async function skipReason(ctx: Context, job: BatchJob): Promise<string | null> {
+  const state = stateOf(await loadLadder(ctx.ladderPath), job.rule);
+  if (!canFix(state)) return `${job.rule} is ${state}`;
+  if (ctx.budget.spentRules.has(job.rule)) return `the budget for ${job.rule} is spent`;
+  // Fixed on an earlier night and still waiting for review: never solve it twice.
+  const open = await ctx.github.findOpenPr(job.idempotencyKey);
+  return open === undefined ? null : `target app PR #${open.number} is already open for it`;
+}
+
+/** Leases and runs one batch. Says whether there is more to do. */
+async function step(ctx: Context, queue: BatchQueue, spend: SpendGuard): Promise<StepResult> {
+  const stop = await stopReason(ctx);
+  if (stop !== null) return { more: false, reason: stop };
+  const lease = queue.lease(ctx.runId);
+  if (lease === undefined) return { more: false, reason: "no batch was left in the queue" };
+  const { job } = lease;
+  const skip = await skipReason(ctx, job);
+  if (skip !== null) {
+    queue.complete(lease.leaseId, { verdict: "skipped", reason: skip });
+    ctx.io.out(`${job.batchId}: skipped, ${skip}`);
+    return { more: true };
+  }
+  if (!(await fitsBudget(ctx, spend, job))) {
+    // A rule over budget is skipped. A night over budget leaves the batch queued and stops.
+    if (ctx.budget.night === null) queue.complete(lease.leaseId, { verdict: "skipped", reason: ctx.budget.spentRules.get(job.rule) ?? "" });
+    else queue.fail(lease.leaseId, ctx.budget.night, true);
+    return { more: true };
+  }
+  ctx.io.out(`${job.batchId}: solving ${job.rule} in ${plural(job.files.length, "file")}`);
+  try {
+    const receipt = await runBatch(ctx, job, spend);
+    queue.complete(lease.leaseId, { verdict: receipt.verdict, reason: receipt.reason ?? "" });
+    const why = receipt.reason === null ? "" : `, ${ctx.scrub(receipt.reason)}`;
+    ctx.io.out(`${job.batchId}: ${receipt.verdict}${why}`);
+    if (receipt.verdict === "accepted") await prStep(ctx);
+    return { more: true };
+  } catch (error) {
+    const message = ctx.scrub(error instanceof Error ? error.message : String(error));
+    queue.fail(lease.leaseId, message, error instanceof SolverError || error instanceof VerifierError);
+    ctx.io.out(`${job.batchId}: error, ${message}`);
+    return { more: true };
+  }
+}
+
+async function withQueue<T>(ctx: Context, fn: (queue: BatchQueue, spend: SpendGuard) => Promise<T>): Promise<T> {
+  const queue = BatchQueue.open(ctx.state);
+  try {
+    return await fn(queue, new SpendGuard(ctx.config.budget));
+  } finally {
+    queue.close();
+  }
+}
+
+async function enqueuePlan(ctx: Context, queue: BatchQueue, planPath: string): Promise<void> {
+  const jobs = await readPlanJobs(planPath);
+  await updateLadder(ctx, (l) => jobs.reduce((acc, j) => ensureRule(acc, j.rule, ctx.now()), l));
+  queue.enqueue(jobs);
+}
+
+async function solveByHand(ctx: Context, planPath: string, count: number): Promise<void> {
+  await withQueue(ctx, async (queue, spend) => {
+    await enqueuePlan(ctx, queue, planPath);
+    for (let done = 0; done < count; done += 1) {
+      if (!(await step(ctx, queue, spend)).more) break;
+    }
+  });
+}
+
+async function report(ctx: Context, window: NightWindow, summary: WindowSummary): Promise<void> {
+  const reportRepo = (ctx.io.env.REPORT_REPO ?? "").trim();
+  const ladder = await loadLadder(ctx.ladderPath);
+  const built = buildReport({
+    window,
+    summary,
+    receipts: await readReceipts(ctx.nightDir),
+    ladder,
+    moves: movesBetween(ladder, new Date(summary.openedAt), new Date(summary.closedAt)),
+    ledger: await ctx.ledger.entries(),
+    reportRepo: repoSlug(reportRepo),
+    prCap: ctx.config.maxPrsPerNight,
+    activations: await activationSummaries(ctx),
+  });
+  const clean = { title: ctx.scrub(built.title), markdown: ctx.scrub(built.markdown), phone: ctx.scrub(built.phone) };
+  await writeReportFile(ctx.nightDir, clean);
+  const client = reportClient(ctx);
+  const published = await publishReport({
+    client,
+    night: window.name,
+    report: clean,
+    firewall: ctx.firewall,
+    recordDecision: (d) => ctx.ledger.recordDecision(d),
+  });
+  ctx.io.out(`Morning report ${published.status}: ${published.url}`);
+  const phone = clean.phone.replace("<issue link>", published.url);
+  ctx.io.out(phone);
+  const sent = await sendPhoneSummary({
+    settings: phoneFromEnv(ctx.io.env),
+    text: phone,
+    firewall: ctx.firewall,
+    recordDecision: (d) => ctx.ledger.recordDecision(d),
+    ...(ctx.io.phoneFetch === undefined ? {} : { fetch: ctx.io.phoneFetch }),
+  });
+  if (sent.status === "sent") ctx.io.out("Phone summary sent");
+  if (sent.status === "failed") await sideStepFailed(ctx, "phone summary", new Error(sent.error), "Phone summary not sent");
+}
+
+async function planOrThrow(ctx: Context, nightDir: string): Promise<void> {
+  const code = await planMain(["--write", nightDir], { out: ctx.io.out, env: ctx.io.env });
+  if (code !== 0) throw new Error(`Planning the night failed with exit code ${code}`);
+}
+
+async function runScheduled(ctx: Context, window: NightWindow): Promise<void> {
+  await withQueue(ctx, async (queue, spend) => {
+    await runWindow({
+      window,
+      now: ctx.now,
+      // A real night never reports before 07:00, so nothing asks a human for input inside the window.
+      holdUntilClose: !window.trial,
+      ...(ctx.io.sleep === undefined ? {} : { sleep: ctx.io.sleep }),
+      beforeWindow: async () => {
+        await pullDecisions(ctx, reportClient(ctx));
+        await enforcementStep(ctx);
+        const result = reviewBetweenNights(await loadLadder(ctx.ladderPath), ctx.now());
+        if (result.moves.length > 0) await saveLadder(ctx.ladderPath, result.ladder);
+        for (const m of result.moves) ctx.io.out(`${m.rule} moved to ${m.to}: ${m.reason}`);
+      },
+      open: async () => {
+        // A restart inside the window keeps the plan it made, so finished work is never redone.
+        if (await exists(join(ctx.state, PLAN_FILE))) await ctx.ledger.log("run.resumed", ctx.runId, { night: window.name });
+        else await (ctx.io.plan ?? ((dir) => planOrThrow(ctx, dir)))(ctx.nightDir);
+        await enqueuePlan(ctx, queue, ctx.nightDir);
+        await activationStep(ctx);
+      },
+      step: () => step(ctx, queue, spend),
+      close: async (summary) => {
+        await prStep(ctx);
+        await activationPrStep(ctx);
+        await report(ctx, window, summary);
+      },
+      log: async (event, details) => {
+        await ctx.ledger.log("step.completed", ctx.runId, { step: event, ...details });
+      },
+    });
+  });
+}
+
+function windowFromArgs(argv: readonly string[], now: Date): NightWindow | undefined {
+  const trial = flag(argv, "--trial");
+  if (trial !== undefined) return trialWindow(now, Number(trial));
+  return argv.includes("--scheduled") ? nightWindowFor(now) : undefined;
+}
+
+/** The night folder, or undefined when the arguments do not make sense. */
+function nightDirFrom(argv: readonly string[], window: NightWindow | undefined): string | undefined {
+  if (window !== undefined) return join(flag(argv, "--runs") ?? "runs", window.name);
+  const byHand = argv.includes("--prs-only") || flag(argv, "--plan") !== undefined;
+  return byHand ? flag(argv, "--night") : undefined;
+}
+
+export async function main(argv: readonly string[], io: NightIo): Promise<number> {
+  const now = io.now ?? (() => new Date());
+  const window = windowFromArgs(argv, now());
+  const needs = window === undefined ? REQUIRED : [...REQUIRED, "REPORT_REPO" as const];
+  const missing = needs.filter((key) => (io.env[key] ?? "").trim() === "");
+  if (missing.length > 0) {
+    io.out(`Missing settings in .env: ${missing.join(", ")}`);
+    return 1;
+  }
+  const env = Object.fromEntries(REQUIRED.map((key) => [key, (io.env[key] ?? "").trim()])) as Env;
+  const nightDir = nightDirFrom(argv, window);
+  const planPath = flag(argv, "--plan");
+  const prsOnly = argv.includes("--prs-only");
+  if (nightDir === undefined) {
+    io.out("Usage: npm run night -- (--scheduled | --trial <minutes> | --night <dir> (--plan <plan> [--batches 3] | --prs-only))");
+    return 1;
+  }
+  const config = io.config ?? (await loadConfig());
+  const scrub = scrubFromEnv(io.env);
+  await mkdir(stateDir(nightDir), { recursive: true });
+  const stamp = now().toISOString().replace(/[:.]/g, "-");
+  const ctx: Context = {
+    io,
+    env,
+    config,
+    nightDir,
+    state: stateDir(nightDir),
+    runId: `night-${stamp}`,
+    ledger: new Ledger(join(nightDir, LEDGER_FILE), { scrub, now }),
+    firewall: new ToolFirewall(config.toolFirewall, { now }),
+    local: io.local ?? new WebApiSource({ name: "local SonarQube", baseUrl: env.SONAR_LOCAL_URL, token: env.SONAR_LOCAL_TOKEN }),
+    github: io.github ?? new GitHubClient({ token: env.GITHUB_TOKEN, repo: env.TARGET_REPO }),
+    scrub,
+    ladderPath: io.ladderPath ?? LADDER_FILE,
+    now,
+    budget: { estimate: 0, spentRules: new Map(), night: null },
+  };
+  const mode = window === undefined ? { step: prsOnly ? "prs" : "all" } : { step: "window", night: window.name };
+  await ctx.ledger.log(prsOnly ? "run.resumed" : "run.started", ctx.runId, mode);
+  try {
+    if (window !== undefined) await runScheduled(ctx, window);
+    else {
+      if (!prsOnly && planPath !== undefined) await solveByHand(ctx, planPath, Number(flag(argv, "--batches") ?? 3));
+      await prStep(ctx);
+    }
+    const receipts = await readReceipts(nightDir);
+    const accepted = receipts.filter((r) => r.verdict === "accepted");
+    const opened = accepted.filter((r) => r.prNumber !== null).length;
+    io.out(`${plural(receipts.length, "receipt")}, ${accepted.length} accepted, ${plural(opened, "PR")} open`);
+    await ctx.ledger.log("run.completed", ctx.runId, { receipts: receipts.length, accepted: accepted.length });
+    return 0;
+  } catch (error) {
+    await ctx.ledger.log("run.failed", ctx.runId, { reason: error instanceof Error ? error.message : String(error) });
+    throw error;
+  } finally {
+    await ctx.local.close?.();
+  }
+}
+
+function isEntryPoint(): boolean {
+  const entry = process.argv[1];
+  return entry !== undefined && realpathSync(entry) === fileURLToPath(import.meta.url);
+}
+
+if (isEntryPoint()) {
+  process.exitCode = await main(process.argv.slice(2), { out: (line) => { console.log(line); }, env: process.env });
+}

@@ -1,0 +1,258 @@
+import { mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { OmegaAuditLogEntry } from "@future-agi/omega-core";
+import { describe, expect, it } from "vitest";
+import { parseConfig } from "../src/config.ts";
+import { emptyLadder, ensureRule, type Move } from "../src/ladder.ts";
+import { GitHubClient } from "../src/prs.ts";
+import { buildReceipt, type Receipt } from "../src/receipts.ts";
+import { buildReport, duration, FIX_MARKER, limitsHit, publishReport, REPORT_FILE, reviewMinutes, verdictLine, writeReportFile, type ReportInput } from "../src/reporter.ts";
+import { nightWindowFor, trialWindow } from "../src/scheduler.ts";
+import { ToolDeniedError, ToolFirewall } from "../src/workflow.ts";
+import { FakeGitHub, REPO, solveOutcome, TOKEN, verification } from "./fixtures.ts";
+
+const WINDOW = nightWindowFor(new Date("2026-12-19T12:00:00.000Z"));
+const SUMMARY = { openedAt: "2026-12-19T17:30:00.000Z", closedAt: "2026-12-20T01:22:00.000Z", steps: 4, reason: "no batch was left in the queue" };
+
+function receipt(batch: string, over: Partial<Receipt> = {}): Receipt {
+  const base = buildReceipt({ solve: solveOutcome({ batchId: batch, idempotencyKey: `typescript:S3358:${batch}` }), verification: verification(), omegaRunId: "night-1" });
+  return { ...base, prNumber: 60, ...over };
+}
+
+function entry(action: string, decision: "allow" | "deny" = "allow", metadata: Record<string, string> = {}): OmegaAuditLogEntry {
+  return { authorization: { action, decision, metadata } } as unknown as OmegaAuditLogEntry;
+}
+
+function input(over: Partial<ReportInput> = {}): ReportInput {
+  return {
+    window: WINDOW,
+    summary: SUMMARY,
+    receipts: [
+      receipt("S3358-04", { prNumber: 51 }),
+      receipt("S3358-05", { prNumber: 52, costUsd: 0.31 }),
+      receipt("S3358-03", { verdict: "refused", reason: "tests: 1 test passed before the fix and fail after it", prNumber: null, costUsd: 0.2 }),
+    ],
+    ladder: ensureRule(emptyLadder(), "typescript:S3358", new Date(SUMMARY.openedAt)),
+    moves: [],
+    ledger: [entry("run.started"), entry("github.draftPr.create")],
+    reportRepo: "owner/pawl",
+    prCap: 15,
+    ...over,
+  };
+}
+
+/** Pawl's own copy, with code spans, links and quoted reasons taken out. */
+function ownCopy(markdown: string): string {
+  return markdown
+    .replace(/`[^`]*`/g, "")
+    .replace(/\]\([^)]*\)/g, "]")
+    .replace(/<!--[^>]*-->/g, "")
+    .replace(/: tests: .*$/gm, "");
+}
+
+describe("buildReport", () => {
+  it("puts the verdict and the decisions first", () => {
+    const report = buildReport(input());
+    const lines = report.markdown.split("\n");
+    expect(lines[0]).toBe("**Night 2026-12-20: 10 violations of 1 rule fixed, pending your merge, no rule ready to switch on yet, 0 demoted, 2 fixes wait for you.**");
+    expect(lines[2]).toBe("## Decide");
+    expect(report.title).toBe("Pawl morning report 2026-12-20: 2 fixes verified, 1 refused");
+    const boxes = lines.filter((l) => l.startsWith("* [ ] Accept"));
+    expect(boxes).toEqual([
+      `* [ ] Accept S3358-04 for \`typescript:S3358\`: target app PR #51, 28 lines added and 15 removed, about 1 minute, [receipt](https://github.com/owner/pawl/blob/main/runs/2026-12-20/receipts/S3358-04.json) <!-- ${FIX_MARKER} typescript:S3358:S3358-04 -->`,
+      `* [ ] Accept S3358-05 for \`typescript:S3358\`: target app PR #52, 28 lines added and 15 removed, about 1 minute, [receipt](https://github.com/owner/pawl/blob/main/runs/2026-12-20/receipts/S3358-05.json) <!-- ${FIX_MARKER} typescript:S3358:S3358-05 -->`,
+    ]);
+  });
+
+  it("gives the three numbers, labelled pending until merged", () => {
+    const md = buildReport(input()).markdown;
+    expect(md).toContain("1. Violations removed tonight: **10**, pending until the PRs are merged.");
+    expect(md).toContain("2. Rules promoted or demoted: **0** promoted, **0** demoted.");
+    expect(md).toContain("3. Cost: **$0.39 per verified fix**, $0.78 in total.");
+  });
+
+  it("shows refusals, limits, quality and the timeline in collapsed sections", () => {
+    const md = buildReport(input()).markdown;
+    expect(md).toContain("<summary>Refusals (1)</summary>");
+    expect(md).toContain("* S3358-03 for `typescript:S3358`: tests: 1 test passed before the fix and fail after it");
+    expect(md).toContain("<summary>Limits hit (0)</summary>");
+    expect(md).toContain("Vortex: not measured, Vortex is unavailable for this SonarQube organization.");
+    expect(md).toContain("Trajectory scores: none recorded tonight.");
+    expect(md).toContain("* Started 2026-12-19T17:30:00.000Z");
+    expect(md).toContain("* 0 crashes, 0 resumes");
+    expect(md).toContain("* Ended 2026-12-20T01:22:00.000Z, because no batch was left in the queue");
+    expect(md).toContain("* 7h 52m unattended, 4 batches");
+    expect(md).toContain("[Hash chained log](https://github.com/owner/pawl/blob/main/runs/2026-12-20/ledger.json)");
+    expect(md).toContain("* `typescript:S3358` is probation");
+    expect(md).toContain("Acceptance rates start after your first morning review.");
+  });
+
+  it("averages trajectory scores per rule and says whether they gate", () => {
+    const check = (status: "passed" | "skipped") => [{ name: "trajectory", status, evidence: "score" }];
+    const scored = [receipt("S3358-04", { trajectoryScore: 1, checks: check("skipped") }), receipt("S3358-05", { trajectoryScore: 0.93, checks: check("skipped") }), receipt("S1854-01", { rule: "typescript:S1854", trajectoryScore: 0.5, checks: check("skipped") })];
+    const md = buildReport(input({ receipts: scored })).markdown;
+    expect(md).toContain("Trajectory scores, recorded only until the thresholds are written down:");
+    expect(md).toContain("* `typescript:S3358`: average trajectory score 0.97 over 2 runs");
+    expect(md).toContain("* `typescript:S1854`: average trajectory score 0.5 over 1 run");
+    const gated = buildReport(input({ receipts: [receipt("S3358-04", { trajectoryScore: 1, checks: check("passed") })] })).markdown;
+    expect(gated).toContain("Trajectory scores, used as a gate:");
+  });
+
+  it("asks the activation question for a rule proved ready, and says why a cleared rule is held", () => {
+    const activations = [
+      { rule: "typescript:S4634", eslintRule: "sonarjs/prefer-promise-shorthand", ready: true, reason: null, prNumber: 70, tests: { run: 223, passed: 223 } },
+      { rule: "typescript:S5843", eslintRule: "sonarjs/regex-complexity", ready: false, reason: "ratchet: no merged fix to revert yet", prNumber: null, tests: null },
+    ];
+    const r = buildReport(input({ activations }));
+    expect(r.markdown.split("\n")[0]).toContain("1 rule ready to switch on");
+    expect(r.markdown).toContain(
+      "* Switch on `typescript:S4634`: merge target app PR #70 to turn `sonarjs/prefer-promise-shorthand` on as an error. Main has no open violation, ESLint passes with it on, reverting a merged fix makes ESLint fail, and 223 of 223 tests passed on main.",
+    );
+    expect(r.markdown).toContain("* `typescript:S5843` has no violations left on main but is not ready to switch on: ratchet: no merged fix to revert yet");
+    expect(r.markdown).not.toContain("No rule is ready to switch on yet.");
+    expect(r.phone.split("\n")[1]).toBe("Ready to switch on: typescript:S4634 (sonarjs/prefer-promise-shorthand)");
+    const [ready, held] = activations as [(typeof activations)[0], (typeof activations)[1]];
+    const unopened = buildReport(input({ activations: [{ ...ready, prNumber: null }] }));
+    expect(unopened.markdown.split("\n")[0]).toContain("no rule ready to switch on yet");
+    const bare = buildReport(input({ activations: [{ rule: "r", eslintRule: null, ready: true, reason: null, prNumber: 3, tests: null }, { ...held, reason: null }] }));
+    expect(bare.markdown).toContain("* Switch on `r`: merge target app PR #3 to turn `r` on as an error. Main has no open violation, ESLint passes with it on, reverting a merged fix makes ESLint fail.");
+    expect(bare.markdown).toContain("not ready to switch on: no reason recorded");
+    expect(bare.phone).toContain("Ready to switch on: r (no ESLint rule)");
+  });
+
+  it("writes Pawl's own copy with no semicolons and no dashes", () => {
+    const copy = ownCopy(buildReport(input()).markdown);
+    expect(copy).not.toMatch(/;/);
+    expect(copy).not.toMatch(/[–—]| - /);
+  });
+
+  it("makes a five line phone summary", () => {
+    expect(buildReport(input()).phone.split("\n")).toEqual([
+      "Pawl, night 2026-12-20: 2 fixes verified, 1 refused",
+      "Ready to switch on: none yet",
+      "2 probation fixes wait for you (about 2 minutes)",
+      "Cost $0.78, 7h 52m unattended, 0 crashes",
+      "Report: <issue link>",
+    ]);
+  });
+
+  it("covers an empty night, a trial, moves, reviews, measured Vortex and unknown cost", () => {
+    const ladder = {
+      version: 1 as const,
+      rules: {
+        "typescript:S3358": {
+          state: "demoted" as const,
+          reviews: [
+            { fix: "k", batch: "S3358-01", receipt: "r", prNumber: 5, verdict: "accepted" as const, source: "merge" as const, decidedAt: "2026-12-19T04:00:00.000Z" },
+            { fix: "j", batch: "S3358-02", receipt: "r", prNumber: 6, verdict: "reverted" as const, source: "revert" as const, decidedAt: "2026-12-19T04:00:00.000Z" },
+          ],
+        },
+      },
+      moves: [],
+    };
+    const move: Move = { rule: "typescript:S3358", from: "promoted", to: "demoted", at: SUMMARY.openedAt, reason: "a check failed", evidence: { fixes: [], receipts: [], prNumbers: [], promotionDecisionId: null } };
+    const r = buildReport(
+      input({
+        window: trialWindow(new Date("2026-12-19T04:00:00.000Z"), 30),
+        receipts: [receipt("S3358-09", { verdict: "refused", reason: null, costUsd: null, vortex: { phase: "ready", introduced: 2, solvedByVortex: 1, leftAfterFreshAnalysis: 0 } })],
+        ladder,
+        moves: [move],
+        ledger: [entry("run.failed"), entry("run.resumed"), entry("human.input")],
+      }),
+    );
+    expect(r.markdown.split("\n")[0]).toBe("**Trial 2026-12-19: no fix verified, no rule ready to switch on yet, 1 demoted, nothing needs you.**");
+    expect(r.markdown).toContain("Nothing to review tonight.");
+    expect(r.markdown).toContain("3. Cost: **no verified fix**, $0.00 in total, cost unknown for 1 batch.");
+    expect(r.markdown).toContain("* `typescript:S3358`: 1 of 2 accepted, 1 revert");
+    expect(r.markdown).toContain("* `typescript:S3358` moved from promoted to demoted because a check failed");
+    expect(r.markdown).toContain("Vortex: introduced 2, solved by Vortex 1.");
+    expect(r.markdown).toContain("* S3358-09 for `typescript:S3358`: no reason recorded");
+    expect(r.markdown).toContain("* 1 crash, 1 resume");
+    expect(r.markdown).toContain("with 1 human input");
+    expect(r.phone.split("\n")[0]).toBe("Pawl, trial 2026-12-19: 0 fixes verified, 1 refused");
+    expect(verdictLine(input({ receipts: [] }))).toContain("no fix verified");
+  });
+});
+
+describe("limits and helpers", () => {
+  it("lists budget limits, firewall denials and the PR cap", () => {
+    const ledger = [entry("budget.limit", "allow", { reason: "the night budget of $8 is spent" }), entry("budget.limit"), entry("github.pr.create", "deny")];
+    expect(limitsHit(input({ ledger, prCap: 2 }), 2)).toEqual([
+      "Budget: the night budget of $8 is spent",
+      "Budget: a budget limit was hit",
+      "Firewall denied github.pr.create",
+      "PR cap of 2 reached",
+    ]);
+    expect(buildReport(input({ ledger })).markdown).toContain("* Firewall denied github.pr.create");
+  });
+
+  it("estimates review minutes and formats durations", () => {
+    expect(reviewMinutes(receipt("a", { diff: { added: 100, removed: 50 } }))).toBe(5);
+    expect(reviewMinutes(receipt("a", { diff: { added: 1, removed: 0 } }))).toBe(1);
+    expect(duration(7 * 3_600_000 + 52 * 60_000)).toBe("7h 52m");
+    expect(duration(-5)).toBe("0h 0m");
+  });
+});
+
+describe("publishing", () => {
+  it("writes the markdown copy into the night folder", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "pawl-report-"));
+    const report = buildReport(input());
+    const path = await writeReportFile(join(dir, "night"), report);
+    expect(path).toBe(join(dir, "night", REPORT_FILE));
+    expect((await readFile(path, "utf8")).startsWith(`# ${report.title}\n\n**Night 2026-12-20`)).toBe(true);
+  });
+
+  it("opens one issue per night and updates it on a rerun", async () => {
+    const gh = new FakeGitHub();
+    const client = new GitHubClient({ token: TOKEN, repo: REPO, fetch: gh.fetch });
+    const report = buildReport(input());
+    const first = await publishReport({ client, night: "2026-12-20", report });
+    expect(first).toEqual({ status: "created", number: 901, url: `https://github.com/${REPO}/issues/901` });
+    const changed = { ...report, title: "Pawl morning report 2026-12-20: changed" };
+    const second = await publishReport({ client, night: "2026-12-20", report: changed });
+    expect(second.status).toBe("updated");
+    expect(gh.issues).toHaveLength(1);
+    expect(gh.issues[0]?.title).toBe("Pawl morning report 2026-12-20: changed");
+    const other = await publishReport({ client, night: "2026-12-21", report: buildReport(input({ window: nightWindowFor(new Date("2026-12-20T12:00:00.000Z")) })) });
+    expect(other.status).toBe("created");
+    expect(gh.issues).toHaveLength(2);
+  });
+
+  it("looks past the first page and ignores pull requests", async () => {
+    const gh = new FakeGitHub();
+    gh.issues.push(...Array.from({ length: 100 }, (_, i) => ({ number: i + 1, html_url: `u${i}`, title: "t", body: "other" })));
+    const client = new GitHubClient({ token: TOKEN, repo: REPO, fetch: gh.fetch });
+    await publishReport({ client, night: "2026-12-20", report: buildReport(input()) });
+    expect((await publishReport({ client, night: "2026-12-20", report: buildReport(input()) })).status).toBe("updated");
+    expect(gh.calls.some((c) => c.path.includes("page=2"))).toBe(true);
+  });
+
+  it("asks the firewall first and stops when it denies the report", async () => {
+    const gh = new FakeGitHub();
+    const client = new GitHubClient({ token: TOKEN, repo: REPO, fetch: gh.fetch });
+    const config = parseConfig(`
+allowedPaths: ["src/**"]
+maxPrsPerNight: 1
+maxLinesPerPr: 200
+budget: { maxRunUsdPerNight: 8, maxRunUsdPerRule: 2 }
+toolFirewall: { default: deny, allow: [sonar.read] }
+pauseLabel: pawl-pause
+`);
+    const seen: string[] = [];
+    const error = await publishReport({
+      client,
+      night: "2026-12-20",
+      report: buildReport(input()),
+      firewall: new ToolFirewall(config.toolFirewall),
+      recordDecision: (d) => {
+        seen.push(`${d.action} ${d.decision}`);
+        return Promise.resolve();
+      },
+    }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ToolDeniedError);
+    expect(seen).toEqual(["github.report.write deny"]);
+    expect(gh.issues).toHaveLength(0);
+  });
+});

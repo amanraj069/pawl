@@ -17,12 +17,18 @@ budget:
 ruleDenylist: []
 
 # Default deny. Only the tools below may run. SonarQube writes are never allowed at night.
+# scan.local sends a fresh analysis of one batch to the local verify project only, never to SonarQube Cloud.
+# github.report.write posts the morning report as an issue on the Pawl repo, after the window closes.
 toolFirewall:
   default: deny
-  allow: [worktree.write, git.commit, github.draftPr.create, github.pr.create, sonar.read]
-  morningOnly: [github.activationPr.create]
+  allow: [worktree.write, git.commit, github.draftPr.create, github.pr.create, sonar.read, scan.local, github.report.write]
+  # Morning only: allowed outside the night window, never between 23:00 and 07:00.
+  # sonar.profile.write keeps the enforced profile on the local SonarQube server in step with main.
+  # notify.phone sends the five line summary through Omega's Telegram gateway.
+  morningOnly: [github.activationPr.create, sonar.profile.write, notify.phone]
 
 # Adding this label to the report issue pauses the crew between steps.
 pauseLabel: pawl-pause
 
-# Eval thresholds are added in Stage 6, with the date they were set.
+# Trajectory eval thresholds, set from night 1 data before night 2 and never changed during a run.
+# Until they are written here, every run is scored and the eval gates nothing.

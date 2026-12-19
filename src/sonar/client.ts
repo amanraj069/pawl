@@ -183,6 +183,10 @@ function parseWith<T>(schema: z.ZodType<T>, data: unknown, source: string, what:
 
 // Web API source
 
+const profilesSchema = z.looseObject({ profiles: z.array(z.looseObject({ key: z.string(), name: z.string() })) });
+const createdProfileSchema = z.looseObject({ profile: z.looseObject({ key: z.string() }) });
+const ruleKeysSchema = z.looseObject({ total: z.number(), rules: z.array(z.looseObject({ key: z.string() })) });
+
 export interface WebApiOptions {
   readonly name: string;
   readonly baseUrl: string;
@@ -203,13 +207,17 @@ export class WebApiSource implements SonarSource {
     this.fetchImpl = options.fetch ?? fetch;
   }
 
-  private async get(path: string, params: Record<string, string>, what: string): Promise<unknown> {
+  private get(path: string, params: Record<string, string>, what: string): Promise<unknown> {
+    return this.call("GET", path, params, what);
+  }
+
+  private async call(method: "GET" | "POST", path: string, params: Record<string, string>, what: string): Promise<unknown> {
     const url = new URL(path, this.options.baseUrl);
     for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
     if (this.options.organization !== undefined) url.searchParams.set("organization", this.options.organization);
     let response: Response;
     try {
-      response = await this.fetchImpl(url, { headers: { Authorization: `Bearer ${this.options.token}` } });
+      response = await this.fetchImpl(url, { method, headers: { Authorization: `Bearer ${this.options.token}` } });
     } catch (error) {
       throw new SonarApiError(this.name, what, redact((error as Error).message, [this.options.token]));
     }
@@ -217,7 +225,33 @@ export class WebApiSource implements SonarSource {
     if (!response.ok) {
       throw new SonarApiError(this.name, what, `HTTP ${response.status} ${redact(text, [this.options.token]).slice(0, 200)}`);
     }
-    return JSON.parse(text) as unknown;
+    return text === "" ? null : (JSON.parse(text) as unknown);
+  }
+
+  /** The key of a quality profile by name, creating it when it does not exist. A SonarQube write: callers check the firewall first. */
+  async ensureProfile(name: string, language: string): Promise<string> {
+    const found = parseWith(profilesSchema, await this.get("/api/qualityprofiles/search", { language, qualityProfile: name }, "profile search"), this.name, "profile search");
+    const existing = found.profiles.find((p) => p.name === name);
+    if (existing !== undefined) return existing.key;
+    const created = parseWith(createdProfileSchema, await this.call("POST", "/api/qualityprofiles/create", { name, language }, "profile create"), this.name, "profile create");
+    return created.profile.key;
+  }
+
+  /** Turns one rule on or off in a quality profile. A SonarQube write: callers check the firewall first. */
+  async setRuleActive(profileKey: string, rule: string, active: boolean): Promise<void> {
+    const path = active ? "/api/qualityprofiles/activate_rule" : "/api/qualityprofiles/deactivate_rule";
+    await this.call("POST", path, { key: profileKey, rule }, active ? "rule activation" : "rule deactivation");
+  }
+
+  /** The rule keys active in a quality profile. */
+  async activeRules(profileKey: string): Promise<string[]> {
+    const rules: string[] = [];
+    for (let page = 1; ; page += 1) {
+      const params = { qprofile: profileKey, activation: "true", ps: String(PAGE_SIZE), p: String(page), f: "name" };
+      const data = parseWith(ruleKeysSchema, await this.get("/api/rules/search", params, "profile rules"), this.name, "profile rules");
+      rules.push(...data.rules.map((r) => r.key));
+      if (page * PAGE_SIZE >= data.total || data.rules.length === 0) return rules;
+    }
   }
 
   async searchIssues(project: string, query: IssueQuery = {}): Promise<SonarIssue[]> {
@@ -389,6 +423,8 @@ export interface StartAnalysisOptions {
   /** Scanner work folder. Keep it outside the target app so the scan writes nothing there. */
   readonly workDir: string;
   readonly sources?: string;
+  /** Only these files are analysed, for a quick before and after check of one batch. */
+  readonly inclusions?: readonly string[];
   readonly run?: CommandRunner;
 }
 
@@ -403,6 +439,7 @@ export async function startAnalysis(options: StartAnalysisOptions): Promise<stri
     `-Dsonar.sources=${options.sources ?? "src"}`,
     `-Dsonar.working.directory=${options.workDir}`,
     "-Dsonar.scm.disabled=true",
+    ...(options.inclusions === undefined || options.inclusions.length === 0 ? [] : [`-Dsonar.inclusions=${options.inclusions.join(",")}`]),
   ];
   const code = await (options.run ?? runCommand)("npx", args, { ...process.env, SONAR_TOKEN: options.token });
   if (code !== 0) throw new SonarApiError("scanner", "analysis start", `scanner exited with code ${code}`);

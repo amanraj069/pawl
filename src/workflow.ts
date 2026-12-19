@@ -123,11 +123,14 @@ export interface SpendSnapshot {
 
 export class BudgetExceededError extends Error {
   readonly decision: OmegaSpendBudgetDecision;
+  /** Which budget was hit: the whole night's or one rule's. */
+  readonly scope: "night" | "rule";
 
-  constructor(scope: string, decision: OmegaSpendBudgetDecision) {
+  constructor(scope: string, decision: OmegaSpendBudgetDecision, kind: "night" | "rule" = "night") {
     super(`Budget limit hit for ${scope}: ${decision.reason ?? "over maxRunUsd"}`);
     this.name = "BudgetExceededError";
     this.decision = decision;
+    this.scope = kind;
   }
 }
 
@@ -156,9 +159,9 @@ export class SpendGuard {
     if (!Number.isFinite(usd) || usd < 0) throw new Error(`Cost must be a non negative number, got ${usd}`);
     const ruleSpent = this.byRule.get(rule) ?? 0;
     const night = SpendGuard.decide(this.budget.maxRunUsdPerNight, this.nightUsd, usd);
-    if (night.status !== "ok") throw new BudgetExceededError("the night", night);
+    if (night.status !== "ok") throw new BudgetExceededError("the night", night, "night");
     const perRule = SpendGuard.decide(this.budget.maxRunUsdPerRule, ruleSpent, usd);
-    if (perRule.status !== "ok") throw new BudgetExceededError(`rule ${rule}`, perRule);
+    if (perRule.status !== "ok") throw new BudgetExceededError(`rule ${rule}`, perRule, "rule");
     this.nightUsd += usd;
     this.byRule.set(rule, ruleSpent + usd);
   }
