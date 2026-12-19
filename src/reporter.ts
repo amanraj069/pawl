@@ -1,0 +1,274 @@
+// The morning report: a GitHub issue on the Pawl repo, a markdown copy in the night folder and a phone summary.
+// User facing copy: plain sentences, no semicolons and no dashes.
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { OmegaAuditLogEntry } from "@future-agi/omega-core";
+import type { Ladder, Move } from "./ladder.ts";
+import { plural } from "./planner.ts";
+import type { GitHubClient } from "./prs.ts";
+import type { Receipt } from "./receipts.ts";
+import type { NightWindow, WindowSummary } from "./scheduler.ts";
+import { ToolDeniedError, type ToolFirewall } from "./workflow.ts";
+
+export const REPORT_FILE = "morning-report.md";
+export const REPORT_TOOL = "github.report.write";
+/** Marks a fix line, so the morning Action can read your ticks back. */
+export const FIX_MARKER = "pawl-fix:";
+const REPORT_MARKER = "pawl-report:";
+/** Lines of diff a person reviews in about a minute. */
+const LINES_PER_MINUTE = 30;
+
+export interface ReportInput {
+  readonly window: NightWindow;
+  readonly summary: WindowSummary;
+  readonly receipts: readonly Receipt[];
+  readonly ladder: Ladder;
+  readonly moves: readonly Move[];
+  readonly ledger: readonly OmegaAuditLogEntry[];
+  /** owner/name of the Pawl repo, for links to receipts and the log. */
+  readonly reportRepo: string;
+  readonly prCap: number;
+}
+
+export interface Report {
+  readonly title: string;
+  readonly markdown: string;
+  readonly phone: string;
+}
+
+const money = (usd: number): string => `$${usd.toFixed(2)}`;
+
+export function reviewMinutes(receipt: Receipt): number {
+  return Math.max(1, Math.round((receipt.diff.added + receipt.diff.removed) / LINES_PER_MINUTE));
+}
+
+export function duration(ms: number): string {
+  const minutes = Math.max(0, Math.round(ms / 60_000));
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
+interface Numbers {
+  readonly accepted: readonly Receipt[];
+  readonly refused: readonly Receipt[];
+  readonly removed: number;
+  readonly rules: number;
+  readonly cost: number;
+  readonly unknownCost: number;
+  readonly promoted: number;
+  readonly demoted: number;
+}
+
+function numbers(input: ReportInput): Numbers {
+  const accepted = input.receipts.filter((r) => r.verdict === "accepted");
+  return {
+    accepted,
+    refused: input.receipts.filter((r) => r.verdict === "refused"),
+    removed: accepted.reduce((sum, r) => sum + Math.max(0, (r.violations.before ?? 0) - (r.violations.after ?? 0)), 0),
+    rules: new Set(accepted.map((r) => r.rule)).size,
+    cost: input.receipts.reduce((sum, r) => sum + (r.costUsd ?? 0), 0),
+    unknownCost: input.receipts.filter((r) => r.costUsd === null).length,
+    promoted: input.moves.filter((m) => m.to === "promoted").length,
+    demoted: input.moves.filter((m) => m.to === "demoted").length,
+  };
+}
+
+function nightLabel(window: NightWindow): string {
+  return window.trial ? `Trial ${window.name.replace(/-trial$/, "")}` : `Night ${window.name}`;
+}
+
+export function verdictLine(input: ReportInput): string {
+  const n = numbers(input);
+  const fixed =
+    n.accepted.length === 0
+      ? "no fix verified"
+      : `${plural(n.removed, "violation")} of ${plural(n.rules, "rule")} fixed, pending your merge`;
+  const waiting = n.accepted.length === 0 ? "nothing needs you" : `${plural(n.accepted.length, "fix", "fixes")} wait for you`;
+  return `${nightLabel(input.window)}: ${fixed}, no rule ready to switch on yet, ${n.demoted} demoted, ${waiting}.`;
+}
+
+function fileLink(repo: string, path: string): string {
+  return `https://github.com/${repo}/blob/main/${path}`;
+}
+
+function receiptPath(input: ReportInput, batch: string): string {
+  return `runs/${input.window.name}/receipts/${batch}.json`;
+}
+
+function decideSection(input: ReportInput, n: Numbers): string[] {
+  const lines = n.accepted.map((r) => {
+    const pr = r.prNumber === null ? "PR not opened yet" : `target app PR #${r.prNumber}`;
+    const size = `${r.diff.added} lines added and ${r.diff.removed} removed`;
+    return `* [ ] Accept ${r.batch} for \`${r.rule}\`: ${pr}, ${size}, about ${plural(reviewMinutes(r), "minute")}, [receipt](${fileLink(input.reportRepo, receiptPath(input, r.batch))}) <!-- ${FIX_MARKER} ${r.idempotencyKey} -->`;
+  });
+  return [
+    "## Decide",
+    "",
+    ...(lines.length === 0 ? ["Nothing to review tonight."] : ["Tick the fixes you accept. Merging or closing a draft PR counts the same way.", "", ...lines]),
+    "",
+    "No rule is ready to switch on yet. A rule is asked about only once it has no open violations left on main.",
+  ];
+}
+
+function numbersSection(n: Numbers): string[] {
+  const perFix = n.accepted.length === 0 ? "no verified fix" : `${money(n.cost / n.accepted.length)} per verified fix`;
+  const unknown = n.unknownCost === 0 ? "" : `, cost unknown for ${plural(n.unknownCost, "batch", "batches")}`;
+  return [
+    "## Three numbers",
+    "",
+    `1. Violations removed tonight: **${n.removed}**, pending until the PRs are merged. Each receipt holds the fresh SonarQube analysis that counted them.`,
+    `2. Rules promoted or demoted: **${n.promoted}** promoted, **${n.demoted}** demoted.`,
+    `3. Cost: **${perFix}**, ${money(n.cost)} in total${unknown}.`,
+  ];
+}
+
+function trustSection(input: ReportInput): string[] {
+  const reviewed = Object.entries(input.ladder.rules).filter(([, e]) => e.reviews.length > 0);
+  const states = Object.entries(input.ladder.rules).map(([rule, e]) => `* \`${rule}\` is ${e.state}`);
+  const rates = reviewed.map(([rule, e]) => {
+    const ok = e.reviews.filter((r) => r.verdict === "accepted").length;
+    const reverts = e.reviews.filter((r) => r.verdict === "reverted").length;
+    return `* \`${rule}\`: ${ok} of ${e.reviews.length} accepted, ${plural(reverts, "revert")}`;
+  });
+  const moves = input.moves.map((m) => `* \`${m.rule}\` moved from ${m.from ?? "nothing"} to ${m.to} because ${m.reason}`);
+  return [
+    "## Trust",
+    "",
+    ...(rates.length === 0 ? ["Acceptance rates start after your first morning review."] : rates),
+    ...(moves.length === 0 ? [] : ["", ...moves]),
+    ...(states.length === 0 ? [] : ["", ...states]),
+  ];
+}
+
+function qualitySection(input: ReportInput): string[] {
+  const phases = [...new Set(input.receipts.map((r) => r.vortex.phase))];
+  const measured = input.receipts.filter((r) => r.vortex.introduced !== null);
+  const vortex =
+    measured.length === 0
+      ? `Vortex: not measured, Vortex is ${phases.join(" or ") || "off"} for this SonarQube organization.`
+      : `Vortex: introduced ${measured.reduce((s, r) => s + (r.vortex.introduced ?? 0), 0)}, solved by Vortex ${measured.reduce((s, r) => s + (r.vortex.solvedByVortex ?? 0), 0)}.`;
+  return ["## Agent quality", "", vortex, "Trajectory scores: pending, they start once the eval thresholds are written down."];
+}
+
+function refusalsSection(n: Numbers): string[] {
+  const lines = n.refused.map((r) => `* ${r.batch} for \`${r.rule}\`: ${r.reason ?? "no reason recorded"}`);
+  return ["## Refusals", "", ...(lines.length === 0 ? ["None tonight."] : lines)];
+}
+
+export function limitsHit(input: ReportInput, accepted: number): string[] {
+  const out: string[] = [];
+  for (const entry of input.ledger) {
+    const { action, decision, metadata } = entry.authorization;
+    if (action === "budget.limit") out.push(`Budget: ${typeof metadata?.reason === "string" ? metadata.reason : "a budget limit was hit"}`);
+    else if (decision === "deny") out.push(`Firewall denied ${action}`);
+  }
+  if (accepted >= input.prCap) out.push(`PR cap of ${input.prCap} reached`);
+  return out;
+}
+
+function timelineSection(input: ReportInput): string[] {
+  const actions = input.ledger.map((e) => e.authorization.action);
+  const resumes = actions.filter((a) => a === "run.resumed").length;
+  const crashes = actions.filter((a) => a === "run.failed").length;
+  const humans = actions.filter((a) => a === "human.input").length;
+  const ms = Date.parse(input.summary.closedAt) - Date.parse(input.summary.openedAt);
+  const attended = humans === 0 ? "unattended" : `with ${plural(humans, "human input")}`;
+  const log = fileLink(input.reportRepo, `runs/${input.window.name}/ledger.json`);
+  return [
+    "## Timeline",
+    "",
+    `* Started ${input.summary.openedAt}`,
+    `* ${plural(crashes, "crash", "crashes")}, ${plural(resumes, "resume")}`,
+    `* Ended ${input.summary.closedAt}, because ${input.summary.reason}`,
+    `* ${duration(ms)} ${attended}, ${plural(input.summary.steps, "batch", "batches")}`,
+    `* [Hash chained log](${log}), check it with \`npm run verify-log\``,
+  ];
+}
+
+function details(summary: string, lines: readonly string[]): string[] {
+  return ["<details>", `<summary>${summary}</summary>`, "", ...lines, "", "</details>", ""];
+}
+
+export function buildReport(input: ReportInput): Report {
+  const n = numbers(input);
+  const verdict = verdictLine(input);
+  const limits = limitsHit(input, n.accepted.length);
+  const markdown = [
+    `**${verdict}**`,
+    "",
+    ...decideSection(input, n),
+    "",
+    ...numbersSection(n),
+    "",
+    ...details("Trust", trustSection(input)),
+    ...details("Agent quality", qualitySection(input)),
+    ...details(`Refusals (${n.refused.length})`, refusalsSection(n)),
+    ...details(`Limits hit (${limits.length})`, ["## Limits hit", "", ...(limits.length === 0 ? ["None."] : limits.map((l) => `* ${l}`))]),
+    ...details("Timeline", timelineSection(input)),
+    `<!-- ${REPORT_MARKER} ${input.window.name} -->`,
+    "",
+  ].join("\n");
+  const ms = Date.parse(input.summary.closedAt) - Date.parse(input.summary.openedAt);
+  const minutes = n.accepted.reduce((s, r) => s + reviewMinutes(r), 0);
+  const crashes = input.ledger.filter((e) => e.authorization.action === "run.failed").length;
+  const phone = [
+    `Pawl, ${nightLabel(input.window).toLowerCase()}: ${plural(n.accepted.length, "fix", "fixes")} verified, ${n.refused.length} refused`,
+    "Ready to switch on: none yet",
+    `${plural(n.accepted.length, "probation fix", "probation fixes")} wait for you (about ${plural(minutes, "minute")})`,
+    `Cost ${money(n.cost)}, ${duration(ms)} unattended, ${plural(crashes, "crash", "crashes")}`,
+    "Report: <issue link>",
+  ].join("\n");
+  return { title: `Pawl morning report ${input.window.name}: ${plural(n.accepted.length, "fix", "fixes")} verified, ${n.refused.length} refused`, markdown, phone };
+}
+
+export async function writeReportFile(nightDir: string, report: Report): Promise<string> {
+  await mkdir(nightDir, { recursive: true });
+  const path = join(nightDir, REPORT_FILE);
+  await writeFile(path, `# ${report.title}\n\n${report.markdown}`);
+  return path;
+}
+
+interface IssueJson {
+  number: number;
+  html_url: string;
+  body?: string | null;
+  pull_request?: unknown;
+}
+
+export interface PublishResult {
+  readonly status: "created" | "updated";
+  readonly number: number;
+  readonly url: string;
+}
+
+async function findReportIssue(client: GitHubClient, marker: string): Promise<IssueJson | undefined> {
+  for (let page = 1; ; page += 1) {
+    const issues = await client.request<IssueJson[]>("GET", `/repos/${client.repo}/issues?state=all&per_page=100&page=${page}`);
+    const hit = issues.find((i) => i.pull_request === undefined && (i.body ?? "").includes(marker));
+    if (hit !== undefined || issues.length < 100) return hit;
+  }
+}
+
+/** Posts the report as one issue per night. A rerun updates that issue and never opens a second one. */
+export async function publishReport(input: {
+  client: GitHubClient;
+  night: string;
+  report: Report;
+  firewall?: ToolFirewall;
+  recordDecision?: (decision: ReturnType<ToolFirewall["check"]>) => Promise<unknown>;
+}): Promise<PublishResult> {
+  const { client, report } = input;
+  if (input.firewall !== undefined) {
+    const decision = input.firewall.check(REPORT_TOOL, { night: input.night });
+    await input.recordDecision?.(decision);
+    if (decision.decision !== "allow") throw new ToolDeniedError(decision);
+  }
+  const marker = `<!-- ${REPORT_MARKER} ${input.night} -->`;
+  const existing = await findReportIssue(client, marker);
+  const body = report.markdown;
+  if (existing !== undefined) {
+    await client.request("PATCH", `/repos/${client.repo}/issues/${existing.number}`, { title: report.title, body });
+    return { status: "updated", number: existing.number, url: existing.html_url };
+  }
+  const created = await client.request<IssueJson>("POST", `/repos/${client.repo}/issues`, { title: report.title, body });
+  return { status: "created", number: created.number, url: created.html_url };
+}

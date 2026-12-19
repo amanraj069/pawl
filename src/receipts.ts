@@ -26,7 +26,8 @@ export const receiptSchema = z.strictObject({
   violations: z.strictObject({ before: z.number().nullable(), after: z.number().nullable() }),
   /** OK, ERROR or NONE from SonarQube Cloud's PR analysis, or pending until it reports. */
   prGate: z.string(),
-  prUrl: z.string().nullable(),
+  /** The target app PR's number. Its URL would carry the target's name, so it is not kept. */
+  prNumber: z.number().int().positive().nullable(),
   omegaRunId: z.string(),
   verifiedTreeRunId: z.string().nullable(),
   observeTraceId: z.string().nullable(),
@@ -81,7 +82,7 @@ export function buildReceipt(input: ReceiptInput): Receipt {
     sonarTaskIds: { before: sonar?.before.taskId ?? null, after: sonar?.after.taskId ?? null },
     violations: { before: sonar?.delta.ruleBefore ?? null, after: sonar?.delta.ruleAfter ?? null },
     prGate: accepted ? "pending" : "none",
-    prUrl: null,
+    prNumber: null,
     omegaRunId: input.omegaRunId,
     verifiedTreeRunId: v?.treeRunId ?? null,
     observeTraceId,
@@ -106,8 +107,9 @@ export function receiptPath(nightDir: string, batch: string): string {
   return join(nightDir, RECEIPTS_DIR, `${batch}.json`);
 }
 
-export async function writeReceipt(nightDir: string, receipt: Receipt): Promise<string> {
-  const valid = receiptSchema.parse(receipt);
+/** Writes a receipt into the night folder. Pass a scrub to keep the target's name out of it. */
+export async function writeReceipt(nightDir: string, receipt: Receipt, scrub: (text: string) => string = (t) => t): Promise<string> {
+  const valid = receiptSchema.parse(JSON.parse(scrub(JSON.stringify(receipt))));
   await mkdir(join(nightDir, RECEIPTS_DIR), { recursive: true });
   const path = receiptPath(nightDir, valid.batch);
   await writeFile(path, `${JSON.stringify(valid, null, 2)}\n`);
