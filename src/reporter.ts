@@ -14,7 +14,7 @@ export const REPORT_FILE = "morning-report.md";
 export const REPORT_TOOL = "github.report.write";
 /** Marks a fix line, so the morning Action can read your ticks back. */
 export const FIX_MARKER = "pawl-fix:";
-const REPORT_MARKER = "pawl-report:";
+export const REPORT_MARKER = "pawl-report:";
 /** Lines of diff a person reviews in about a minute. */
 const LINES_PER_MINUTE = 30;
 
@@ -146,7 +146,20 @@ function qualitySection(input: ReportInput): string[] {
     measured.length === 0
       ? `Vortex: not measured, Vortex is ${phases.join(" or ") || "off"} for this SonarQube organization.`
       : `Vortex: introduced ${measured.reduce((s, r) => s + (r.vortex.introduced ?? 0), 0)}, solved by Vortex ${measured.reduce((s, r) => s + (r.vortex.solvedByVortex ?? 0), 0)}.`;
-  return ["## Agent quality", "", vortex, "Trajectory scores: pending, they start once the eval thresholds are written down."];
+  return ["## Agent quality", "", vortex, "", ...trajectoryLines(input.receipts)];
+}
+
+/** Average trajectory score per rule, from the receipts that carry one. */
+function trajectoryLines(receipts: readonly Receipt[]): string[] {
+  const byRule = new Map<string, number[]>();
+  for (const r of receipts) if (r.trajectoryScore !== null) byRule.set(r.rule, [...(byRule.get(r.rule) ?? []), r.trajectoryScore]);
+  if (byRule.size === 0) return ["Trajectory scores: none recorded tonight."];
+  const lines = [...byRule].map(([rule, scores]) => {
+    const mean = Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 100) / 100;
+    return `* \`${rule}\`: average trajectory score ${mean} over ${plural(scores.length, "run")}`;
+  });
+  const gated = receipts.some((r) => r.checks.some((c) => c.name === "trajectory" && c.status !== "skipped"));
+  return [gated ? "Trajectory scores, used as a gate:" : "Trajectory scores, recorded only until the thresholds are written down:", ...lines];
 }
 
 function refusalsSection(n: Numbers): string[] {

@@ -370,11 +370,16 @@ describe("run-night", () => {
       source: "checkbox",
       decidedAt: "2026-12-19T03:30:00.000Z",
     });
+    // One decision is already local. The other two were recorded on main by the workflow.
     await saveLadder(join(s.dir, "ladder.json"), {
       version: 1,
-      rules: { "typescript:S1854": { state: "probation", reviews: [accepted("a", "S1854-01"), accepted("b", "S1854-02"), accepted("c", "S1854-03")] } },
+      rules: { "typescript:S1854": { state: "probation", reviews: [accepted("a", "S1854-01")] } },
       moves: [],
     });
+    s.gh.files.set(
+      "ladder.json",
+      JSON.stringify({ version: 1, rules: { "typescript:S1854": { state: "probation", reviews: [accepted("a", "S1854-01"), accepted("b", "S1854-02"), accepted("c", "S1854-03")] } }, moves: [] }),
+    );
     const plan: NightIo["plan"] = async (nightDir) => {
       await mkdir(join(nightDir, ".state"), { recursive: true });
       await writeFile(join(nightDir, ".state", "plan.json"), JSON.stringify(PLAN));
@@ -390,6 +395,57 @@ describe("run-night", () => {
     const report = await readFile(join(night, "morning-report.md"), "utf8");
     expect(report).toContain("because the window closed");
     expect(s.gh.issues).toHaveLength(1);
+  });
+
+  it("still runs the night when main's decisions cannot be read", async () => {
+    const s = await setup();
+    let clock = Date.parse("2026-12-19T17:29:00.000Z"); // 22:59 IST
+    const now = (): Date => new Date(clock);
+    const sleep = (ms: number): Promise<void> => {
+      clock += ms;
+      return Promise.resolve();
+    };
+    const plan: NightIo["plan"] = async (nightDir) => {
+      await mkdir(join(nightDir, ".state"), { recursive: true });
+      await writeFile(join(nightDir, ".state", "plan.json"), JSON.stringify(PLAN));
+    };
+    s.gh.failNext = { status: 503, message: "unavailable" };
+    const io = s.io({ now, sleep, plan, reportGithub: new GitHubClient({ token: TOKEN, repo: REPO, fetch: s.gh.fetch }) });
+    expect(await main(["--scheduled", "--runs", join(s.dir, "runs")], io)).toBe(0);
+    const failed = s.lines.find((l) => l.startsWith("Could not read decisions from main"));
+    expect(failed).toContain("503");
+    expect(failed).not.toContain("MoonBase");
+    const night = join(s.dir, "runs", "2026-12-20");
+    expect(await readReceipts(night)).toHaveLength(3);
+    const ledger = await new Ledger(join(night, "ledger.json")).entries();
+    expect(ledger.some((e) => e.authorization.metadata?.step === "pull decisions")).toBe(true);
+    // Work ran out at once, yet the report waited for 07:00.
+    expect(clock).toBeGreaterThanOrEqual(Date.parse("2026-12-20T01:30:00.000Z"));
+  });
+
+  it("refuses a batch with a bad trajectory once thresholds are written down", async () => {
+    const s = await setup();
+    const base = s.io();
+    const evals = { setOn: "2026-12-20", thresholds: { minScore: 0.5, maxFilesOutsideScope: 0, maxDiffLinesPerViolation: 50, maxRetries: 1, maxDeniedCalls: 0 } };
+    const config = { ...(await loadConfig()), evals };
+    const solve: NightIo["solve"] = async (o) => ({ ...(await (base.solve ?? (() => Promise.reject(new Error("no solve"))))(o)), attempts: 3 });
+    await main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "1"], s.io({ solve, config }));
+    const [r] = await readReceipts(s.night);
+    expect(r?.verdict).toBe("refused");
+    expect(r?.reason).toBe("trajectory: 2 retries, the limit is 1");
+    expect(r?.trajectoryScore).toBeCloseTo(0.83, 2);
+    expect(s.gh.pulls).toHaveLength(0);
+    const ledger = await new Ledger(join(s.night, "ledger.json")).entries();
+    expect(ledger.find((e) => e.authorization.action === "refusal")?.authorization.metadata?.reason).toBe("trajectory: 2 retries, the limit is 1");
+  });
+
+  it("scores every batch but gates nothing before thresholds exist", async () => {
+    const s = await setup();
+    await main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "1"], s.io());
+    const [r] = await readReceipts(s.night);
+    expect(r?.verdict).toBe("accepted");
+    expect(r?.trajectoryScore).toBe(1);
+    expect(r?.checks.at(-1)).toMatchObject({ name: "trajectory", status: "skipped" });
   });
 
   it("resumes inside the window with the plan it already made", async () => {
