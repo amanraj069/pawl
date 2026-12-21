@@ -541,11 +541,21 @@ describe("run-night", () => {
 
   it("scores every batch but gates nothing before thresholds exist", async () => {
     const s = await setup();
-    await main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "1"], s.io());
+    const config = { ...(await loadConfig()), evals: undefined };
+    await main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "1"], s.io({ config }));
     const [r] = await readReceipts(s.night);
     expect(r?.verdict).toBe("accepted");
     expect(r?.trajectoryScore).toBe(1);
     expect(r?.checks.at(-1)).toMatchObject({ name: "trajectory", status: "skipped" });
+  });
+
+  it("passes a clean batch under the thresholds in the repo", async () => {
+    const s = await setup();
+    await main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "1"], s.io());
+    const [r] = await readReceipts(s.night);
+    expect(r?.verdict).toBe("accepted");
+    expect(r?.checks.at(-1)).toMatchObject({ name: "trajectory", status: "passed" });
+    expect(r?.pending).not.toContain("trajectory");
   });
 
   it("stops before the window, while someone is still there, when the local SonarQube is down", async () => {
