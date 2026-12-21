@@ -51,6 +51,41 @@ function ownCopy(markdown: string): string {
     .replace(/: tests: .*$/gm, "");
 }
 
+describe("what went wrong", () => {
+  it("lists crashes, restarts, failed steps, SonarQube outages, limits and refusals", () => {
+    const ledger = [
+      entry("run.failed", "allow", { reason: "fetch failed" }),
+      entry("run.resumed"),
+      entry("run.resumed"),
+      entry("step.completed", "allow", { step: "refresh", outcome: "failed", reason: "scanner exited with code 1" }),
+      entry("step.completed", "allow", { step: "sonar check", outcome: "waiting", reason: "fetch failed" }),
+      entry("step.completed", "allow", { step: "sonar check", outcome: "up" }),
+      entry("budget.limit", "allow", { reason: "rule budget spent" }),
+      entry("github.pr.create", "deny"),
+    ];
+    const md = buildReport(input({ ledger })).markdown;
+    for (const line of [
+      "* The crew stopped with an error: fetch failed",
+      "* The refresh step failed and the night went on without it: scanner exited with code 1",
+      "* The local SonarQube was down, so the crew waited for it: fetch failed",
+      "* The crew was started again 2 times and went on from its last saved step",
+      "* Limit hit. Budget: rule budget spent",
+      "* Limit hit. Firewall denied github.pr.create",
+    ]) expect(md).toContain(line);
+  });
+
+  it("says so in a sentence when nothing went wrong", () => {
+    const measured = { phase: "ready", introduced: 0, solvedByVortex: 0, leftAfterFreshAnalysis: 0 };
+    const md = buildReport(input({ receipts: [receipt("S3358-04", { vortex: measured })] })).markdown;
+    expect(md).toContain("## What went wrong\n\nNothing went wrong tonight. No refusal, no limit hit, no crash and no failed step.");
+  });
+
+  it("names a labelled trial by its day and label", () => {
+    const md = buildReport(input({ window: trialWindow(new Date("2026-12-21T05:00:00.000Z"), 30, "b") })).markdown;
+    expect(md.split("\n")[0]).toMatch(/^\*\*Trial 2026-12-21 b: /);
+  });
+});
+
 describe("buildReport", () => {
   it("lists a refusal the log holds for a batch that never got a receipt", () => {
     const ledger = [
@@ -60,8 +95,7 @@ describe("buildReport", () => {
     ];
     const report = buildReport(input({ ledger }));
     expect(report.title).toBe("Pawl morning report 2026-12-20: 2 fixes verified, 2 refused");
-    expect(report.markdown).toContain("<summary>Refusals (2)</summary>");
-    expect(report.markdown).toContain("* S3358-07 for `typescript:S3358`: Tirion asked for a permission and fail on ask refused it");
+    expect(report.markdown).toContain("* Refused S3358-07 for `typescript:S3358`: Tirion asked for a permission and fail on ask refused it");
     expect(report.markdown).not.toContain("already in a receipt");
     expect(refusalsOf([], [entry("refusal", "allow", { batch: "S3358-08" })])).toEqual([{ batch: "S3358-08", rule: "no rule recorded", reason: null }]);
   });
@@ -86,11 +120,13 @@ describe("buildReport", () => {
     expect(md).toContain("3. Cost: **$0.39 per verified fix**, $0.78 in total.");
   });
 
-  it("shows refusals, limits, quality and the timeline in collapsed sections", () => {
+  it("says what went wrong in the open, and keeps quality and the timeline in collapsed sections", () => {
     const md = buildReport(input()).markdown;
-    expect(md).toContain("<summary>Refusals (1)</summary>");
-    expect(md).toContain("* S3358-03 for `typescript:S3358`: tests: 1 test passed before the fix and fail after it");
-    expect(md).toContain("<summary>Limits hit (0)</summary>");
+    const lines = md.split("\n");
+    expect(lines.indexOf("## What went wrong")).toBeGreaterThan(lines.indexOf("## Three numbers"));
+    expect(lines.indexOf("## What went wrong")).toBeLessThan(lines.indexOf("<summary>Trust</summary>"));
+    expect(md).toContain("* Refused S3358-03 for `typescript:S3358`: tests: 1 test passed before the fix and fail after it");
+    expect(md).toContain("* Vortex counts were not measured for 3 batches, because Vortex is unavailable for this SonarQube organization");
     expect(md).toContain("Vortex: not measured, Vortex is unavailable for this SonarQube organization.");
     expect(md).toContain("Trajectory scores: none recorded tonight.");
     expect(md).toContain("* Started 2026-12-19T17:30:00.000Z");
@@ -181,7 +217,7 @@ describe("buildReport", () => {
     expect(r.markdown).toContain("* `typescript:S3358`: 1 of 2 accepted, 1 revert");
     expect(r.markdown).toContain("* `typescript:S3358` moved from promoted to demoted because a check failed");
     expect(r.markdown).toContain("Vortex: introduced 2, solved by Vortex 1.");
-    expect(r.markdown).toContain("* S3358-09 for `typescript:S3358`: no reason recorded");
+    expect(r.markdown).toContain("* Refused S3358-09 for `typescript:S3358`: no reason recorded");
     expect(r.markdown).toContain("* 1 crash, 1 resume");
     expect(r.markdown).toContain("with 1 human input");
     expect(r.phone.split("\n")[0]).toBe("Pawl, trial 2026-12-19: 0 fixes verified, 1 refused");
@@ -198,7 +234,7 @@ describe("limits and helpers", () => {
       "Firewall denied github.pr.create",
       "PR cap of 2 reached",
     ]);
-    expect(buildReport(input({ ledger })).markdown).toContain("* Firewall denied github.pr.create");
+    expect(buildReport(input({ ledger })).markdown).toContain("* Limit hit. Firewall denied github.pr.create");
   });
 
   it("estimates review minutes and formats durations", () => {
