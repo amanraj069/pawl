@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S3358",
+  "batchId": "S3358-18",
+  "idempotencyKey": "typescript:S3358:030d5af50e21",
+  "runId": "night-2026-12-21T09-58-15-831Z",
+  "tirionSessionId": "sess_9b873b7ea893d15e",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.196135,
+  "subscriptionCoveredUsd": 0.196135,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/components/StreakIcon.tsx",
+      "src/components/shop/TimeTravelModal.tsx",
+      "src/components/ui/LoadMore.tsx"
+    ],
+    "added": 47,
+    "removed": 26,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S3358-18-d9741fe3",
+    "branch": "pawl/night-2026-12-21T09-58-15-831Z/S3358-18-d9741fe3",
+    "baseSha": "9da015bd46aba43487f6f54921955ea9aee7a0c3",
+    "kept": true
+  },
+  "finalText": "I fixed all 8 nested ternaries. Each one became a plain `if`/`else` that runs before the JSX and sets a named variable, and the JSX now uses that variable. The values and the order they are checked in are unchanged, so behaviour stays the same. The type check (`npx --no-install tsc --noEmit`) and eslint on the three files both ran offline with no errors. I couldn't run Vortex Guide or Vortex Verify because they aren't available in this session.\n\nsrc/components/StreakIcon.tsx: moved the four nested ternaries (lines 140, 149, 174, 192) into `flameState`, `countColorClass`, `headerFlameColorClass` and `todayColorClass`, set by `if`/`else` before the return, so no ternary is nested.\nsrc/components/shop/TimeTravelModal.tsx: moved the modal title (line 54) into `title`, and the button label (lines 99 and 101) into `useButtonLabel`, using an `if`/`else` chain and a separate `ticketPlural` constant, so no ternary is nested.\nsrc/components/ui/LoadMore.tsx: moved the button text on line 56 into `buttonLabel`, set by `if`/`else`, so the nested ternary is gone."
+}

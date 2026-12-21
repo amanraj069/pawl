@@ -1,0 +1,52 @@
+{
+  "rule": "typescript:S3776",
+  "batch": "S3776-01",
+  "files": [
+    "src/app/badges/page.tsx",
+    "src/app/dashboard/academia/page.tsx",
+    "src/app/dashboard/notes/extensions/CodeBlockComponent.tsx"
+  ],
+  "idempotencyKey": "typescript:S3776:412832aeed19",
+  "verdict": "refused",
+  "reason": "Tirion asked for a permission and fail on ask refused it",
+  "checks": [
+    {
+      "name": "trajectory",
+      "status": "failed",
+      "evidence": "score 0.78: 0 files outside the batch, no removed violation counted, 0 retries, 0 Vortex rounds, 2 denied calls. Failed: score 0.78 is below 0.8, 2 denied tool calls, the limit is 1"
+    }
+  ],
+  "sonarAnalysisId": null,
+  "sonarTaskIds": {
+    "before": null,
+    "after": null
+  },
+  "violations": {
+    "before": null,
+    "after": null
+  },
+  "prGate": "none",
+  "prNumber": null,
+  "omegaRunId": "night-2026-12-21T10-42-10-050Z",
+  "verifiedTreeRunId": null,
+  "observeTraceId": null,
+  "tirionSessionId": "sess_6fbb9194cd9e7eeb",
+  "model": "claude-opus-5-5",
+  "vortex": {
+    "phase": "off",
+    "introduced": null,
+    "solvedByVortex": null,
+    "leftAfterFreshAnalysis": null
+  },
+  "tests": null,
+  "trajectoryScore": 0.78,
+  "costUsd": 1.293221,
+  "diff": {
+    "added": 159,
+    "removed": 104
+  },
+  "pending": [
+    "observeTraceId"
+  ],
+  "createdAt": "2026-12-21T10:48:33.688Z"
+}

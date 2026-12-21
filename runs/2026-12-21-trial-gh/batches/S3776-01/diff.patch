@@ -1,0 +1,363 @@
+diff --git a/src/app/badges/page.tsx b/src/app/badges/page.tsx
+index 9a078ba..b6fb3ed 100644
+--- a/src/app/badges/page.tsx
++++ b/src/app/badges/page.tsx
+@@ -39,6 +39,41 @@ const badgeRgb = (glow?: string) =>
+ /** Stable key for a badge in the list; hidden badges have no id, so their position stands in */
+ const badgeKey = (badge: BadgeProgress, index: number) => badge.id ?? `hidden-${index}`;
+ 
++type SortBy = "prestige" | "progress" | "name";
++
++// ascending prestige means lower rank number (so better prestige) at bottom
++// wait, lower rank number = rarer.
++// So if asc, we want rarer at bottom -> larger rank number at top
++const byPrestige = (a: BadgeProgress, b: BadgeProgress) => rankOf(b) - rankOf(a);
++
++const byProgress = (a: BadgeProgress, b: BadgeProgress) => {
++  const progA = a.progress ?? 0;
++  const progB = b.progress ?? 0;
++  // ascending progress = 0% to 100%; fallback to prestige if progress is tied
++  return progB !== progA ? progA - progB : byPrestige(a, b);
++};
++
++function compareBadges(a: BadgeProgress, b: BadgeProgress, sortBy: SortBy, sortOrder: "asc" | "desc") {
++  // Top-level sort: unlocked mostly come first (or progress-based)
++  // Wait, let's sort strictly by unlocked status first, so users can see what they have
++  if (a.unlocked !== b.unlocked) return a.unlocked ? -1 : 1;
++
++  let result = 0;
++  // Secondary sort based on user selection
++  if (sortBy === "prestige") {
++    result = byPrestige(a, b);
++  } else if (sortBy === "progress") {
++    result = byProgress(a, b);
++  } else if (sortBy === "name") {
++    const ha = isBadgeHidden(a), hb = isBadgeHidden(b);
++    // Hidden badges always go last, so their real names give nothing away
++    if (ha !== hb) return ha ? 1 : -1;
++    result = ha ? 0 : a.name.localeCompare(b.name);
++  }
++
++  return sortOrder === "asc" ? result : -result;
++}
++
+ function MysteryCard({ badge, onOpen, guest }: { badge: BadgeProgress; onOpen?: () => void; guest?: boolean }) {
+   // Real progress on the badge (always below REVEAL_AT here); the bar marks the reveal point
+   const pct = Math.min(Math.floor((badge.progress ?? 0) * 100), Math.round(REVEAL_AT * 100) - 1);
+@@ -165,10 +200,28 @@ function BadgeCard({ badge, onOpen, guest }: { badge: BadgeProgress; onOpen?: ()
+       {guest ? (
+         <GuestLockRow />
+       ) : (
++        <BadgeProgressRow badge={badge} pct={pct} gradient={visual?.gradient} tint={tint} />
++      )}
++    </button>
++  );
++}
++
++function BadgeProgressRow({
++  badge,
++  pct,
++  gradient,
++  tint,
++}: {
++  badge: BadgeProgress;
++  pct: number;
++  gradient?: string;
++  tint: (alpha: number) => string;
++}) {
++  return (
+       <div className="relative mt-auto w-full pt-3 sm:pt-4">
+         <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-200/80 dark:bg-white/[0.06]">
+           <div
+-            className={`h-full rounded-full bg-gradient-to-r ${visual?.gradient || "from-gray-400 to-gray-500"} transition-all duration-700`}
++            className={`h-full rounded-full bg-gradient-to-r ${gradient || "from-gray-400 to-gray-500"} transition-all duration-700`}
+             style={{ width: `${Math.max(pct, pct > 0 ? 3 : 0)}%`, boxShadow: pct > 0 ? `0 0 10px ${tint(0.6)}` : undefined }}
+           />
+         </div>
+@@ -188,8 +241,6 @@ function BadgeCard({ badge, onOpen, guest }: { badge: BadgeProgress; onOpen?: ()
+           )}
+         </div>
+       </div>
+-      )}
+-    </button>
+   );
+ }
+ 
+@@ -215,7 +266,7 @@ export default function BadgesPage() {
+   // Keyed by position too: hidden badges come without an id
+   const [openKey, setOpenKey] = useState<string | null>(null);
+   const closeBadge = useCallback(() => setOpenKey(null), []);
+-  const [sortBy, setSortBy] = useState<"prestige" | "progress" | "name">(
++  const [sortBy, setSortBy] = useState<SortBy>(
+     "prestige",
+   );
+   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
+@@ -248,40 +299,11 @@ export default function BadgesPage() {
+     ...(activeCategory === "all"
+       ? badges
+       : badges.filter((b) => b.category === activeCategory)),
+-  ].sort((a, b) => {
+-    // Top-level sort: unlocked mostly come first (or progress-based)
+-    // Wait, let's sort strictly by unlocked status first, so users can see what they have
+-    if (a.unlocked !== b.unlocked) return a.unlocked ? -1 : 1;
+-
+-    let result = 0;
+-    // Secondary sort based on user selection
+-    if (sortBy === "prestige") {
+-      const rankA = rankOf(a);
+-      const rankB = rankOf(b);
+-      // ascending prestige means lower rank number (so better prestige) at bottom
+-      // wait, lower rank number = rarer.
+-      // So if asc, we want rarer at bottom -> larger rank number at top
+-      result = rankB - rankA;
+-    } else if (sortBy === "progress") {
+-      const progA = a.progress ?? 0;
+-      const progB = b.progress ?? 0;
+-      if (progB !== progA) {
+-        result = progA - progB; // ascending progress = 0% to 100%
+-      } else {
+-        // fallback to prestige if progress is tied
+-        const rankA = rankOf(a);
+-        const rankB = rankOf(b);
+-        result = rankB - rankA;
+-      }
+-    } else if (sortBy === "name") {
+-      const ha = isBadgeHidden(a), hb = isBadgeHidden(b);
+-      // Hidden badges always go last, so their real names give nothing away
+-      if (ha !== hb) return ha ? 1 : -1;
+-      result = ha ? 0 : a.name.localeCompare(b.name);
+-    }
+-
+-    return sortOrder === "asc" ? result : -result;
+-  });
++  ].sort((a, b) => compareBadges(a, b, sortBy, sortOrder));
++
++  // Tick in front of the sort option that's active
++  const mark = (by: SortBy, order: "asc" | "desc") =>
++    sortBy === by && sortOrder === order ? "✓ " : "";
+ 
+   return (
+     <DashboardLayout>
+@@ -308,27 +330,27 @@ export default function BadgesPage() {
+                   Sort
+                 </option>
+                 <option className="bg-transparent" value="prestige-asc">
+-                  {sortBy === "prestige" && sortOrder === "asc" ? "✓ " : ""}
++                  {mark("prestige", "asc")}
+                   Prestige (Asc)
+                 </option>
+                 <option className="bg-transparent" value="prestige-desc">
+-                  {sortBy === "prestige" && sortOrder === "desc" ? "✓ " : ""}
++                  {mark("prestige", "desc")}
+                   Prestige (Desc)
+                 </option>
+                 <option className="bg-transparent" value="progress-desc">
+-                  {sortBy === "progress" && sortOrder === "desc" ? "✓ " : ""}
++                  {mark("progress", "desc")}
+                   Progress (High to Low)
+                 </option>
+                 <option className="bg-transparent" value="progress-asc">
+-                  {sortBy === "progress" && sortOrder === "asc" ? "✓ " : ""}
++                  {mark("progress", "asc")}
+                   Progress (Low to High)
+                 </option>
+                 <option className="bg-transparent" value="name-asc">
+-                  {sortBy === "name" && sortOrder === "asc" ? "✓ " : ""}Name
++                  {mark("name", "asc")}Name
+                   (A-Z)
+                 </option>
+                 <option className="bg-transparent" value="name-desc">
+-                  {sortBy === "name" && sortOrder === "desc" ? "✓ " : ""}Name
++                  {mark("name", "desc")}Name
+                   (Z-A)
+                 </option>
+               </select>
+diff --git a/src/app/dashboard/academia/page.tsx b/src/app/dashboard/academia/page.tsx
+index d7d1ac3..42bc7bf 100644
+--- a/src/app/dashboard/academia/page.tsx
++++ b/src/app/dashboard/academia/page.tsx
+@@ -263,6 +263,19 @@ export default function AcademiaPage() {
+     setDragOverIndex(null);
+   };
+ 
++  const semesterCardClass = (semesterId: string, index: number) =>
++    `group border border-gray-200 dark:border-white/10 bg-white dark:bg-[#101010] hover:border-gray-300 dark:hover:border-white/20 hover:bg-gray-50 dark:hover:bg-[#1a1a1a] shadow-sm transition-all duration-300 p-4 sm:p-5 relative cursor-move rounded-xl ${draggedSemesterId === semesterId
++      ? "opacity-90 z-50"
++      : ""
++      } ${dragOverIndex === index &&
++        draggedSemesterId !== semesterId
++        ? "border-gray-400 dark:border-white/30 bg-gray-50 dark:bg-white/[0.04] ring-1 ring-gray-300 dark:ring-white/20"
++        : ""
++      } ${justSwapped && justSwapped.includes(semesterId)
++        ? "ring-1 ring-gray-400 dark:ring-white/30"
++        : ""
++      }`;
++
+   if (authLoading) {
+     return <AcademiaSkeleton />;
+   }
+@@ -393,17 +406,7 @@ export default function AcademiaPage() {
+                       }
+                     }}
+                     onDragLeave={handleDragLeave}
+-                    className={`group border border-gray-200 dark:border-white/10 bg-white dark:bg-[#101010] hover:border-gray-300 dark:hover:border-white/20 hover:bg-gray-50 dark:hover:bg-[#1a1a1a] shadow-sm transition-all duration-300 p-4 sm:p-5 relative cursor-move rounded-xl ${draggedSemesterId === semester.semesterId
+-                      ? "opacity-90 z-50"
+-                      : ""
+-                      } ${dragOverIndex === index &&
+-                        draggedSemesterId !== semester.semesterId
+-                        ? "border-gray-400 dark:border-white/30 bg-gray-50 dark:bg-white/[0.04] ring-1 ring-gray-300 dark:ring-white/20"
+-                        : ""
+-                      } ${justSwapped && justSwapped.includes(semester.semesterId)
+-                        ? "ring-1 ring-gray-400 dark:ring-white/30"
+-                        : ""
+-                      }`}
++                    className={semesterCardClass(semester.semesterId, index)}
+                   >
+                     {editingSemesterId === semester.semesterId ? (
+                       /* Edit Mode */
+diff --git a/src/app/dashboard/notes/extensions/CodeBlockComponent.tsx b/src/app/dashboard/notes/extensions/CodeBlockComponent.tsx
+index 464f0de..b90de63 100644
+--- a/src/app/dashboard/notes/extensions/CodeBlockComponent.tsx
++++ b/src/app/dashboard/notes/extensions/CodeBlockComponent.tsx
+@@ -154,6 +154,76 @@ const SUPPORTED_LANGUAGES = [
+   { id: "typescript", label: "TypeScript", aliases: ["ts", "typescript"] },
+ ] as const;
+ 
++function LanguageSelector({
++  dropdownRef,
++  isDarkMode,
++  label,
++  language,
++  open,
++  setOpen,
++  onSelect,
++}: {
++  dropdownRef: React.RefObject<HTMLDivElement | null>;
++  isDarkMode: boolean;
++  label: string;
++  language: string;
++  open: boolean;
++  setOpen: React.Dispatch<React.SetStateAction<boolean>>;
++  onSelect: (id: string) => void;
++}) {
++  return (
++          <div className="relative" ref={dropdownRef}>
++            <button
++              onClick={() => setOpen((s) => !s)}
++              className="code-block-lang-btn"
++              style={{
++                color: isDarkMode ? "#a0a0a0" : "#4b5563",
++                background: isDarkMode ? "#252525" : "#f3f4f6",
++                borderColor: isDarkMode ? "#3a3a3a" : "#e5e7eb",
++              }}
++            >
++              <span>{label}</span>
++              <ChevronDown size={10} />
++            </button>
++            {open && (
++              <div 
++                className="code-block-lang-dropdown"
++                style={{
++                  background: isDarkMode ? "#252525" : "#ffffff",
++                  borderColor: isDarkMode ? "#3a3a3a" : "#e5e7eb",
++                  boxShadow: isDarkMode 
++                    ? "0 4px 16px rgba(0, 0, 0, 0.4)" 
++                    : "0 4px 16px rgba(0, 0, 0, 0.08)",
++                }}
++              >
++                {SUPPORTED_LANGUAGES.map((lang) => (
++                  <button
++                    key={lang.id}
++                    onClick={() => {
++                      onSelect(lang.id);
++                      setOpen(false);
++                    }}
++                    className={`code-block-lang-option ${
++                      language === lang.id ? "active" : ""
++                    }`}
++                    style={{
++                      color: language === lang.id 
++                        ? (isDarkMode ? "#58a6ff" : "#2563eb") 
++                        : (isDarkMode ? "#b0b0b0" : "#4b5563"),
++                      background: language === lang.id 
++                        ? (isDarkMode ? "rgba(88, 166, 255, 0.1)" : "rgba(37, 99, 235, 0.05)")
++                        : "transparent",
++                    }}
++                  >
++                    {lang.label}
++                  </button>
++                ))}
++              </div>
++            )}
++          </div>
++  );
++}
++
+ export default function CodeBlockComponent({
+   node,
+   updateAttributes,
+@@ -384,55 +454,15 @@ export default function CodeBlockComponent({
+           }}
+         >
+           {/* Language selector */}
+-          <div className="relative" ref={dropdownRef}>
+-            <button
+-              onClick={() => setShowLangDropdown((s) => !s)}
+-              className="code-block-lang-btn"
+-              style={{
+-                color: isDarkMode ? "#a0a0a0" : "#4b5563",
+-                background: isDarkMode ? "#252525" : "#f3f4f6",
+-                borderColor: isDarkMode ? "#3a3a3a" : "#e5e7eb",
+-              }}
+-            >
+-              <span>{currentLang.label}</span>
+-              <ChevronDown size={10} />
+-            </button>
+-            {showLangDropdown && (
+-              <div 
+-                className="code-block-lang-dropdown"
+-                style={{
+-                  background: isDarkMode ? "#252525" : "#ffffff",
+-                  borderColor: isDarkMode ? "#3a3a3a" : "#e5e7eb",
+-                  boxShadow: isDarkMode 
+-                    ? "0 4px 16px rgba(0, 0, 0, 0.4)" 
+-                    : "0 4px 16px rgba(0, 0, 0, 0.08)",
+-                }}
+-              >
+-                {SUPPORTED_LANGUAGES.map((lang) => (
+-                  <button
+-                    key={lang.id}
+-                    onClick={() => {
+-                      updateAttributes({ language: lang.id });
+-                      setShowLangDropdown(false);
+-                    }}
+-                    className={`code-block-lang-option ${
+-                      language === lang.id ? "active" : ""
+-                    }`}
+-                    style={{
+-                      color: language === lang.id 
+-                        ? (isDarkMode ? "#58a6ff" : "#2563eb") 
+-                        : (isDarkMode ? "#b0b0b0" : "#4b5563"),
+-                      background: language === lang.id 
+-                        ? (isDarkMode ? "rgba(88, 166, 255, 0.1)" : "rgba(37, 99, 235, 0.05)")
+-                        : "transparent",
+-                    }}
+-                  >
+-                    {lang.label}
+-                  </button>
+-                ))}
+-              </div>
+-            )}
+-          </div>
++          <LanguageSelector
++            dropdownRef={dropdownRef}
++            isDarkMode={isDarkMode}
++            label={currentLang.label}
++            language={language}
++            open={showLangDropdown}
++            setOpen={setShowLangDropdown}
++            onSelect={(id) => updateAttributes({ language: id })}
++          />
+ 
+           {/* Format button */}
+           {editor.isEditable && (

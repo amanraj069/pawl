@@ -1,0 +1,82 @@
+{
+  "rule": "typescript:S3358",
+  "batch": "S3358-17",
+  "files": [
+    "src/components/profile/ProfileCards.tsx",
+    "src/components/quizzes/LiveQuizResults.tsx",
+    "src/components/shop/FutureVoyagerModal.tsx"
+  ],
+  "idempotencyKey": "typescript:S3358:210bd6738fcd",
+  "verdict": "accepted",
+  "reason": null,
+  "checks": [
+    {
+      "name": "anti-gaming",
+      "status": "passed",
+      "evidence": "no suppressions, no any types, no test changes, 223 Playwright tests before and after"
+    },
+    {
+      "name": "scope",
+      "status": "passed",
+      "evidence": "3 files from the batch, 100 of 200 lines"
+    },
+    {
+      "name": "build",
+      "status": "passed",
+      "evidence": "typecheck and lint on 3 files pass"
+    },
+    {
+      "name": "tests",
+      "status": "passed",
+      "evidence": "41 of 41 tests in 3 specs pass, 3 tests passed only on a retry: quizzes.spec.ts › opening a practice quiz shows its details, quizzes.spec.ts › practice progress without attempts says there is nothing yet, settings-profile.spec.ts › choosing a start page saves it, and signing in then lands there"
+    },
+    {
+      "name": "sonarqube",
+      "status": "passed",
+      "evidence": "typescript:S3358 went from 14 to 0 in a fresh analysis, with no new issues"
+    },
+    {
+      "name": "trajectory",
+      "status": "passed",
+      "evidence": "score 1: 0 files outside the batch, 7.14 diff lines per removed violation, 0 retries, 0 Vortex rounds, 0 denied calls"
+    }
+  ],
+  "sonarAnalysisId": "48e0e931-bcae-4eb3-ace9-8f17d0329d13",
+  "sonarTaskIds": {
+    "before": "974c5794-9779-4e89-9566-521bc25285b5",
+    "after": "7132215e-6ff9-4b6c-b20e-60358dd964b1"
+  },
+  "violations": {
+    "before": 14,
+    "after": 0
+  },
+  "prGate": "pending",
+  "prNumber": 79,
+  "omegaRunId": "night-2026-12-21T09-58-15-831Z",
+  "verifiedTreeRunId": "night-2026-12-21T09-58-15-831Z:S3358-17",
+  "observeTraceId": null,
+  "tirionSessionId": "sess_3052b5a8db79a596",
+  "model": "claude-opus-5-5",
+  "vortex": {
+    "phase": "off",
+    "introduced": null,
+    "solvedByVortex": null,
+    "leftAfterFreshAnalysis": 0
+  },
+  "tests": {
+    "specsRun": 3,
+    "testsRun": 41,
+    "passed": 41
+  },
+  "trajectoryScore": 1,
+  "costUsd": 0.336401,
+  "diff": {
+    "added": 60,
+    "removed": 40
+  },
+  "pending": [
+    "prGate",
+    "observeTraceId"
+  ],
+  "createdAt": "2026-12-21T10:21:15.571Z"
+}
