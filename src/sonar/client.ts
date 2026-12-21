@@ -75,9 +75,13 @@ export interface SonarSource {
 }
 
 export class SonarApiError extends Error {
-  constructor(source: string, what: string, detail: string) {
+  /** The HTTP status when SonarQube answered with an error, otherwise null. */
+  readonly status: number | null;
+
+  constructor(source: string, what: string, detail: string, status: number | null = null) {
     super(`${source}: ${what} failed: ${detail}`);
     this.name = "SonarApiError";
+    this.status = status;
   }
 }
 
@@ -188,6 +192,20 @@ function parseWith<T>(schema: z.ZodType<T>, data: unknown, source: string, what:
 const profilesSchema = z.looseObject({ profiles: z.array(z.looseObject({ key: z.string(), name: z.string() })) });
 const createdProfileSchema = z.looseObject({ profile: z.looseObject({ key: z.string() }) });
 const statusSchema = z.looseObject({ status: z.string() });
+const qualityProfilesSchema = z.looseObject({
+  profiles: z.array(
+    z.looseObject({ key: z.string(), name: z.string(), isDefault: z.boolean().optional(), isBuiltIn: z.boolean().optional(), parentName: z.string().optional() }),
+  ),
+});
+const projectSearchSchema = z.looseObject({ components: z.array(z.looseObject({ key: z.string() })) });
+
+export interface QualityProfile {
+  readonly key: string;
+  readonly name: string;
+  readonly isDefault: boolean;
+  readonly isBuiltIn: boolean;
+  readonly parentName: string | null;
+}
 const ruleKeysSchema = z.looseObject({ total: z.number(), rules: z.array(z.looseObject({ key: z.string() })) });
 
 export interface WebApiOptions {
@@ -226,7 +244,7 @@ export class WebApiSource implements SonarSource {
     }
     const text = await response.text();
     if (!response.ok) {
-      throw new SonarApiError(this.name, what, `HTTP ${response.status} ${redact(text, [this.options.token]).slice(0, 200)}`);
+      throw new SonarApiError(this.name, what, `HTTP ${response.status} ${redact(text, [this.options.token]).slice(0, 200)}`, response.status);
     }
     return text === "" ? null : (JSON.parse(text) as unknown);
   }
@@ -238,6 +256,33 @@ export class WebApiSource implements SonarSource {
     if (existing !== undefined) return existing.key;
     const created = parseWith(createdProfileSchema, await this.call("POST", "/api/qualityprofiles/create", { name, language }, "profile create"), this.name, "profile create");
     return created.profile.key;
+  }
+
+  /** Every quality profile for a language. */
+  async qualityProfiles(language: string): Promise<QualityProfile[]> {
+    const data = parseWith(qualityProfilesSchema, await this.get("/api/qualityprofiles/search", { language }, "profile list"), this.name, "profile list");
+    return data.profiles.map((p) => ({ key: p.key, name: p.name, isDefault: p.isDefault ?? false, isBuiltIn: p.isBuiltIn ?? false, parentName: p.parentName ?? null }));
+  }
+
+  /** Makes a profile inherit every rule its parent has. A SonarQube write. */
+  async setProfileParent(language: string, profile: string, parent: string): Promise<void> {
+    await this.call("POST", "/api/qualityprofiles/change_parent", { language, qualityProfile: profile, parentQualityProfile: parent }, "profile parent");
+  }
+
+  /** Whether a project exists on the server. */
+  async projectExists(key: string): Promise<boolean> {
+    const data = parseWith(projectSearchSchema, await this.get("/api/projects/search", { projects: key }, "project search"), this.name, "project search");
+    return data.components.some((c) => c.key === key);
+  }
+
+  /** Creates a project. A SonarQube write. */
+  async createProject(key: string, name: string): Promise<void> {
+    await this.call("POST", "/api/projects/create", { project: key, name }, "project create");
+  }
+
+  /** Makes a project use a quality profile for one language. A SonarQube write. */
+  async bindProfile(language: string, profile: string, project: string): Promise<void> {
+    await this.call("POST", "/api/qualityprofiles/add_project", { language, qualityProfile: profile, project }, "profile binding");
   }
 
   /** Turns one rule on or off in a quality profile. A SonarQube write: callers check the firewall first. */
