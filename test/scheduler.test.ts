@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_NIGHT, inNightWindow, istDate, MAX_SLEEP_MS, nightWindowFor, quietHoursEnd, runWindow, trialWindow, waitUntil, workHoursFromEnv, type StepResult } from "../src/scheduler.ts";
+import { ALL_NIGHT, inNightWindow, istDate, MAX_SLEEP_MS, nightWindowFor, paceSlot, quietHoursEnd, runWindow, trialWindow, waitUntil, workHoursFromEnv, type StepResult } from "../src/scheduler.ts";
 
 // IST is UTC+05:30, so 23:00 IST is 17:30 UTC and 07:00 IST is 01:30 UTC.
 const at = (iso: string): Date => new Date(iso);
@@ -295,5 +295,101 @@ describe("hand off", () => {
       close: (s) => record(`close ${s.reason}`),
     });
     expect(events).toEqual(["close the night was handed over"]);
+  });
+});
+
+describe("a paced night", () => {
+  const clockAt = (iso: string): { now: () => Date; sleep: (ms: number) => Promise<void>; advance: (ms: number) => void } => {
+    let t = at(iso).getTime();
+    return {
+      now: () => new Date(t),
+      sleep: (ms) => {
+        t += ms;
+        return Promise.resolve();
+      },
+      advance: (ms) => {
+        t += ms;
+      },
+    };
+  };
+  const window = { start: at("2026-12-19T18:30:00.000Z"), end: at("2026-12-20T00:30:00.000Z") };
+
+  it("spreads the batch starts evenly and leaves room for the last one", () => {
+    const starts = [0, 1, 2, 3].map((done) => paceSlot(window, done, 4).toISOString());
+    expect(starts).toEqual(["2026-12-19T18:30:00.000Z", "2026-12-19T20:00:00.000Z", "2026-12-19T21:30:00.000Z", "2026-12-19T23:00:00.000Z"]);
+    // Never a slot at or after the close, whatever the counts say.
+    expect(paceSlot(window, 9, 4).toISOString()).toBe("2026-12-19T23:00:00.000Z");
+    expect(paceSlot(window, 0, 0)).toEqual(window.start);
+    expect(paceSlot(window, 0, 1)).toEqual(window.start);
+  });
+
+  it("waits for each slot, logs the wait and ends when no batch is left", async () => {
+    const clock = clockAt("2026-12-19T17:30:00.000Z");
+    const night = nightWindowFor(clock.now());
+    const started: string[] = [];
+    const logged: string[] = [];
+    let done = 0;
+    const summary = await runWindow({
+      window: night,
+      now: clock.now,
+      sleep: clock.sleep,
+      nextStartAt: () => (done < 4 ? paceSlot(night, done, 4) : undefined),
+      step: (): Promise<StepResult> => {
+        if (done === 4) return Promise.resolve({ more: false, reason: "no batch was left in the queue" });
+        started.push(clock.now().toISOString());
+        clock.advance(3 * 60 * 1000);
+        done += 1;
+        return Promise.resolve({ more: true });
+      },
+      close: () => Promise.resolve(),
+      log: (event, details) => {
+        if (event === "paced") logged.push(String(details.until));
+        return Promise.resolve();
+      },
+    });
+    // An eight hour window and four batches: one every two hours.
+    expect(started).toEqual(["2026-12-19T17:30:00.000Z", "2026-12-19T19:30:00.000Z", "2026-12-19T21:30:00.000Z", "2026-12-19T23:30:00.000Z"]);
+    expect(logged).toEqual(started.slice(1));
+    expect(summary.reason).toBe("no batch was left in the queue");
+  });
+
+  it("hands over while waiting for a slot and keeps the pace after the restart", async () => {
+    const night = nightWindowFor(at("2026-12-19T17:30:00.000Z"));
+    const started: string[] = [];
+    let done = 0;
+    const events: string[] = [];
+    const run = (from: string, handOffAt?: Date): Promise<unknown> => {
+      const clock = clockAt(from);
+      return runWindow({
+        window: night,
+        now: clock.now,
+        sleep: clock.sleep,
+        ...(handOffAt === undefined ? {} : { handOffAt }),
+        nextStartAt: () => (done < 4 ? paceSlot(night, done, 4) : undefined),
+        step: (): Promise<StepResult> => {
+          if (done === 4) return Promise.resolve({ more: false, reason: "no batch was left in the queue" });
+          started.push(clock.now().toISOString());
+          clock.advance(3 * 60 * 1000);
+          done += 1;
+          return Promise.resolve({ more: true });
+        },
+        close: () => {
+          events.push(`close ${clock.now().toISOString()}`);
+          return Promise.resolve();
+        },
+        handOff: (s) => {
+          events.push(`hand off ${String(s.steps)} ${s.closedAt}`);
+          return Promise.resolve();
+        },
+      });
+    };
+    // The third slot, 21:30 UTC, is past the 21:00 UTC hand off, so the first machine stops there.
+    await run("2026-12-19T17:30:00.000Z", at("2026-12-19T21:00:00.000Z"));
+    expect(started).toEqual(["2026-12-19T17:30:00.000Z", "2026-12-19T19:30:00.000Z"]);
+    expect(events).toEqual(["hand off 2 2026-12-19T21:00:00.000Z"]);
+    // The second machine starts a few minutes later and still waits for the third slot.
+    await run("2026-12-19T21:04:00.000Z");
+    expect(started.slice(2)).toEqual(["2026-12-19T21:30:00.000Z", "2026-12-19T23:30:00.000Z"]);
+    expect(events[1]).toBe("close 2026-12-19T23:33:00.000Z");
   });
 });

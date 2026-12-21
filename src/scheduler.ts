@@ -120,6 +120,18 @@ export interface WindowHooks {
   readonly handOffAt?: Date;
   /** Runs instead of close when the night is handed over, so the next start goes on from the saved state. */
   readonly handOff?: (summary: WindowSummary) => Promise<void>;
+  /** When the next batch may start, for a paced night. Undefined means now. */
+  readonly nextStartAt?: () => Date | undefined;
+}
+
+/**
+ * The start time of a batch when the night's batches are spread evenly over the window.
+ * It depends only on the window and on how many batches are finished, so a restart keeps the pace.
+ */
+export function paceSlot(window: Pick<NightWindow, "start" | "end">, finished: number, total: number): Date {
+  if (total <= 0 || finished <= 0) return window.start;
+  const span = window.end.getTime() - window.start.getTime();
+  return new Date(window.start.getTime() + Math.floor((span * Math.min(finished, total - 1)) / total));
 }
 
 export interface WindowSummary {
@@ -138,6 +150,25 @@ export async function waitUntil(at: Date, now: () => Date, sleep: (ms: number) =
   for (let left = at.getTime() - now().getTime(); left > 0; left = at.getTime() - now().getTime()) {
     await sleep(Math.min(left, MAX_SLEEP_MS));
   }
+}
+
+/** Waits for a paced batch's slot. False when the slot lies after the stop, once the stop is reached. */
+async function waitForSlot(
+  slot: Date | undefined,
+  stopAt: Date,
+  now: () => Date,
+  sleep: (ms: number) => Promise<void>,
+  log: NonNullable<WindowHooks["log"]>,
+): Promise<boolean> {
+  if (slot === undefined || slot <= now()) return true;
+  // A slot after the stop belongs to the next machine, or to nobody when the window closes first.
+  if (slot >= stopAt) {
+    await waitUntil(stopAt, now, sleep);
+    return false;
+  }
+  await log("paced", { until: slot.toISOString() });
+  await waitUntil(slot, now, sleep);
+  return true;
 }
 
 /** Waits for the window, runs steps until it closes or work runs out, then closes. */
@@ -162,6 +193,7 @@ export async function runWindow(hooks: WindowHooks): Promise<WindowSummary> {
   let steps = 0;
   let reason = "the window closed";
   while (now() < stopAt) {
+    if (!(await waitForSlot(hooks.nextStartAt?.(), stopAt, now, sleep, log))) break;
     const result = await hooks.step();
     steps += 1;
     if (!result.more) {

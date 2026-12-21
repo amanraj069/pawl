@@ -957,10 +957,11 @@ describe("work hours and hand off", () => {
 
   it("hands the night over, goes on in a second start, and reports the whole night at 07:00", async () => {
     const { s, io, clock, runs } = await night("2026-12-21T17:00:00.000Z"); // 22:30 IST
-    // 01:30 IST. Batches start at 00:00 and 01:00, so the second one ends after the hand off.
+    // Three batches paced over six hours start at 00:00, 02:00 and 04:00 IST. The hand off is at 01:30 IST,
+    // before the second slot, so the first machine does one batch and waits for the hand off.
     expect(await main(["--scheduled", "--runs", runs, "--hand-off-at", "2026-12-21T20:00:00.000Z"], io)).toBe(0);
-    expect(s.lines).toContain("Handed the night over at 2026-12-21T20:30:00.000Z after 2 batches. Start it again with this night folder to go on");
-    expect(s.gh.pulls).toHaveLength(2);
+    expect(s.lines).toContain("Handed the night over at 2026-12-21T20:00:00.000Z after 1 batch. Start it again with this night folder to go on");
+    expect(s.gh.pulls).toHaveLength(1);
     expect(s.gh.issues).toHaveLength(0);
 
     // The second start, on a fresh machine in the real workflow, picks up the saved state.
@@ -974,10 +975,14 @@ describe("work hours and hand off", () => {
     const report = await readFile(join(dir, "morning-report.md"), "utf8");
     expect(report).toContain("* Started 2026-12-21T18:30:00.000Z");
     expect(report).toContain("* Ended 2026-12-22T00:30:00.000Z");
-    expect(report).toContain("* Handed over to a fresh start at 2026-12-21T20:30:00.000Z, as planned, and went on from the saved state");
+    expect(report).toContain("* Handed over to a fresh start at 2026-12-21T20:00:00.000Z, as planned, and went on from the saved state");
+    expect(report).toContain("* Batches started at even gaps across the work hours, as the safety file sets");
     expect(report).not.toContain("started again");
     const ledger = await new Ledger(join(dir, "ledger.json")).entries();
     expect(ledger.filter((e) => e.authorization.decision === "deny")).toHaveLength(0);
+    // The second machine kept the pace: it waited for the 02:00 and 04:00 IST slots.
+    const paced = ledger.filter((e) => e.authorization.metadata?.["step"] === "paced").map((e) => e.authorization.metadata?.["until"]);
+    expect(paced).toEqual(["2026-12-21T20:30:00.000Z", "2026-12-21T22:30:00.000Z"]);
   });
 
   it("starts inside the quiet hours without touching the ladder", async () => {
