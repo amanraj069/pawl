@@ -1,0 +1,65 @@
+# Pawl and a local SonarQube on one machine.
+#   cp .env.example .env                  then fill in the target repo and tokens
+#   docker compose up -d sonarqube        start SonarQube and create its token
+#   docker compose run --rm pawl tirion auth login --setup --no-browser
+#                                         sign Tirion in to any provider. On a Claude plan, build with
+#                                         WITH_CLAUDE_CODE=true and run `claude` once to sign in instead
+#   docker compose run --rm pawl npm run plan     check the plan before the first night
+#   docker compose up -d pawl             the crew waits for the night window and runs every night
+# Already running SonarQube elsewhere? Set PAWL_DOCKER_SONAR_URL and start only pawl with --no-deps.
+name: pawl
+
+services:
+  sonarqube:
+    image: sonarqube:community
+    restart: unless-stopped
+    ports:
+      - "${SONARQUBE_PORT:-9000}:9000"
+    volumes:
+      - sonarqube-data:/opt/sonarqube/data
+      - sonarqube-extensions:/opt/sonarqube/extensions
+      - sonarqube-logs:/opt/sonarqube/logs
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9000/api/system/status | grep -q '\"status\":\"UP\"'"]
+      interval: 15s
+      timeout: 5s
+      retries: 40
+      start_period: 60s
+
+  pawl:
+    build:
+      context: .
+      args:
+        WITH_CLAUDE_CODE: ${WITH_CLAUDE_CODE:-false}
+        TIRION_VERSION: ${TIRION_VERSION:-}
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Inside compose SonarQube is reached by its service name, not localhost.
+      SONAR_LOCAL_URL: ${PAWL_DOCKER_SONAR_URL:-http://sonarqube:9000}
+      TARGET_APP_PATH: /work/target
+    depends_on:
+      sonarqube:
+        condition: service_healthy
+    volumes:
+      # Night folders, the trust ladder and the safety file stay in the repo on the host.
+      - ./runs:/app/runs
+      - ./ladder.json:/app/ladder.json
+      - ./pawl.config.yaml:/app/pawl.config.yaml:ro
+      - target:/work/target
+      - tirion:/home/node/.tirion
+      - claude:/home/node/.claude
+      - sonar-cache:/home/node/.sonar
+    # Lets a batch in flight finish its step. A harder stop is still safe, the crew resumes from its last step.
+    stop_grace_period: 2m
+
+volumes:
+  sonarqube-data:
+  sonarqube-extensions:
+  sonarqube-logs:
+  target:
+  tirion:
+  claude:
+  sonar-cache:

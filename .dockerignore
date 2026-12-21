@@ -1,0 +1,21 @@
+# Only what the crew needs at run time goes into the image.
+.git
+node_modules
+dashboard
+coverage
+test
+runs
+.env
+.env.*
+!.env.example
+.worktrees
+.scannerwork
+*.tsbuildinfo
+.DS_Store
+.claude
+AGENT.md
+AGENTS.md
+CLAUDE.md
+CLAUDE.local.md
+DESIGN.md
+PLAN.md
