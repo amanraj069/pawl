@@ -1,24 +1,231 @@
-# pawl
+<h1 align="center">pawl</h1>
 
-Code quality that only moves forward.
+<p align="center"><b>Code quality that only moves forward.</b></p>
 
-Pawl is an overnight crew of AI agents on Omega that makes a codebase stricter one SonarQube rule at a time, proves every fix and asks a human each morning whether to switch the rule on for good.
+<p align="center">
+  Pawl is an overnight crew of AI agents on Omega that makes a codebase stricter<br>
+  one SonarQube rule at a time, proves every fix and asks a human each morning<br>
+  whether to switch the rule on for good.
+</p>
 
-## Run it locally
+<p align="center">
+  <a href="https://amanraj069.github.io/pawl"><b>Live dashboard</b></a> ·
+  <a href="https://sonarcloud.io/project/overview?id=amanraj069_pawl"><b>SonarQube Cloud</b></a> ·
+  <a href="#how-a-night-runs">How a night runs</a> ·
+  <a href="#the-hard-parts">The hard parts</a> ·
+  <a href="#the-pull-the-plug-test">Pull the plug</a> ·
+  <a href="#run-it">Run it</a>
+</p>
+
+<p align="center">
+  <a href="https://sonarcloud.io/project/overview?id=amanraj069_pawl"><img alt="SonarQube Cloud quality gate" src="https://sonarcloud.io/api/project_badges/measure?project=amanraj069_pawl&metric=alert_status"></a>
+  <a href="https://sonarcloud.io/project/overview?id=amanraj069_pawl"><img alt="Coverage on SonarQube Cloud" src="https://sonarcloud.io/api/project_badges/measure?project=amanraj069_pawl&metric=coverage"></a>
+  <a href="https://github.com/amanraj069/pawl/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/amanraj069/pawl/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <img alt="Agents run on Omega" src="https://img.shields.io/badge/agents-Omega-1f5f8b">
+  <img alt="Fixes written by Tirion" src="https://img.shields.io/badge/fixes-Tirion-1f5f8b">
+  <img alt="Proof by SonarQube" src="https://img.shields.io/badge/proof-SonarQube-2f6b3f">
+  <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-555">
+</p>
+
+> **Honest by design.** Every fix is real work on a real backlog of a real app. Nothing is staged for the crew to fix. A number on code that is not merged yet is labelled pending. Every refusal, limit and failed night is in the morning report and in [`runs/`](runs), exactly as the crew wrote it.
+
+A pawl is the small catch in a ratchet that lets the wheel turn one way and never slip back. Each rule the crew clears stays cleared.
+
+## The problem
+
+Every team has SonarQube rules it would like to switch on and cannot, because the code already breaks them hundreds of times. Nobody wants to spend a week untangling nested ternaries. So the rule stays off and the count grows.
+
+Pawl takes that backlog at night. It picks one rule, fixes its violations in small batches, proves each fix with a fresh SonarQube analysis and the app's own tests, and opens a draft pull request for each batch. In the morning you get one report and one question per fix. When a rule has no violations left on main, Pawl asks whether to enforce it in CI so it can never come back.
+
+## How a night runs
+
+```mermaid
+flowchart LR
+    A[Plan: rank rules,<br/>cut batches] --> B[Solve: Tirion fixes<br/>one batch in a worktree]
+    B --> C{Verify: fresh SonarQube<br/>analysis, tests, gate}
+    C -->|Proven| D[Receipt and<br/>draft PR]
+    C -->|Not proven| E[Refused,<br/>reason recorded]
+    D --> F[Morning report<br/>at 07:00]
+    E --> F
+    F --> G{You decide}
+    G -->|Accept| H[Rule gains trust]
+    G -->|Reject| I[Rule loses trust]
+    H -->|No violations<br/>left on main| J[Activation PR:<br/>rule enforced in CI]
+```
+
+| Who | What they do in Pawl |
+| --- | --- |
+| **Planner** | Reads the open issues from SonarQube, ranks the candidate rules in [`sonar/candidates.yaml`](sonar/candidates.yaml) and cuts the work into batches of a few files. Rules a night can finish go first. |
+| **Solver** | Runs Tirion headless on one batch, in its own git worktree, under Omega's subagent supervisor. Tirion gets the task, the file list and the skill in [`skills/pawl-fix/SKILL.md`](skills/pawl-fix/SKILL.md). It gets no tokens. |
+| **Verifier** | Trusts nothing Tirion says. Sends a fresh SonarQube analysis of the changed code, runs the app's type check and tests, checks the quality gate and looks for gaming. Scores the run against thresholds written down in [`pawl.config.yaml`](pawl.config.yaml). |
+| **Reporter** | Writes a receipt for every batch, opens a draft pull request for each proven fix, then posts the morning report and a five line summary to your phone once the quiet hours end. |
+| **You** | Tick a box in the report, or merge or close the draft PR. Only your merge switches a rule on. |
+
+**The receipt.** Every batch ends with one. It holds the diff size, the analysis that counted the removed violations, the cost and the verdict. A refusal gets a receipt too, with its reason.
+
+**The trust ladder.** Each decision you make is recorded as an accept or a reject for the rule in [`ladder.json`](ladder.json). Rules earn trust from accepted fixes and lose it from rejected ones. A rule with no violations left on main gets an activation PR that enforces it in CI.
+
+## See it
+
+| What | Where |
+| --- | --- |
+| Dashboard with every night, receipt and log | https://amanraj069.github.io/pawl |
+| SonarQube Cloud project for this repo | https://sonarcloud.io/project/overview?id=amanraj069_pawl |
+| Morning reports | [issues in this repo](https://github.com/amanraj069/pawl/issues?q=is%3Aissue+%22Pawl+morning+report%22) |
+| Run logs, receipts and reports of every night | [`runs/`](runs) |
+| Night runs on GitHub Actions | [Night workflow](https://github.com/amanraj069/pawl/actions/workflows/night.yml) |
+| Trust state of every rule | [`ladder.json`](ladder.json) |
+
+## The hard parts
+
+These are the places where the code has to be right, and where to read it.
+
+- **No step runs twice.** Every finished step is checkpointed in Omega's durable run store, and batches are leased from a work queue. A night that is killed and started again skips what it already did, and a crashed batch goes back to the queue. See `src/workflow.ts` and `src/queue.ts`.
+- **No second PR for the same work.** Each PR carries a key made of the rule and a hash of its files. The crew looks for that key before it opens anything. See `src/prs.ts`.
+- **A fix is proven, not claimed.** The count of removed violations comes from a fresh SonarQube analysis of the changed code, never from what the agent says. See `src/verifier.ts`.
+- **Gaming is caught.** A silenced warning, an `any` cast, a changed or skipped test, or a file outside the batch fails the fix. See `src/antiGaming.ts`.
+- **Nobody is asked anything at night.** If Tirion asks for a permission the batch is refused with that reason. Every approval waits for the morning. See `src/solver.ts`.
+- **Default deny.** A tool that is not on the allow list in the safety file is denied, and the list is shorter at night than in the morning. SonarQube writes are never allowed at night. See `src/workflow.ts`.
+- **The log cannot be quietly edited.** Every entry is hash chained on Omega's audit log, and `npm run verify-log` checks the chain. See `src/ledger.ts`.
+- **Names and tokens stay out.** Everything written to `runs/` passes through a scrubber first, and Tirion never sees Pawl's tokens. See `src/scrub.ts`.
+- **Only a human switches a rule on.** The crew never pushes to the app's main branch and never merges its own pull requests. See `src/activation.ts`.
+
+## What is real and what is not yet
+
+| Label | Meaning | Where |
+| --- | --- | --- |
+| Pending | Proven by a fresh analysis, waiting for your merge | Violations removed by fixes whose PRs are still open |
+| Merged | On the app's main branch | Fixes you accepted |
+| Refused | The crew stopped and said why | Fixes over the line cap, outside the allowed paths, not proven, or where Tirion asked for a permission |
+| Trial | A supervised run in the daytime | Night folders whose name ends in `trial` |
+| Test double | A stand in that says so in its name | Tirion, SonarQube and GitHub in `npm run plug-test` only |
+
+There are no invented issues, commits or gates. The app the crew works on is a private app of the repo owner, called the target app here. Its name is scrubbed from every log.
+
+## Built on Omega
+
+| Omega part | Its job in Pawl |
+| --- | --- |
+| **Durable run store** | Checkpoints every finished step, so a restart goes on from the last one. |
+| **Work queue with leases** | Hands out batches, and takes back the batch of a crew that died. |
+| **Subagent supervisor** | Runs Tirion as a supervised command with a timeout and a saved session. |
+| **Access policy** | The tool firewall. Default deny, with a shorter list at night. |
+| **Spend budgets** | A dollar limit for the whole night and for each rule. |
+| **Audit log** | The hash chained run log in each night folder. |
+| **Verified task tree** | The verifier's checks run as a tree that must certify before a fix counts. |
+| **Promotion rules** | Decide when a rule moves up or down the trust ladder. |
+| **Gateway** | Sends the phone summary through Telegram. |
+
+Traces go to Future AGI Observe when `FI_API_KEY` and `FI_SECRET_KEY` are both set. Without them Pawl logs one line saying tracing is off and carries on.
+
+## Tirion and SonarQube
+
+| Tool | Its job in Pawl |
+| --- | --- |
+| **Tirion** | The main tool this repo was built with, and the agent that writes every fix at night. |
+| **SonarQube Cloud** | Gates every push to this repo. |
+| **Local SonarQube** | Holds the stricter candidate rules and tells the planner what to fix. |
+| **A fresh analysis per batch** | The proof that a fix removed the violations it claims, with nothing new added. |
+
+The agent's work is never accepted on its own word. A fix counts only when SonarQube says so.
+
+## Safety
+
+The safety file is [`pawl.config.yaml`](pawl.config.yaml). It is checked on every start.
+
+* The crew may change only the paths listed there, and never tests or CI files.
+* A pull request over 200 changed lines is refused.
+* Any tool not on the allow list is denied. SonarQube writes are never allowed at night.
+* The crew never pushes to the target app's main branch and never merges its own pull requests.
+* Nothing asks a human for anything during the quiet hours of 23:00 to 07:00. If Tirion asks for a permission, the batch is refused and the reason goes in the report.
+* Adding the `pawl-pause` label to a report issue pauses the crew between steps.
+
+## The pull the plug test
+
+A crash at 3 AM must cost nothing. There are three ways to check that, from quick to real.
+
+```
+npm run dry-run
+```
+
+Starts a two step run, kills it in the middle of step two, starts it again and checks that step one did not run twice. It takes seconds and writes to a temp folder, never to `runs/`.
+
+```
+npm run plug-test -- --times 3
+```
+
+Runs the real crew with its real queue, checkpoints and verifier, and kills it at each of the risky points in a batch, such as in the middle of a Tirion run, between verify and PR, and while an analysis is pending. After each kill it starts the crew again and checks that the batch finished, nothing ran twice, no second PR was opened and the lease came back. In this mode Tirion, SonarQube and GitHub are test doubles, and every name they use says so. The last result is in [`plug-test.json`](plug-test.json).
+
+On a live night, stop the process any way you like and run the same command again. The crew logs a resume, goes on from the last saved step and says so in the morning report timeline. The Night workflow does this on purpose every night, because it hands the night from one machine to a fresh one halfway through.
+
+## Run it
 
 Pawl needs Node 22.18 or newer.
 
+### Check the repo
+
 ```
 npm install
-npm run lint
-npm test
-npm run dry-run
-npm run verify-log
+npm run lint         # type check and eslint
+npm test             # every module in src, with coverage
+npm run dry-run      # kill and restart, in seconds
+npm run verify-log   # the hash chain of every run log
 ```
 
-`npm run dry-run` starts a two step run, kills it in the middle of step two, starts it again and checks that step one did not run twice. It writes to a temp folder, never to `runs/`.
+`npm run verify-log` checks the hash chain of every run log in `runs/` and prints how long each run went without human input.
 
-Tracing to Future AGI Observe turns on only when `FI_API_KEY` and `FI_SECRET_KEY` are both set. Without them Pawl logs one line saying tracing is off and carries on.
+### With Docker
+
+```
+cp .env.example .env
+docker compose up -d sonarqube
+docker compose run --rm pawl npm run setup-sonar
+docker compose run --rm pawl tirion auth login --setup --no-browser
+docker compose run --rm pawl npm run plan
+docker compose up -d pawl
+```
+
+Fill in `.env` after the first line. It needs the target repo, a GitHub token for it and the SonarQube tokens. [`.env.example`](.env.example) explains each value. `setup-sonar` creates the profiles and projects on the local SonarQube and is safe to run again. The last line starts the crew, which waits for the night window and runs every night.
+
+### Without Docker
+
+```
+npm run setup-sonar
+npm run plan
+npm run night -- --trial 30
+npm run night -- --scheduled
+```
+
+`--trial 30` is a supervised half hour that starts now. `--scheduled` is the real night.
+
+### On GitHub Actions
+
+The [Night workflow](.github/workflows/night.yml) runs the night on GitHub's machines, so no laptop has to stay awake. A job may run six hours at most, so the night runs in two parts with a planned hand over between them. The repository secrets it needs are listed at the end of `.env.example`.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run plan` | Prints tonight's ranked plan from real SonarQube data |
+| `npm run night` | Runs the crew, as a trial or as the scheduled night |
+| `npm run solve-one` | Runs one batch by hand |
+| `npm run record-decisions` | Turns ticked boxes and merged or closed PRs into trust ladder entries |
+| `npm run setup-sonar` | Sets up the local SonarQube profiles and projects |
+| `npm run verify-log` | Checks the hash chain of every run log |
+| `npm run dry-run` | The quick kill and restart check |
+| `npm run plug-test` | The full kill and restart check |
+
+## Layout
+
+| Path | What is in it |
+| --- | --- |
+| `src/` | The crew: planner, solver, verifier, receipts, PRs, reporter, ladder and the Omega workflow |
+| `scripts/` | Command line entry points |
+| `test/` | Vitest tests for every module |
+| `skills/pawl-fix/` | The skill Tirion follows for every fix |
+| `sonar/` | The candidate rules |
+| `dashboard/` | The static dashboard, built from `runs/` |
+| `runs/` | One folder per night, written by the crew |
 
 ## Tools used
 
@@ -26,3 +233,7 @@ Tracing to Future AGI Observe turns on only when `FI_API_KEY` and `FI_SECRET_KEY
 | --- | --- |
 | Tirion | Main build tool |
 | Claude Code | Secondary build tool |
+
+## Contributing, security and licence
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the checks every change must pass, and [SECURITY.md](SECURITY.md) for how to report a security or privacy problem. Pawl is released under the [MIT licence](LICENSE).
