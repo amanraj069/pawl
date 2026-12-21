@@ -135,6 +135,7 @@ The safety file is [`pawl.config.yaml`](pawl.config.yaml). It is checked on ever
 
 * The crew may change only the paths listed there, and never tests or CI files.
 * A pull request over 200 changed lines is refused.
+* A real night starts its batches at even gaps across the work hours. The model plan's rate limits, the SonarQube analysis queue and the app's CI are never hit in one burst, and a problem early in the night costs one batch.
 * Any tool not on the allow list is denied. SonarQube writes are never allowed at night.
 * The crew never pushes to the target app's main branch and never merges its own pull requests.
 * Nothing asks a human for anything during the quiet hours of 23:00 to 07:00. If Tirion asks for a permission, the batch is refused and the reason goes in the report.

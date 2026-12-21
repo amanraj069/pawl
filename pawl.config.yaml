@@ -8,6 +8,11 @@ deniedPaths: ["**/*.test.ts", "e2e/**", ".github/**"]
 maxPrsPerNight: 15
 maxLinesPerPr: 200
 
+# How the night's batches are timed. spread starts them at even gaps across the work hours, so the
+# model plan's rate limits, the SonarQube analysis queue and the target's CI are never hit in one burst,
+# and a problem early in the night costs one batch, not all of them. asap starts each right after the last.
+pace: spread
+
 # Spend limits in USD, enforced as Omega maxRunUsd budgets.
 budget:
   maxRunUsdPerNight: 8

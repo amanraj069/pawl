@@ -42,7 +42,7 @@ import { GitHubClient, openActivationPr, openBatchPr, repoSlug, type FileChange,
 import { BatchQueue, jobsFromPlan, type BatchJob } from "../src/queue.ts";
 import { buildReceipt, readReceipts, receiptPath, writeReceipt, type Receipt } from "../src/receipts.ts";
 import { buildReport, publishReport, wholeNight, writeReportFile, type ActivationSummary } from "../src/reporter.ts";
-import { inNightWindow, nightWindowFor, quietHoursEnd, realSleep, runWindow, trialWindow, waitUntil, workHoursFromEnv, type NightWindow, type StepResult, type WindowSummary } from "../src/scheduler.ts";
+import { inNightWindow, nightWindowFor, paceSlot, quietHoursEnd, realSleep, runWindow, trialWindow, waitUntil, workHoursFromEnv, type NightWindow, type StepResult, type WindowSummary } from "../src/scheduler.ts";
 import { scrubFromEnv, scrubJson, stateDir, type Scrub } from "../src/scrub.ts";
 import { pollAnalysis, startAnalysis, WebApiSource, type CommandRunner, type SonarSource } from "../src/sonar/client.ts";
 import { removeWorktree, SolverError, solveBatch, vortexSettingsFromEnv, type SolveOptions, type SolveOutcome } from "../src/solver.ts";
@@ -819,6 +819,15 @@ async function waitForSonar(ctx: Context, window: NightWindow): Promise<string |
   return `the local SonarQube was down from ${since} until the window closed (${reason})`;
 }
 
+/** When the next batch may start on a paced night. Undefined once nothing is waiting, so the night can end. */
+function nextBatchSlot(window: NightWindow, queue: BatchQueue): Date | undefined {
+  const counts = queue.counts();
+  const waiting = counts.queued + counts.failed + counts.leased;
+  if (waiting === 0) return undefined;
+  const finished = counts.done + counts.dead;
+  return paceSlot(window, finished, finished + waiting);
+}
+
 async function runScheduled(ctx: Context, window: NightWindow, handOffAt: Date | undefined): Promise<void> {
   // Set when the local SonarQube stayed down until the window closed, so the report says why nothing ran.
   let blocked: string | null = null;
@@ -862,6 +871,8 @@ async function runScheduled(ctx: Context, window: NightWindow, handOffAt: Date |
         await activationStep(ctx);
       },
       step: () => sonarStep(queue, spend),
+      // A supervised trial is short and someone watches it, so only a real night is paced.
+      ...(ctx.config.pace === "spread" && !window.trial ? { nextStartAt: () => nextBatchSlot(window, queue) } : {}),
       close: async (summary) => {
         await prStep(ctx);
         // Work may end before 07:00. The activation PR and the report ask a human, so they wait for the morning.

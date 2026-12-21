@@ -50,6 +50,8 @@ export const configSchema = z.strictObject({
   deniedPaths: z.array(nonEmpty).default([]),
   maxPrsPerNight: z.int().positive(),
   maxLinesPerPr: z.int().positive(),
+  // spread starts the night's batches at even gaps across the work hours. asap starts each one right after the last.
+  pace: z.enum(["spread", "asap"]).default("asap"),
   budget: budgetSchema,
   ruleDenylist: z.array(nonEmpty).default([]),
   toolFirewall: firewallSchema,

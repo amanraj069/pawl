@@ -297,6 +297,7 @@ function timelineSection(input: ReportInput): string[] {
     `* Started ${input.summary.openedAt}`,
     `* ${plural(crashes, "crash", "crashes")}, ${plural(resumes, "resume")}`,
     ...(handOffs.length === 0 ? [] : [`* Handed over to a fresh start at ${handOffs.join(", ")}, as planned, and went on from the saved state`]),
+    ...(stepsOf(input.ledger, "paced").length === 0 ? [] : ["* Batches started at even gaps across the work hours, as the safety file sets"]),
     `* Ended ${input.summary.closedAt}, because ${input.summary.reason}`,
     `* ${duration(ms)} ${attended}, ${plural(input.summary.steps, "batch", "batches")}`,
     `* [Hash chained log](${log}), check it with \`npm run verify-log\``,
