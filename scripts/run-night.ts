@@ -4,7 +4,7 @@
 //   --night <dir> --plan <p>   a few batches by hand, with --batches N
 //   --night <dir> --prs-only   reruns only the PR step
 import { realpathSync } from "node:fs";
-import { access, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,7 +40,7 @@ import { buildReceipt, readReceipts, receiptPath, writeReceipt, type Receipt } f
 import { buildReport, publishReport, writeReportFile, type ActivationSummary } from "../src/reporter.ts";
 import { nightWindowFor, realSleep, runWindow, trialWindow, type NightWindow, type StepResult, type WindowSummary } from "../src/scheduler.ts";
 import { scrubFromEnv, scrubJson, stateDir, type Scrub } from "../src/scrub.ts";
-import { WebApiSource, type SonarSource } from "../src/sonar/client.ts";
+import { pollAnalysis, startAnalysis, WebApiSource, type CommandRunner, type SonarSource } from "../src/sonar/client.ts";
 import { removeWorktree, SolverError, solveBatch, vortexSettingsFromEnv, type SolveOptions, type SolveOutcome } from "../src/solver.ts";
 import { defaultPorts, verifyBatch, VerifierError, withBaseCheckout, withNodeOnPath, type Verification } from "../src/verifier.ts";
 import { BudgetExceededError, SpendGuard, ToolDeniedError, ToolFirewall, type SpendSnapshot } from "../src/workflow.ts";
@@ -103,6 +103,16 @@ export interface NightIo {
   readonly profiles?: ProfileWriter;
   /** fetch for Telegram, in tests. */
   readonly phoneFetch?: typeof fetch;
+  /** Analyses main into the candidates project before planning. Tests pass a fake. */
+  readonly refresh?: () => Promise<Refreshed>;
+  /** Runs the SonarScanner for the refresh. Tests pass a fake. */
+  readonly scanRunner?: CommandRunner;
+}
+
+/** A fresh analysis of the target app's main in the candidates project. */
+export interface Refreshed {
+  readonly taskId: string;
+  readonly baseSha: string;
 }
 
 function flag(argv: readonly string[], name: string): string | undefined {
@@ -709,6 +719,52 @@ async function report(ctx: Context, window: NightWindow, summary: WindowSummary)
   if (sent.status === "failed") await sideStepFailed(ctx, "phone summary", new Error(sent.error), "Phone summary not sent");
 }
 
+/** Links the clone's node_modules into a checkout, when the clone has them. */
+async function linkModules(repo: string, dir: string): Promise<void> {
+  const modules = join(repo, "node_modules");
+  if (await exists(modules)) await symlink(modules, join(dir, "node_modules"), "dir");
+}
+
+function realRefresh(ctx: Context): () => Promise<Refreshed> {
+  return async () => {
+    const workDir = await mkdtemp(join(tmpdir(), "pawl-refresh-"));
+    const checkout = await checkoutMain({ repo: ctx.env.TARGET_APP_PATH, workDir }, ctx.now());
+    try {
+      // Type aware rules need the app's types, as in the first analysis.
+      await linkModules(ctx.env.TARGET_APP_PATH, checkout.dir);
+      const taskId = await startAnalysis({
+        projectDir: checkout.dir,
+        projectKey: ctx.env.SONAR_LOCAL_PROJECT_KEY,
+        hostUrl: ctx.env.SONAR_LOCAL_URL,
+        token: ctx.env.SONAR_LOCAL_TOKEN,
+        workDir: join(workDir, "scan"),
+        ...(ctx.io.scanRunner === undefined ? {} : { run: ctx.io.scanRunner }),
+      });
+      const task = await pollAnalysis(ctx.local, taskId);
+      if (task.status !== "SUCCESS") throw new Error(`analysis ${taskId} ended ${task.status}`);
+      return { taskId, baseSha: checkout.baseSha };
+    } finally {
+      await checkout.cleanup();
+      await rm(workDir, { recursive: true, force: true });
+    }
+  };
+}
+
+/** Analyses main again before planning, so the plan never holds violations that merged fixes removed. */
+async function refreshCandidates(ctx: Context): Promise<void> {
+  const decision = ctx.firewall.check("scan.local", { step: "refresh" });
+  await ctx.ledger.recordDecision(decision);
+  if (decision.decision !== "allow") return;
+  try {
+    const fresh = await (ctx.io.refresh ?? realRefresh(ctx))();
+    await ctx.ledger.log("step.completed", ctx.runId, { step: "refresh", sonarTaskId: fresh.taskId, baseSha: fresh.baseSha });
+    ctx.io.out(`Analysed main at ${fresh.baseSha.slice(0, 7)} again before planning, task ${fresh.taskId}`);
+  } catch (error) {
+    // Planning goes on with the last analysis. Fixes already in review are still left out.
+    await sideStepFailed(ctx, "refresh", error, "Could not analyse main again, so the plan uses the last analysis");
+  }
+}
+
 async function planOrThrow(ctx: Context, nightDir: string): Promise<void> {
   const code = await planMain(["--write", nightDir], { out: ctx.io.out, env: ctx.io.env });
   if (code !== 0) throw new Error(`Planning the night failed with exit code ${code}`);
@@ -780,7 +836,10 @@ async function runScheduled(ctx: Context, window: NightWindow): Promise<void> {
         if (blocked !== null) return;
         // A restart inside the window keeps the plan it made, so finished work is never redone.
         if (await exists(join(ctx.state, PLAN_FILE))) await ctx.ledger.log("run.resumed", ctx.runId, { night: window.name });
-        else await (ctx.io.plan ?? ((dir) => planOrThrow(ctx, dir)))(ctx.nightDir);
+        else {
+          await refreshCandidates(ctx);
+          await (ctx.io.plan ?? ((dir) => planOrThrow(ctx, dir)))(ctx.nightDir);
+        }
         await enqueuePlan(ctx, queue, ctx.nightDir);
         await activationStep(ctx);
       },

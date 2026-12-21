@@ -1,4 +1,6 @@
-import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -17,6 +19,11 @@ import { main, setAsideLedgerLock, type NightIo } from "../scripts/run-night.ts"
 import { FakeGitHub, REPO, solveOutcome, TOKEN, verification } from "./fixtures.ts";
 
 const RULE = "typescript:S3358";
+
+async function git(cwd: string, ...args: string[]): Promise<string> {
+  const { stdout } = await promisify(execFile)("git", ["-c", "core.hooksPath=/dev/null", ...args], { cwd });
+  return stdout;
+}
 
 const PLAN = {
   rules: [
@@ -120,6 +127,7 @@ async function setup(): Promise<Setup> {
     verify: () => Promise.resolve(verification()),
     github: new GitHubClient({ token: TOKEN, repo: REPO, fetch: gh.fetch }),
     local: localSonar(),
+    refresh: () => Promise.resolve({ taskId: "task-refresh", baseSha: "9da015b0000" }),
     cleanup: (_repo, s) => {
       cleaned.push(s.batchId);
       return Promise.resolve();
@@ -583,6 +591,106 @@ describe("run-night", () => {
     const report = await readFile(join(night, "morning-report.md"), "utf8");
     expect(report).toContain("the local SonarQube was down from 2026-12-19T17:30:00.000Z until the window closed (it says STARTING)");
     expect(s.gh.issues).toHaveLength(1);
+  });
+
+  it("analyses main again before it plans, and plans on the last analysis when that fails", async () => {
+    const s = await setup();
+    const order: string[] = [];
+    const plan: NightIo["plan"] = async (nightDir) => {
+      order.push("plan");
+      await mkdir(join(nightDir, ".state"), { recursive: true });
+      await writeFile(join(nightDir, ".state", "plan.json"), JSON.stringify(PLAN));
+    };
+    const refresh = (): Promise<{ taskId: string; baseSha: string }> => {
+      order.push("refresh");
+      return Promise.resolve({ taskId: "task-7", baseSha: "abcdef1234567" });
+    };
+    const reportGithub = new GitHubClient({ token: TOKEN, repo: REPO, fetch: s.gh.fetch });
+    const runs = join(s.dir, "runs");
+    expect(await main(["--trial", "30", "--runs", runs], s.io({ plan, refresh, reportGithub }))).toBe(0);
+    expect(order).toEqual(["refresh", "plan"]);
+    expect(s.lines).toContain("Analysed main at abcdef1 again before planning, task task-7");
+    const ledger = await new Ledger(join(runs, "2026-12-19-trial", "ledger.json")).entries();
+    const refreshed = ledger.filter((e) => e.authorization.metadata?.step === "refresh").map((e) => e.authorization.action);
+    expect(refreshed).toEqual(["scan.local", "step.completed"]);
+    expect(ledger.find((e) => e.authorization.metadata?.sonarTaskId === "task-7")?.authorization.metadata).toMatchObject({ baseSha: "abcdef1234567" });
+
+    const other = await setup();
+    const failing = (): Promise<never> => Promise.reject(new Error("scanner exited with code 1 in MoonBase"));
+    const io = other.io({ plan, refresh: failing, reportGithub: new GitHubClient({ token: TOKEN, repo: REPO, fetch: other.gh.fetch }) });
+    expect(await main(["--trial", "30", "--runs", join(other.dir, "runs")], io)).toBe(0);
+    expect(other.lines).toContain("Could not analyse main again, so the plan uses the last analysis: scanner exited with code 1 in target-app");
+    expect(await readReceipts(join(other.dir, "runs", "2026-12-19-trial"))).toHaveLength(3);
+  });
+
+  it("analyses a fresh checkout of origin/main with the clone's node_modules linked, then removes it", async () => {
+    const s = await setup();
+    const root = await mkdtemp(join(tmpdir(), "pawl-refresh-"));
+    const origin = join(root, "origin.git");
+    const seed = join(root, "seed");
+    const repo = join(root, "repo");
+    await mkdir(origin);
+    await git(origin, "init", "--quiet", "--bare", "-b", "main");
+    await mkdir(join(seed, "src"), { recursive: true });
+    await git(seed, "init", "--quiet", "-b", "main");
+    await writeFile(join(seed, ".gitignore"), "/node_modules\n");
+    await writeFile(join(seed, "src", "a.ts"), "export const a = 1;\n");
+    await git(seed, "add", "-A");
+    await git(seed, "-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "--quiet", "-m", "seed");
+    await git(seed, "remote", "add", "origin", origin);
+    await git(seed, "push", "--quiet", "origin", "main");
+    await git(root, "clone", "--quiet", origin, repo);
+    await mkdir(join(repo, "node_modules"));
+    const scanned: { linked: boolean; project: string | undefined }[] = [];
+    const scanRunner: NonNullable<NightIo["scanRunner"]> = async (_command, args) => {
+      const arg = (name: string): string | undefined => args.find((a) => a.startsWith(`-D${name}=`))?.slice(name.length + 3);
+      const dir = arg("sonar.projectBaseDir") ?? "";
+      scanned.push({ linked: (await lstat(join(dir, "node_modules"))).isSymbolicLink(), project: arg("sonar.projectKey") });
+      const work = arg("sonar.working.directory") ?? "";
+      await mkdir(work, { recursive: true });
+      await writeFile(join(work, "report-task.txt"), "ceTaskId=task-real\n");
+      return 0;
+    };
+    const local = { ...localSonar(), analysisTask: (id: string) => Promise.resolve({ id, status: "SUCCESS" as const, analysisId: "a1", error: null }) };
+    const plan: NightIo["plan"] = async (nightDir) => {
+      await mkdir(join(nightDir, ".state"), { recursive: true });
+      await writeFile(join(nightDir, ".state", "plan.json"), JSON.stringify(PLAN));
+    };
+    // No refresh fake here, so the real refresh runs with only the scanner faked.
+    const io: NightIo = { ...s.io({ plan, scanRunner, local, reportGithub: new GitHubClient({ token: TOKEN, repo: REPO, fetch: s.gh.fetch }) }) };
+    delete (io as { refresh?: unknown }).refresh;
+    await main(["--trial", "30", "--runs", join(s.dir, "runs")], { ...io, env: { ...io.env, TARGET_APP_PATH: repo } });
+    expect(scanned).toEqual([{ linked: true, project: "candidates" }]);
+    const sha = (await git(repo, "rev-parse", "origin/main")).trim();
+    expect(s.lines).toContain(`Analysed main at ${sha.slice(0, 7)} again before planning, task task-real`);
+    expect((await git(repo, "worktree", "list")).trim().split("\n")).toHaveLength(1);
+  });
+
+  it("never analyses main when the firewall denies a local scan, and not again on a resume", async () => {
+    const s = await setup();
+    let refreshes = 0;
+    const refresh = (): Promise<{ taskId: string; baseSha: string }> => {
+      refreshes += 1;
+      return Promise.resolve({ taskId: "t", baseSha: "abcdef1" });
+    };
+    const plan: NightIo["plan"] = async (nightDir) => {
+      await mkdir(join(nightDir, ".state"), { recursive: true });
+      await writeFile(join(nightDir, ".state", "plan.json"), JSON.stringify(PLAN));
+    };
+    const base = await loadConfig();
+    const config = { ...base, toolFirewall: { ...base.toolFirewall, allow: base.toolFirewall.allow.filter((t) => t !== "scan.local") } };
+    const reportGithub = new GitHubClient({ token: TOKEN, repo: REPO, fetch: s.gh.fetch });
+    const runs = join(s.dir, "runs");
+    await main(["--trial", "30", "--runs", runs], s.io({ plan, refresh, reportGithub, config }));
+    expect(refreshes).toBe(0);
+    const ledger = await new Ledger(join(runs, "2026-12-19-trial", "ledger.json")).entries();
+    expect(ledger.some((e) => e.authorization.action === "scan.local" && e.authorization.decision === "deny")).toBe(true);
+
+    const again = await setup();
+    const io = again.io({ plan, refresh, reportGithub: new GitHubClient({ token: TOKEN, repo: REPO, fetch: again.gh.fetch }) });
+    await main(["--trial", "30", "--runs", join(again.dir, "runs")], io);
+    await main(["--trial", "30", "--runs", join(again.dir, "runs")], io);
+    expect(refreshes).toBe(1);
   });
 
   it("resumes inside the window with the plan it already made", async () => {
