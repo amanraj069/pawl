@@ -42,10 +42,15 @@ export function nightWindowFor(now: Date): NightWindow {
   return { start, end, name: istDate(end), trial: false };
 }
 
-/** A supervised trial window that starts now and lasts the given minutes. */
-export function trialWindow(now: Date, minutes: number): NightWindow {
+/**
+ * A supervised trial window that starts now and lasts the given minutes.
+ * A label gives a second trial on the same day its own folder. The same label resumes the same trial.
+ */
+export function trialWindow(now: Date, minutes: number, label?: string): NightWindow {
   if (!Number.isInteger(minutes) || minutes <= 0) throw new Error(`A trial needs a whole number of minutes, got ${minutes}`);
-  return { start: now, end: new Date(now.getTime() + minutes * MINUTE_MS), name: `${istDate(now)}-trial`, trial: true };
+  if (label !== undefined && !/^[a-z0-9]{1,12}$/.test(label)) throw new Error(`A trial label is 1 to 12 lowercase letters or digits, got "${label}"`);
+  const name = label === undefined ? `${istDate(now)}-trial` : `${istDate(now)}-trial-${label}`;
+  return { start: now, end: new Date(now.getTime() + minutes * MINUTE_MS), name, trial: true };
 }
 
 export type StepResult = { readonly more: true } | { readonly more: false; readonly reason: string };

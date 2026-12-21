@@ -693,6 +693,19 @@ describe("run-night", () => {
     expect(refreshes).toBe(1);
   });
 
+  it("gives a labelled trial its own folder, so a second trial on the same day does new work", async () => {
+    const s = await setup();
+    const runs = join(s.dir, "runs");
+    const plan: NightIo["plan"] = async (nightDir) => {
+      await mkdir(join(nightDir, ".state"), { recursive: true });
+      await writeFile(join(nightDir, ".state", "plan.json"), JSON.stringify(PLAN));
+    };
+    const io = s.io({ plan, reportGithub: new GitHubClient({ token: TOKEN, repo: REPO, fetch: s.gh.fetch }) });
+    expect(await main(["--trial", "30", "--label", "b", "--runs", runs], io)).toBe(0);
+    expect(await readReceipts(join(runs, "2026-12-19-trial-b"))).toHaveLength(3);
+    expect(s.gh.issues[0]?.title).toBe("Pawl morning report 2026-12-19-trial-b: 3 fixes verified, 0 refused");
+  });
+
   it("resumes inside the window with the plan it already made", async () => {
     const s = await setup();
     const runs = join(s.dir, "runs");
