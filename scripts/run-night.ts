@@ -533,7 +533,7 @@ async function prStep(ctx: Context): Promise<OpenPrResult[]> {
       firewall: ctx.firewall,
       ledger: ctx.ledger,
     });
-    if (receipt.prNumber !== result.pr.number) await writeReceipt(ctx.nightDir, { ...receipt, prNumber: result.pr.number }, ctx.scrub);
+    await writeReceipt(ctx.nightDir, { ...receipt, prNumber: result.pr.number }, ctx.scrub);
     ctx.io.out(`${receipt.batch}: target app PR #${result.pr.number} ${result.status === "created" ? "opened" : "already open, none made"}`);
     results.push(result);
   }
