@@ -78,35 +78,82 @@ export class ToolDeniedError extends Error {
   }
 }
 
+// The crew's agents. Each one has its own Omega identity and only the tools its job needs.
+
+export const CREW_AGENTS = {
+  planner: { name: "Planner", job: "Ranks the candidate rules and cuts tonight's work into batches.", tools: ["sonar.read", "scan.local"] },
+  solver: { name: "Solver", job: "Runs Tirion on one batch in its own worktree.", tools: ["worktree.write", "git.commit"] },
+  verifier: { name: "Verifier", job: "Proves a fix with a fresh SonarQube analysis, the tests and the quality gate.", tools: ["sonar.read", "scan.local"] },
+  reporter: {
+    name: "Reporter",
+    job: "Opens the draft PR for a verified fix, then the morning report and the phone summary.",
+    tools: ["github.draftPr.create", "github.pr.create", "github.report.write", "notify.phone"],
+  },
+  keeper: {
+    name: "Keeper",
+    job: "Proves a rule is clear on main, asks to switch it on and keeps the enforced profile in step.",
+    tools: ["sonar.read", "scan.local", "github.activationPr.create", "sonar.profile.write"],
+  },
+} as const satisfies Record<string, { name: string; job: string; tools: readonly string[] }>;
+
+export type CrewAgentId = keyof typeof CREW_AGENTS;
+export const CREW_AGENT_IDS = Object.keys(CREW_AGENTS) as CrewAgentId[];
+
+/** The Omega principal id an agent acts under, as it shows in the run log. */
+export function agentPrincipal(agent: CrewAgentId): string {
+  return `pawl-${agent}`;
+}
+
 export interface FirewallOptions {
   readonly window?: NightWindow;
   readonly now?: () => Date;
+  /** The agent this firewall decides for. Without one it decides for the crew as a whole. */
+  readonly agent?: CrewAgentId;
 }
 
 /** Omega access policy built from the safety file. Anything not listed is denied. */
 export class ToolFirewall {
+  private readonly firewall: PawlConfig["toolFirewall"];
   private readonly policy: OmegaAccessPolicy;
   private readonly window: NightWindow;
   private readonly now: () => Date;
+  private readonly agent: CrewAgentId | undefined;
 
   constructor(firewall: PawlConfig["toolFirewall"], options: FirewallOptions = {}) {
+    this.firewall = firewall;
     this.window = options.window ?? DEFAULT_NIGHT_WINDOW;
     this.now = options.now ?? (() => new Date());
+    this.agent = options.agent;
+    const night = [...firewall.allow];
+    const day = [...firewall.allow, ...firewall.morningOnly];
     this.policy = {
       roles: [
-        { role: "crew-night", grants: [{ resource: "tool", actions: [...firewall.allow] }] },
-        { role: "crew-day", grants: [{ resource: "tool", actions: [...firewall.allow, ...firewall.morningOnly] }] },
+        { role: "crew-night", grants: [{ resource: "tool", actions: night }] },
+        { role: "crew-day", grants: [{ resource: "tool", actions: day }] },
+        // An agent gets a tool only when the safety file allows it and its job needs it.
+        ...CREW_AGENT_IDS.flatMap((id) => {
+          const own: readonly string[] = CREW_AGENTS[id].tools;
+          return [
+            { role: `${id}-night`, grants: [{ resource: "tool", actions: night.filter((tool) => own.includes(tool)) }] },
+            { role: `${id}-day`, grants: [{ resource: "tool", actions: day.filter((tool) => own.includes(tool)) }] },
+          ];
+        }),
       ],
       defaultDecision: firewall.default,
     };
   }
 
+  /** The same firewall, deciding for one agent of the crew. */
+  as(agent: CrewAgentId): ToolFirewall {
+    return new ToolFirewall(this.firewall, { window: this.window, now: this.now, agent });
+  }
+
   /** Decides one tool call. The decision is returned, never thrown, so it can be logged first. */
   check(tool: string, metadata: JsonObject = {}): OmegaOperationAuthorization {
     const at = this.now();
-    const role = isInNightWindow(at, this.window) ? "crew-night" : "crew-day";
+    const shift = isInNightWindow(at, this.window) ? "night" : "day";
     return authorizeOmegaOperation(
-      { id: CREW_PRINCIPAL, roles: [role] },
+      { id: this.agent === undefined ? CREW_PRINCIPAL : agentPrincipal(this.agent), roles: [`${this.agent ?? "crew"}-${shift}`] },
       { action: tool, resource: "tool" },
       this.policy,
       { at: at.toISOString(), metadata },

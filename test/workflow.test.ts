@@ -8,7 +8,10 @@ import { parseConfig, type PawlConfig } from "../src/config.ts";
 import { Ledger, LEDGER_FILE } from "../src/ledger.ts";
 import type { Tracing } from "../src/tracing.ts";
 import {
+  agentPrincipal,
   BudgetExceededError,
+  CREW_AGENT_IDS,
+  CREW_AGENTS,
   DEFAULT_NIGHT_WINDOW,
   isInNightWindow,
   nightWindowFromEnv,
@@ -90,6 +93,45 @@ describe("ToolFirewall", () => {
     const denied = firewall.check("shell.exec");
     expect(denied.decision).toBe("deny");
     expect(denied.reasons.join(" ")).toContain("default deny");
+  });
+
+  it("gives each agent its own identity and only the tools its job needs", () => {
+    const firewall = new ToolFirewall(CONFIG.toolFirewall, { now: () => NIGHT });
+    const solver = firewall.as("solver").check("worktree.write");
+    expect(solver.decision).toBe("allow");
+    expect(solver.principalId).toBe(agentPrincipal("solver"));
+    expect(solver.matchedRole).toBe("solver-night");
+    // Allowed for the crew, but not this agent's job.
+    expect(firewall.as("solver").check("github.draftPr.create").decision).toBe("deny");
+    expect(firewall.as("verifier").check("worktree.write").decision).toBe("deny");
+    expect(firewall.as("reporter").check("github.draftPr.create").decision).toBe("allow");
+    expect(firewall.as("planner").check("sonar.read").decision).toBe("allow");
+    expect(firewall.as("planner").check("scan.local").decision).toBe("deny");
+  });
+
+  it("keeps an agent's morning only tools shut at night", () => {
+    const night = new ToolFirewall(CONFIG.toolFirewall, { now: () => NIGHT });
+    const day = new ToolFirewall(CONFIG.toolFirewall, { now: () => DAY });
+    expect(night.as("keeper").check("github.activationPr.create").decision).toBe("deny");
+    expect(day.as("keeper").check("github.activationPr.create").decision).toBe("allow");
+    expect(day.as("keeper").check("github.activationPr.create").matchedRole).toBe("keeper-day");
+    expect(day.as("solver").check("github.activationPr.create").decision).toBe("deny");
+  });
+
+  it("never gives an agent a tool the safety file does not allow", () => {
+    const strict = { ...CONFIG.toolFirewall, allow: ["sonar.read"], morningOnly: [] };
+    const firewall = new ToolFirewall(strict, { now: () => DAY });
+    for (const id of CREW_AGENT_IDS) {
+      for (const tool of CREW_AGENTS[id].tools) {
+        expect(firewall.as(id).check(tool).decision).toBe(tool === "sonar.read" ? "allow" : "deny");
+      }
+    }
+  });
+
+  it("leaves no tool of the shipped safety file without an agent", async () => {
+    const shipped = parseConfig(await readFile(join(import.meta.dirname, "..", "pawl.config.yaml"), "utf8")).toolFirewall;
+    const owned = new Set<string>(CREW_AGENT_IDS.flatMap((id) => [...CREW_AGENTS[id].tools]));
+    for (const tool of [...shipped.allow, ...shipped.morningOnly]) expect(owned.has(tool), tool).toBe(true);
   });
 
   it("never allows a SonarQube write at night", () => {
