@@ -38,7 +38,7 @@ import { GitHubClient, openActivationPr, openBatchPr, repoSlug, type FileChange,
 import { BatchQueue, jobsFromPlan, type BatchJob } from "../src/queue.ts";
 import { buildReceipt, readReceipts, receiptPath, writeReceipt, type Receipt } from "../src/receipts.ts";
 import { buildReport, publishReport, writeReportFile, type ActivationSummary } from "../src/reporter.ts";
-import { nightWindowFor, runWindow, trialWindow, type NightWindow, type StepResult, type WindowSummary } from "../src/scheduler.ts";
+import { nightWindowFor, realSleep, runWindow, trialWindow, type NightWindow, type StepResult, type WindowSummary } from "../src/scheduler.ts";
 import { scrubFromEnv, scrubJson, stateDir, type Scrub } from "../src/scrub.ts";
 import { WebApiSource, type SonarSource } from "../src/sonar/client.ts";
 import { removeWorktree, SolverError, solveBatch, vortexSettingsFromEnv, type SolveOptions, type SolveOutcome } from "../src/solver.ts";
@@ -713,7 +713,50 @@ async function planOrThrow(ctx: Context, nightDir: string): Promise<void> {
   if (code !== 0) throw new Error(`Planning the night failed with exit code ${code}`);
 }
 
+/** How often a crew waiting for the local SonarQube asks it again. */
+export const SONAR_POLL_MS = 60_000;
+
+/** A night started while the local SonarQube is down. */
+export class SonarDownError extends Error {}
+
+/** Why the local SonarQube cannot be used now, or null when it is up. */
+async function sonarDown(ctx: Context): Promise<string | null> {
+  if (ctx.local.status === undefined) return null;
+  try {
+    const status = await ctx.local.status();
+    return status === "UP" ? null : `it says ${status}`;
+  } catch (error) {
+    return ctx.scrub(error instanceof Error ? error.message : String(error));
+  }
+}
+
+/** Inside the window: waits for the local SonarQube until it is up or the window closes. Asks nobody. */
+async function waitForSonar(ctx: Context, window: NightWindow): Promise<string | null> {
+  let reason = await sonarDown(ctx);
+  if (reason === null) return null;
+  const since = ctx.now().toISOString();
+  await ctx.ledger.log("step.completed", ctx.runId, { step: "sonar check", outcome: "waiting", reason });
+  ctx.io.out(`The local SonarQube is not up (${reason}), so the crew waits for it`);
+  const sleep = ctx.io.sleep ?? realSleep;
+  for (let left = window.end.getTime() - ctx.now().getTime(); left > 0; left = window.end.getTime() - ctx.now().getTime()) {
+    await sleep(Math.min(left, SONAR_POLL_MS));
+    reason = await sonarDown(ctx);
+    if (reason === null) {
+      await ctx.ledger.log("step.completed", ctx.runId, { step: "sonar check", outcome: "up", waitedSince: since });
+      ctx.io.out("The local SonarQube is up again, so the night goes on");
+      return null;
+    }
+  }
+  return `the local SonarQube was down from ${since} until the window closed (${reason})`;
+}
+
 async function runScheduled(ctx: Context, window: NightWindow): Promise<void> {
+  // Set when the local SonarQube stayed down until the window closed, so the report says why nothing ran.
+  let blocked: string | null = null;
+  const sonarStep = async (queue: BatchQueue, spend: SpendGuard): Promise<StepResult> => {
+    blocked = await waitForSonar(ctx, window);
+    return blocked === null ? step(ctx, queue, spend) : { more: false, reason: blocked };
+  };
   await withQueue(ctx, async (queue, spend) => {
     await runWindow({
       window,
@@ -722,6 +765,9 @@ async function runScheduled(ctx: Context, window: NightWindow): Promise<void> {
       holdUntilClose: !window.trial,
       ...(ctx.io.sleep === undefined ? {} : { sleep: ctx.io.sleep }),
       beforeWindow: async () => {
+        // Someone is still at the machine before 23:00, so a down SonarQube stops the crew now, not at the window.
+        const down = await sonarDown(ctx);
+        if (down !== null) throw new SonarDownError(`The local SonarQube is not up (${down}). Start it, then start the night again`);
         await pullDecisions(ctx, reportClient(ctx));
         await enforcementStep(ctx);
         const result = reviewBetweenNights(await loadLadder(ctx.ladderPath), ctx.now());
@@ -729,17 +775,19 @@ async function runScheduled(ctx: Context, window: NightWindow): Promise<void> {
         for (const m of result.moves) ctx.io.out(`${m.rule} moved to ${m.to}: ${m.reason}`);
       },
       open: async () => {
+        blocked = await waitForSonar(ctx, window);
+        if (blocked !== null) return;
         // A restart inside the window keeps the plan it made, so finished work is never redone.
         if (await exists(join(ctx.state, PLAN_FILE))) await ctx.ledger.log("run.resumed", ctx.runId, { night: window.name });
         else await (ctx.io.plan ?? ((dir) => planOrThrow(ctx, dir)))(ctx.nightDir);
         await enqueuePlan(ctx, queue, ctx.nightDir);
         await activationStep(ctx);
       },
-      step: () => step(ctx, queue, spend),
+      step: () => sonarStep(queue, spend),
       close: async (summary) => {
         await prStep(ctx);
         await activationPrStep(ctx);
-        await report(ctx, window, summary);
+        await report(ctx, window, blocked === null ? summary : { ...summary, reason: blocked });
       },
       log: async (event, details) => {
         await ctx.ledger.log("step.completed", ctx.runId, { step: event, ...details });
@@ -847,7 +895,9 @@ async function runNight(io: NightIo, args: NightArgs): Promise<number> {
     return 0;
   } catch (error) {
     await ctx.ledger.log("run.failed", ctx.runId, { reason: error instanceof Error ? error.message : String(error) });
-    throw error;
+    if (!(error instanceof SonarDownError)) throw error;
+    io.out(error.message);
+    return 1;
   } finally {
     await ctx.local.close?.();
   }

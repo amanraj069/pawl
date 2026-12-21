@@ -74,7 +74,7 @@ export interface WindowSummary {
   readonly reason: string;
 }
 
-const realSleep = (ms: number): Promise<void> =>
+export const realSleep = (ms: number): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
