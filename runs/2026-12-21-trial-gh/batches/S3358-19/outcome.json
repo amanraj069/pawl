@@ -1,0 +1,38 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S3358",
+  "batchId": "S3358-19",
+  "idempotencyKey": "typescript:S3358:058794ee61a0",
+  "runId": "night-2026-12-21T09-58-15-831Z",
+  "tirionSessionId": "sess_d01fefa4bad5ef6d",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.129837,
+  "subscriptionCoveredUsd": 0.129837,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/components/ui/SlidingTabs.tsx",
+      "src/lib/badgeMotion.ts"
+    ],
+    "added": 9,
+    "removed": 9,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S3358-19-7beb24c7",
+    "branch": "pawl/night-2026-12-21T09-58-15-831Z/S3358-19-7beb24c7",
+    "baseSha": "9da015bd46aba43487f6f54921955ea9aee7a0c3",
+    "kept": true
+  },
+  "finalText": "I removed all 3 nested ternaries without changing behaviour. `tsc --noEmit` and `eslint` on both files passed with no output. I couldn't use Vortex Guide or Vortex Verify because this session doesn't have them, so the rule hasn't been re-checked by SonarQube.\n\nsrc/components/ui/SlidingTabs.tsx: moved the inner `size === \"md\"` ternary (line 79) into a `barHeight` const, and replaced the `lg ? … : dense ? … : …` chain (line 104) with a `tabShape` variable set by an `if`/`else if`/`else`, so the class strings use these values instead of nested ternaries.\nsrc/lib/badgeMotion.ts: changed `stored = choice === null ? null : choice ? \"on\" : \"off\"` (line 68) into an `if`/`else` that leaves a single ternary, so it is no longer nested."
+}

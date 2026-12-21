@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S3358",
+  "batchId": "S3358-17",
+  "idempotencyKey": "typescript:S3358:210bd6738fcd",
+  "runId": "night-2026-12-21T09-58-15-831Z",
+  "tirionSessionId": "sess_3052b5a8db79a596",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.336401,
+  "subscriptionCoveredUsd": 0.336401,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/components/profile/ProfileCards.tsx",
+      "src/components/quizzes/LiveQuizResults.tsx",
+      "src/components/shop/FutureVoyagerModal.tsx"
+    ],
+    "added": 60,
+    "removed": 40,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S3358-17-346dc4ce",
+    "branch": "pawl/night-2026-12-21T09-58-15-831Z/S3358-17-346dc4ce",
+    "baseSha": "9da015bd46aba43487f6f54921955ea9aee7a0c3",
+    "kept": true
+  },
+  "finalText": "I fixed all 14 nested ternaries across the three files. `tsc --noEmit` and `eslint` both pass on the changed files with no output. Vortex Guide and Vortex Verify aren't available in this session, so I couldn't read the rule there or have it analyse the change. Each fix only moves the same conditions into `if`/`else`, a lookup table or a small `const` before the JSX, so behaviour should be unchanged.\n\nOne small difference in `ProfileCards.tsx`: the card body used to be one ternary and is now three separate `&&` blocks. Each pair of branches renders different element types, so React rebuilt them on every switch before too, and the visible result is the same.\n\n- `src/components/profile/ProfileCards.tsx`: the 96/160/208 avatar-size choice in `onResize` is now an `if`/`else if`/`else`. The loading / no-badges / list choice in `NextBadges` is now three separate `&&` blocks instead of a nested ternary.\n- `src/components/quizzes/LiveQuizResults.tsx`: `toneOf` now uses early returns. `state` is set with an `if` around a single ternary. The option `tone` is set with `if`/`else if`. The chip colour, text colour and Correct/Wrong/Skipped label now come from `Record<ResultMark, string>` tables (`MARK_CHIP`, `MARK_TEXT`, `MARK_LABEL`) instead of nested ternaries.\n- `src/components/shop/FutureVoyagerModal.tsx`: the modal `title`, the button's `actionLabel`, the day's aria-label `status` and the button's `idle` class are each worked out first with `if` or a single ternary, then dropped into the JSX, so no ternary is nested inside another any more."
+}

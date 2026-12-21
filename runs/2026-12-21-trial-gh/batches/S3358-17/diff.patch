@@ -1,0 +1,216 @@
+diff --git a/src/components/profile/ProfileCards.tsx b/src/components/profile/ProfileCards.tsx
+index 51c612e..cddceb1 100644
+--- a/src/components/profile/ProfileCards.tsx
++++ b/src/components/profile/ProfileCards.tsx
+@@ -25,7 +25,11 @@ import { chip, chipTone } from "@/lib/ui";
+ export function useAvatarSize() {
+   const [size, setSize] = useState(128);
+   useEffect(() => {
+-    const onResize = () => setSize(window.innerWidth < 768 ? 96 : window.innerWidth < 1024 ? 160 : 208);
++    const onResize = () => {
++      if (window.innerWidth < 768) setSize(96);
++      else if (window.innerWidth < 1024) setSize(160);
++      else setSize(208);
++    };
+     onResize();
+     window.addEventListener("resize", onResize);
+     return () => window.removeEventListener("resize", onResize);
+@@ -403,13 +407,14 @@ export function NextBadges({ badges, loading }: { badges?: BadgeProgress[]; load
+         </InteractiveLink>
+       </div>
+ 
+-      {loading ? (
++      {loading && (
+         <div className="flex flex-1 flex-col gap-2">
+           {[0, 1, 2].map((i) => (
+             <div key={i} className="h-[60px] rounded-lg skeleton" />
+           ))}
+         </div>
+-      ) : next.length === 0 ? (
++      )}
++      {!loading && next.length === 0 && (
+         <div className="flex flex-1 flex-col items-center justify-center gap-2 py-6 text-center">
+           {secretLeft > 0 ? (
+             <>
+@@ -427,7 +432,8 @@ export function NextBadges({ badges, loading }: { badges?: BadgeProgress[]; load
+             </>
+           )}
+         </div>
+-      ) : (
++      )}
++      {!loading && next.length > 0 && (
+         <ul className="flex flex-1 flex-col justify-between gap-2">
+           {next.map((b) => {
+             const pct = Math.round(Math.min(Math.max(b.progress, 0), 1) * 100);
+diff --git a/src/components/quizzes/LiveQuizResults.tsx b/src/components/quizzes/LiveQuizResults.tsx
+index 1aea3fc..ddd58a4 100644
+--- a/src/components/quizzes/LiveQuizResults.tsx
++++ b/src/components/quizzes/LiveQuizResults.tsx
+@@ -50,12 +50,11 @@ export interface ResultRow {
+ }
+ 
+ /** The accuracy scale the practice pages use: green from 70%, amber from 40%, red below */
+-const toneOf = (pct: number) =>
+-  pct >= 70
+-    ? { text: "text-emerald-600 dark:text-emerald-400", stroke: "text-emerald-500" }
+-    : pct >= 40
+-      ? { text: "text-amber-600 dark:text-amber-400", stroke: "text-amber-500" }
+-      : { text: "text-red-600 dark:text-red-400", stroke: "text-red-500" };
++const toneOf = (pct: number) => {
++  if (pct >= 70) return { text: "text-emerald-600 dark:text-emerald-400", stroke: "text-emerald-500" };
++  if (pct >= 40) return { text: "text-amber-600 dark:text-amber-400", stroke: "text-amber-500" };
++  return { text: "text-red-600 dark:text-red-400", stroke: "text-red-500" };
++};
+ 
+ const MARK_BG: Record<ResultMark, string> = {
+   right: "bg-emerald-500",
+@@ -63,6 +62,24 @@ const MARK_BG: Record<ResultMark, string> = {
+   none: "bg-gray-200 dark:bg-white/10",
+ };
+ 
++const MARK_CHIP: Record<ResultMark, string> = {
++  right: chipTone.green,
++  wrong: chipTone.red,
++  none: chipTone.neutral,
++};
++
++const MARK_TEXT: Record<ResultMark, string> = {
++  right: "text-emerald-600 dark:text-emerald-400",
++  wrong: "text-red-600 dark:text-red-400",
++  none: "",
++};
++
++const MARK_LABEL: Record<ResultMark, string> = {
++  right: "Correct",
++  wrong: "Wrong",
++  none: "Skipped",
++};
++
+ function TileLabel({ icon: Icon, children }: { icon: LucideIcon; children: React.ReactNode }) {
+   return (
+     <p className={`${metaText} flex items-center gap-1.5`}>
+@@ -373,7 +390,8 @@ function AnswerReport({ row, questions, onClose }: { row: ResultRow; questions:
+       <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+         {questions.map((q, idx) => {
+           const answer = row.answers[idx] ?? null;
+-          const state: ResultMark = !answer ? "none" : answer.isCorrect ? "right" : "wrong";
++          let state: ResultMark = "none";
++          if (answer) state = answer.isCorrect ? "right" : "wrong";
+           return (
+             <div
+               key={q.questionId || idx}
+@@ -381,9 +399,7 @@ function AnswerReport({ row, questions, onClose }: { row: ResultRow; questions:
+             >
+               <div className="flex items-start gap-2.5">
+                 <span
+-                  className={`${chip} shrink-0 tabular-nums ${
+-                    state === "right" ? chipTone.green : state === "wrong" ? chipTone.red : chipTone.neutral
+-                  }`}
++                  className={`${chip} shrink-0 tabular-nums ${MARK_CHIP[state]}`}
+                 >
+                   {idx + 1}
+                 </span>
+@@ -394,13 +410,14 @@ function AnswerReport({ row, questions, onClose }: { row: ResultRow; questions:
+                 {q.options.map((opt) => {
+                   const picked = answer?.key === opt.key;
+                   const missedRight = !!opt.isCorrect && !!answer && !answer.isCorrect;
+-                  const tone = picked
+-                    ? answer!.isCorrect
++                  let tone = "border-transparent text-gray-500 dark:text-gray-400";
++                  if (picked) {
++                    tone = answer!.isCorrect
+                       ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-300"
+-                      : "border-red-200 bg-red-50 text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300"
+-                    : missedRight
+-                      ? "border-emerald-200/70 text-emerald-700 dark:border-emerald-500/20 dark:text-emerald-400"
+-                      : "border-transparent text-gray-500 dark:text-gray-400";
++                      : "border-red-200 bg-red-50 text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300";
++                  } else if (missedRight) {
++                    tone = "border-emerald-200/70 text-emerald-700 dark:border-emerald-500/20 dark:text-emerald-400";
++                  }
+                   return (
+                     <li
+                       key={opt.key}
+@@ -419,16 +436,8 @@ function AnswerReport({ row, questions, onClose }: { row: ResultRow; questions:
+               </ul>
+ 
+               <p className={`${metaText} mt-2.5 flex items-center gap-3 pl-0.5`}>
+-                <span
+-                  className={
+-                    state === "right"
+-                      ? "text-emerald-600 dark:text-emerald-400"
+-                      : state === "wrong"
+-                        ? "text-red-600 dark:text-red-400"
+-                        : ""
+-                  }
+-                >
+-                  {state === "right" ? "Correct" : state === "wrong" ? "Wrong" : "Skipped"}
++                <span className={MARK_TEXT[state]}>
++                  {MARK_LABEL[state]}
+                 </span>
+                 {answer?.seconds ? (
+                   <span className="inline-flex items-center gap-1 tabular-nums">
+diff --git a/src/components/shop/FutureVoyagerModal.tsx b/src/components/shop/FutureVoyagerModal.tsx
+index 0e12a47..34359d6 100644
+--- a/src/components/shop/FutureVoyagerModal.tsx
++++ b/src/components/shop/FutureVoyagerModal.tsx
+@@ -67,10 +67,17 @@ export default function FutureVoyagerModal({ passesOwned, using, result, onClose
+ 
+   const emptyDaySelected = days?.some((d) => d.tasks === 0 && selected.includes(d.date));
+ 
++  let title = "Choose days to complete";
++  if (result) title = result.count > 1 ? "Passes used" : "Pass used";
++
++  let actionLabel = `Use ${selected.length} Pass${selected.length !== 1 ? "es" : ""}`;
++  if (selected.length === 0) actionLabel = "Select a day";
++  if (using) actionLabel = "Using...";
++
+   return (
+     // Same width and order as the Time Travel popup: picker, how it works, picked days, action
+     <Modal
+-      title={result ? (result.count > 1 ? "Passes used" : "Pass used") : "Choose days to complete"}
++      title={title}
+       onClose={onClose}
+       size="max-w-3xl"
+       busy={using}
+@@ -109,21 +116,23 @@ export default function FutureVoyagerModal({ passesOwned, using, result, onClose
+                       const isSelected = selected.includes(day.date);
+                       const blocked = day.done || (!isSelected && atLimit && passesOwned > 1);
+                       const muted = isSelected ? "opacity-70" : "text-gray-500 dark:text-gray-400";
++                      const idle = blocked ? "opacity-45" : "hover:border-gray-400 hover:bg-gray-50 dark:hover:border-white/30 dark:hover:bg-white/[0.05]";
++                      let status = taskLabel(day) + " left";
++                      if (day.done) status = "already done";
++                      else if (day.tasks === 0) status = "no tasks";
+                       return (
+                         <button
+                           key={day.date}
+                           type="button"
+                           aria-pressed={isSelected}
+-                          aria-label={`${format(day.date, { weekday: "long", month: "long", day: "numeric" })}, ${day.done ? "already done" : day.tasks === 0 ? "no tasks" : taskLabel(day) + " left"}`}
++                          aria-label={`${format(day.date, { weekday: "long", month: "long", day: "numeric" })}, ${status}`}
+                           disabled={using || blocked}
+                           onClick={() => toggle(day.date)}
+                           style={{ animationDelay: `${i * 35}ms` }}
+                           className={`zg-rise flex h-[78px] flex-col items-center justify-center rounded-xl border px-1 transition-colors disabled:cursor-not-allowed sm:h-[136px] ${
+                             isSelected
+                               ? "border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900"
+-                              : `border-gray-200 text-gray-900 dark:border-white/10 dark:text-white ${
+-                                  blocked ? "opacity-45" : "hover:border-gray-400 hover:bg-gray-50 dark:hover:border-white/30 dark:hover:bg-white/[0.05]"
+-                                }`
++                              : `border-gray-200 text-gray-900 dark:border-white/10 dark:text-white ${idle}`
+                           }`}
+                         >
+                           <span className={`text-[11px] sm:text-xs ${muted}`}>
+@@ -178,11 +187,7 @@ export default function FutureVoyagerModal({ passesOwned, using, result, onClose
+             className={`${modalButtonPrimary} w-full`}
+           >
+             <CalendarCheck size={16} />
+-            {using
+-              ? "Using..."
+-              : selected.length === 0
+-                ? "Select a day"
+-                : `Use ${selected.length} Pass${selected.length !== 1 ? "es" : ""}`}
++            {actionLabel}
+           </button>
+         </div>
+       </PowerUpUseBody>
