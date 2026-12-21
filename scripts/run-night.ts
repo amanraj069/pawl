@@ -1,6 +1,7 @@
 // Runs the crew: solve, verify, receipt and PR for each batch, then the morning report.
 //   --scheduled                the real night, 23:00 to 07:00 IST, in runs/<morning date>
 //   --trial <minutes>          a supervised trial window that starts now
+//   --label <name>             with --trial, a second trial on the same day gets its own folder
 //   --night <dir> --plan <p>   a few batches by hand, with --batches N
 //   --night <dir> --prs-only   reruns only the PR step
 import { realpathSync } from "node:fs";
@@ -858,7 +859,7 @@ async function runScheduled(ctx: Context, window: NightWindow): Promise<void> {
 
 function windowFromArgs(argv: readonly string[], now: Date): NightWindow | undefined {
   const trial = flag(argv, "--trial");
-  if (trial !== undefined) return trialWindow(now, Number(trial));
+  if (trial !== undefined) return trialWindow(now, Number(trial), flag(argv, "--label"));
   return argv.includes("--scheduled") ? nightWindowFor(now) : undefined;
 }
 
@@ -883,7 +884,7 @@ export async function main(argv: readonly string[], io: NightIo): Promise<number
   const planPath = flag(argv, "--plan");
   const prsOnly = argv.includes("--prs-only");
   if (nightDir === undefined) {
-    io.out("Usage: npm run night -- (--scheduled | --trial <minutes> | --night <dir> (--plan <plan> [--batches 3] | --prs-only))");
+    io.out("Usage: npm run night -- (--scheduled | --trial <minutes> [--label <name>] | --night <dir> (--plan <plan> [--batches 3] | --prs-only))");
     return 1;
   }
   await mkdir(stateDir(nightDir), { recursive: true });

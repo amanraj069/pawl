@@ -39,6 +39,8 @@ describe("night window", () => {
     const w = trialWindow(now, 30);
     expect([w.start.toISOString(), w.end.toISOString(), w.name, w.trial]).toEqual(["2026-12-19T04:00:00.000Z", "2026-12-19T04:30:00.000Z", "2026-12-19-trial", true]);
     expect(() => trialWindow(now, 0)).toThrow("whole number of minutes");
+    expect(trialWindow(now, 30, "b").name).toBe(`${w.name}-b`);
+    expect(() => trialWindow(now, 30, "B 2")).toThrow("1 to 12 lowercase letters or digits");
     expect(() => trialWindow(now, Number.NaN)).toThrow("whole number of minutes");
   });
 });
