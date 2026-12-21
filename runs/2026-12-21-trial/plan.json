@@ -1,0 +1,567 @@
+{
+  "createdAt": "2026-12-21T04:52:44.876Z",
+  "project": "target-app-candidates",
+  "backlogProject": "amanraj069_target-app",
+  "maxBatches": 15,
+  "rules": [
+    {
+      "key": "typescript:S3358",
+      "name": "Ternary operators should not be nested",
+      "source": "candidate",
+      "impact": "MAINTAINABILITY:MEDIUM",
+      "weight": 1,
+      "violations": 175,
+      "files": 56,
+      "effortMinutes": 5,
+      "score": 35,
+      "reason": "maintainability medium impact (weight 1), 175 violations in 56 files, 5min each, score 35.0",
+      "batches": [
+        {
+          "id": "S3358-01",
+          "files": [
+            "src/app/dashboard/academia/page.tsx",
+            "src/app/dashboard/inbox/page.tsx",
+            "src/app/dashboard/notes/components/DocumentOutline.tsx"
+          ],
+          "violations": 5
+        },
+        {
+          "id": "S3358-02",
+          "files": [
+            "src/app/dashboard/notes/extensions/CodeBlockComponent.tsx",
+            "src/app/dashboard/notes/extensions/ResizableImageComponent.tsx",
+            "src/app/dashboard/notes/NoteEditor.tsx"
+          ],
+          "violations": 10
+        },
+        {
+          "id": "S3358-03",
+          "files": [
+            "src/app/dashboard/notes/NotesApp.tsx",
+            "src/app/dashboard/notes/NotesGrid.tsx",
+            "src/app/dashboard/notes/NotesList.tsx"
+          ],
+          "violations": 14
+        },
+        {
+          "id": "S3358-04",
+          "files": [
+            "src/app/dashboard/quizzes/create/page.tsx",
+            "src/app/dashboard/quizzes/host/[quizId]/page.tsx",
+            "src/app/dashboard/quizzes/page.tsx"
+          ],
+          "violations": 12
+        },
+        {
+          "id": "S3358-05",
+          "files": [
+            "src/app/dashboard/quizzes/practice/[quizId]/page.tsx",
+            "src/app/dashboard/quizzes/practice/[quizId]/take/page.tsx",
+            "src/app/dashboard/quizzes/practice/generate/page.tsx"
+          ],
+          "violations": 14
+        },
+        {
+          "id": "S3358-06",
+          "files": [
+            "src/app/dashboard/quizzes/practice/progress/page.tsx",
+            "src/app/dashboard/quizzes/PracticeQuizzesTab.tsx",
+            "src/app/dashboard/quizzes/sessions/[quizId]/[sessionId]/page.tsx"
+          ],
+          "violations": 8
+        },
+        {
+          "id": "S3358-07",
+          "files": [
+            "src/app/error.tsx",
+            "src/app/hosted/[quizId]/page.tsx",
+            "src/app/joinQuiz/page.tsx"
+          ],
+          "violations": 13
+        },
+        {
+          "id": "S3358-08",
+          "files": [
+            "src/app/profile/page.tsx",
+            "src/app/settings/page.tsx",
+            "src/app/shop/page.tsx"
+          ],
+          "violations": 19
+        },
+        {
+          "id": "S3358-09",
+          "files": [
+            "src/app/studentsHub/[category]/page.tsx",
+            "src/app/studentsHub/page.tsx",
+            "src/components/ActivityGraph.tsx"
+          ],
+          "violations": 4
+        },
+        {
+          "id": "S3358-10",
+          "files": [
+            "src/components/app-shell/AppShell.tsx",
+            "src/components/app-shell/LockedPage.tsx",
+            "src/components/badges/BadgeDetailModal.tsx"
+          ],
+          "violations": 3
+        },
+        {
+          "id": "S3358-11",
+          "files": [
+            "src/components/badges/BadgeSlotPicker.tsx",
+            "src/components/badges/BadgeUnlockWatcher.tsx",
+            "src/components/borders/BorderPreview.tsx"
+          ],
+          "violations": 7
+        },
+        {
+          "id": "S3358-12",
+          "files": [
+            "src/components/credits/CreditsPill.tsx",
+            "src/components/goals/AddDailyTaskModal.tsx",
+            "src/components/goals/AddGoalForm.tsx"
+          ],
+          "violations": 3
+        },
+        {
+          "id": "S3358-13",
+          "files": [
+            "src/components/goals/AddTaskForm.tsx",
+            "src/components/goals/DailyTaskItem.tsx",
+            "src/components/goals/DailyTasks.tsx"
+          ],
+          "violations": 9
+        },
+        {
+          "id": "S3358-14",
+          "files": [
+            "src/components/goals/GoalPlannerModal.tsx",
+            "src/components/goals/Goals.tsx",
+            "src/components/goals/StudyPlannerModal.tsx"
+          ],
+          "violations": 10
+        },
+        {
+          "id": "S3358-15",
+          "files": [
+            "src/components/inbox/NotificationRow.tsx",
+            "src/components/landing/FeatureMocks.tsx",
+            "src/components/landing/FeaturesSection.tsx"
+          ],
+          "violations": 14
+        },
+        {
+          "id": "S3358-16",
+          "files": [
+            "src/components/landing/Footer.tsx",
+            "src/components/LoginStreakBonus.tsx",
+            "src/components/NotificationBell.tsx"
+          ],
+          "violations": 5
+        },
+        {
+          "id": "S3358-17",
+          "files": [
+            "src/components/profile/ProfileCards.tsx",
+            "src/components/quizzes/LiveQuizResults.tsx",
+            "src/components/shop/FutureVoyagerModal.tsx"
+          ],
+          "violations": 14
+        },
+        {
+          "id": "S3358-18",
+          "files": [
+            "src/components/shop/TimeTravelModal.tsx",
+            "src/components/StreakIcon.tsx",
+            "src/components/ui/LoadMore.tsx"
+          ],
+          "violations": 8
+        },
+        {
+          "id": "S3358-19",
+          "files": [
+            "src/components/ui/SlidingTabs.tsx",
+            "src/lib/badgeMotion.ts"
+          ],
+          "violations": 3
+        }
+      ],
+      "queuedBatches": 15
+    },
+    {
+      "key": "typescript:S3776",
+      "name": "Cognitive Complexity of functions should not be too high",
+      "source": "candidate",
+      "impact": "MAINTAINABILITY:HIGH",
+      "weight": 2,
+      "violations": 45,
+      "files": 35,
+      "effortMinutes": 5,
+      "score": 18,
+      "reason": "maintainability high impact (weight 2), 45 violations in 35 files, 5min each, score 18.0",
+      "batches": [
+        {
+          "id": "S3776-01",
+          "files": [
+            "src/app/badges/page.tsx",
+            "src/app/dashboard/academia/page.tsx",
+            "src/app/dashboard/notes/extensions/CodeBlockComponent.tsx"
+          ],
+          "violations": 5
+        },
+        {
+          "id": "S3776-02",
+          "files": [
+            "src/app/dashboard/notes/extensions/ResizableImageComponent.tsx",
+            "src/app/dashboard/notes/NoteEditor.tsx",
+            "src/app/dashboard/notes/NotesApp.tsx"
+          ],
+          "violations": 4
+        },
+        {
+          "id": "S3776-03",
+          "files": [
+            "src/app/dashboard/notes/NotesGrid.tsx",
+            "src/app/dashboard/quizzes/create/page.tsx",
+            "src/app/dashboard/quizzes/host/[quizId]/page.tsx"
+          ],
+          "violations": 3
+        },
+        {
+          "id": "S3776-04",
+          "files": [
+            "src/app/dashboard/quizzes/page.tsx",
+            "src/app/dashboard/quizzes/practice/[quizId]/take/page.tsx",
+            "src/app/dashboard/quizzes/practice/generate/page.tsx"
+          ],
+          "violations": 3
+        },
+        {
+          "id": "S3776-05",
+          "files": [
+            "src/app/dashboard/quizzes/practice/progress/page.tsx",
+            "src/app/hosted/[quizId]/page.tsx",
+            "src/app/joinQuiz/page.tsx"
+          ],
+          "violations": 5
+        },
+        {
+          "id": "S3776-06",
+          "files": [
+            "src/app/settings/page.tsx",
+            "src/app/shop/page.tsx",
+            "src/components/ActivityGraph.tsx"
+          ],
+          "violations": 6
+        },
+        {
+          "id": "S3776-07",
+          "files": [
+            "src/components/app-shell/AppShell.tsx",
+            "src/components/badges/BadgeArt.tsx",
+            "src/components/badges/BadgeDetailModal.tsx"
+          ],
+          "violations": 4
+        },
+        {
+          "id": "S3776-08",
+          "files": [
+            "src/components/badges/BadgeUnlockWatcher.tsx",
+            "src/components/borders/BorderPreview.tsx",
+            "src/components/goals/DailyTasks.tsx"
+          ],
+          "violations": 4
+        },
+        {
+          "id": "S3776-09",
+          "files": [
+            "src/components/goals/GoalPlannerModal.tsx",
+            "src/components/goals/Goals.tsx",
+            "src/components/goals/StudyPlannerModal.tsx"
+          ],
+          "violations": 3
+        },
+        {
+          "id": "S3776-10",
+          "files": [
+            "src/components/inbox/NotificationRow.tsx",
+            "src/components/landing/FeatureMocks.tsx",
+            "src/components/landing/FeaturesSection.tsx"
+          ],
+          "violations": 3
+        },
+        {
+          "id": "S3776-11",
+          "files": [
+            "src/components/PhotoEditor.tsx",
+            "src/components/StreakBrokenPopup.tsx",
+            "src/components/StreakIcon.tsx"
+          ],
+          "violations": 3
+        },
+        {
+          "id": "S3776-12",
+          "files": [
+            "src/contexts/AuthContext.tsx",
+            "src/contexts/NavigationContext.tsx"
+          ],
+          "violations": 2
+        }
+      ],
+      "queuedBatches": 0
+    },
+    {
+      "key": "typescript:S4624",
+      "name": "Template literals should not be nested",
+      "source": "candidate",
+      "impact": "MAINTAINABILITY:MEDIUM",
+      "weight": 1,
+      "violations": 12,
+      "files": 10,
+      "effortMinutes": 10,
+      "score": 1.2,
+      "reason": "maintainability medium impact (weight 1), 12 violations in 10 files, 10min each, score 1.2",
+      "batches": [
+        {
+          "id": "S4624-01",
+          "files": [
+            "src/app/dashboard/academia/page.tsx",
+            "src/app/dashboard/notes/NotesApp.tsx",
+            "src/app/dashboard/quizzes/page.tsx"
+          ],
+          "violations": 5
+        },
+        {
+          "id": "S4624-02",
+          "files": [
+            "src/app/leaderboard/[quizId]/page.tsx",
+            "src/app/login/page.tsx",
+            "src/components/goals/Goals.tsx"
+          ],
+          "violations": 3
+        },
+        {
+          "id": "S4624-03",
+          "files": [
+            "src/components/landing/FeatureMocks.tsx",
+            "src/components/quizzes/LiveQuizResults.tsx",
+            "src/config/api.ts"
+          ],
+          "violations": 3
+        },
+        {
+          "id": "S4624-04",
+          "files": [
+            "src/services/notesService.ts"
+          ],
+          "violations": 1
+        }
+      ],
+      "queuedBatches": 0
+    },
+    {
+      "key": "typescript:S1854",
+      "name": "Unused assignments should be removed",
+      "source": "candidate",
+      "impact": "MAINTAINABILITY:MEDIUM",
+      "weight": 1,
+      "violations": 1,
+      "files": 1,
+      "effortMinutes": 1,
+      "score": 1,
+      "reason": "maintainability medium impact (weight 1), 1 violation in 1 file, 1min each, score 1.0",
+      "batches": [
+        {
+          "id": "S1854-01",
+          "files": [
+            "src/app/dashboard/notes/extensions/ResizableImageComponent.tsx"
+          ],
+          "violations": 1
+        }
+      ],
+      "queuedBatches": 0
+    },
+    {
+      "key": "typescript:S4043",
+      "name": "Array-mutating methods should not be used misleadingly",
+      "source": "candidate",
+      "impact": "MAINTAINABILITY:MEDIUM",
+      "weight": 1,
+      "violations": 2,
+      "files": 2,
+      "effortMinutes": 5,
+      "score": 0.4,
+      "reason": "maintainability medium impact (weight 1), 2 violations in 2 files, 5min each, score 0.4",
+      "batches": [
+        {
+          "id": "S4043-01",
+          "files": [
+            "src/app/dashboard/quizzes/practice/[quizId]/take/page.tsx",
+            "src/app/dashboard/quizzes/practice/progress/page.tsx"
+          ],
+          "violations": 2
+        }
+      ],
+      "queuedBatches": 0
+    },
+    {
+      "key": "typescript:S3735",
+      "name": "\"void\" should not be used",
+      "source": "candidate",
+      "impact": "MAINTAINABILITY:HIGH",
+      "weight": 2,
+      "violations": 1,
+      "files": 1,
+      "effortMinutes": 5,
+      "score": 0.4,
+      "reason": "maintainability high impact (weight 2), 1 violation in 1 file, 5min each, score 0.4",
+      "batches": [
+        {
+          "id": "S3735-01",
+          "files": [
+            "src/components/credits/CreditsPill.tsx"
+          ],
+          "violations": 1
+        }
+      ],
+      "queuedBatches": 0
+    },
+    {
+      "key": "typescript:S5843",
+      "name": "Regular expressions should not be too complicated",
+      "source": "candidate",
+      "impact": "MAINTAINABILITY:MEDIUM",
+      "weight": 1,
+      "violations": 3,
+      "files": 1,
+      "effortMinutes": 8,
+      "score": 0.38,
+      "reason": "maintainability medium impact (weight 1), 3 violations in 1 file, 8min each, score 0.4",
+      "batches": [
+        {
+          "id": "S5843-01",
+          "files": [
+            "src/app/dashboard/notes/extensions/CodeBlockComponent.tsx"
+          ],
+          "violations": 3
+        }
+      ],
+      "queuedBatches": 0
+    },
+    {
+      "key": "typescript:S4634",
+      "name": "Shorthand promises should be used",
+      "source": "candidate",
+      "impact": "MAINTAINABILITY:MEDIUM",
+      "weight": 1,
+      "violations": 1,
+      "files": 1,
+      "effortMinutes": 5,
+      "score": 0.2,
+      "reason": "maintainability medium impact (weight 1), 1 violation in 1 file, 5min each, score 0.2",
+      "batches": [
+        {
+          "id": "S4634-01",
+          "files": [
+            "src/app/dashboard/notes/extensions/ResizableImageComponent.tsx"
+          ],
+          "violations": 1
+        }
+      ],
+      "queuedBatches": 0
+    },
+    {
+      "key": "typescript:S4144",
+      "name": "Functions should not have identical implementations",
+      "source": "candidate",
+      "impact": "MAINTAINABILITY:MEDIUM",
+      "weight": 1,
+      "violations": 2,
+      "files": 2,
+      "effortMinutes": 15,
+      "score": 0.13,
+      "reason": "maintainability medium impact (weight 1), 2 violations in 2 files, 15min each, score 0.1",
+      "batches": [
+        {
+          "id": "S4144-01",
+          "files": [
+            "src/components/AnimatedSection.tsx",
+            "src/services/quizzesService.ts"
+          ],
+          "violations": 2
+        }
+      ],
+      "queuedBatches": 0
+    }
+  ],
+  "skipped": [],
+  "cleanCandidates": [
+    "typescript:S888",
+    "typescript:S1119",
+    "typescript:S1121",
+    "typescript:S1134",
+    "typescript:S1226",
+    "typescript:S1439",
+    "typescript:S1479",
+    "typescript:S1515",
+    "typescript:S1607",
+    "typescript:S1871",
+    "typescript:S1994",
+    "typescript:S2004",
+    "typescript:S2234",
+    "typescript:S2301",
+    "typescript:S2392",
+    "typescript:S2589",
+    "typescript:S2681",
+    "typescript:S2692",
+    "typescript:S2870",
+    "typescript:S2925",
+    "typescript:S3001",
+    "typescript:S3415",
+    "typescript:S3579",
+    "typescript:S3972",
+    "typescript:S4030",
+    "typescript:S4158",
+    "typescript:S4165",
+    "typescript:S4524",
+    "typescript:S4619",
+    "typescript:S4621",
+    "typescript:S4623",
+    "typescript:S4782",
+    "typescript:S5257",
+    "typescript:S5842",
+    "typescript:S5860",
+    "typescript:S5869",
+    "typescript:S5958",
+    "typescript:S5976",
+    "typescript:S6019",
+    "typescript:S6035",
+    "typescript:S6079",
+    "typescript:S6092",
+    "typescript:S6326",
+    "typescript:S6331",
+    "typescript:S6397",
+    "typescript:S6486",
+    "typescript:S6564",
+    "typescript:S6627",
+    "typescript:S8754",
+    "typescript:S8781",
+    "typescript:S8782",
+    "typescript:S8783",
+    "typescript:S8907",
+    "typescript:S8932",
+    "typescript:S8967",
+    "typescript:S8968",
+    "typescript:S9027",
+    "typescript:S9078",
+    "typescript:S9144",
+    "typescript:S9169",
+    "typescript:S9339"
+  ],
+  "totals": {
+    "violations": 242,
+    "batches": 41,
+    "queuedBatches": 15
+  }
+}

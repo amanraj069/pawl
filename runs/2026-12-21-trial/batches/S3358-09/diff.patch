@@ -1,0 +1,126 @@
+diff --git a/src/app/studentsHub/[category]/page.tsx b/src/app/studentsHub/[category]/page.tsx
+index dcecb75..7c08a30 100644
+--- a/src/app/studentsHub/[category]/page.tsx
++++ b/src/app/studentsHub/[category]/page.tsx
+@@ -93,7 +93,8 @@ export default function CategoryPage() {
+   const total = categoryInfo.benefits.length;
+   const shown = filteredBenefits.length;
+   const query = searchQuery.trim();
+-  const offerCount = query ? `${shown} of ${total} offers` : `${total} student offer${total === 1 ? "" : "s"}`;
++  const plural = total === 1 ? "" : "s";
++  const offerCount = query ? `${shown} of ${total} offers` : `${total} student offer${plural}`;
+ 
+   return (
+     <DashboardLayout>
+diff --git a/src/app/studentsHub/page.tsx b/src/app/studentsHub/page.tsx
+index 7b70c1e..23b2521 100644
+--- a/src/app/studentsHub/page.tsx
++++ b/src/app/studentsHub/page.tsx
+@@ -143,6 +143,12 @@ const enamelTile = `${tileSize} ${enamel} text-zinc-100`;
+ const arrowOut = `${hubCardArrow} !transition-all duration-200 motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5`;
+ const arrowIn = `${hubCardArrow} !transition-all duration-200 motion-safe:group-hover:translate-x-0.5`;
+ 
++// A logo that fills the tile covers it; other logos sit small in the middle
++const logoClass = (pack: { fill?: boolean; mono?: boolean }) => {
++  if (pack.fill) return "h-full w-full object-cover";
++  return `h-6 w-6 object-contain sm:h-[26px] sm:w-[26px] ${pack.mono ? "dark:invert dark:mix-blend-screen" : ""}`;
++};
++
+ export default function StudentsHub() {
+   // Open to everyone: a shared link shows the hub inside the app, other sections locked
+   const { isLoggedIn } = useAuth();
+@@ -179,11 +185,7 @@ export default function StudentsHub() {
+                   <img
+                     src={pack.logo}
+                     alt=""
+-                    className={
+-                      pack.fill
+-                        ? "h-full w-full object-cover"
+-                        : `h-6 w-6 object-contain sm:h-[26px] sm:w-[26px] ${pack.mono ? "dark:invert dark:mix-blend-screen" : ""}`
+-                    }
++                    className={logoClass(pack)}
+                   />
+                 </div>
+                 <div className="min-w-0 flex-1">
+diff --git a/src/components/ActivityGraph.tsx b/src/components/ActivityGraph.tsx
+index e8a0d6d..22bb37f 100644
+--- a/src/components/ActivityGraph.tsx
++++ b/src/components/ActivityGraph.tsx
+@@ -57,6 +57,12 @@ const yearLabel = (y: YearChoice) => (y === null ? "Current" : String(y));
+ 
+ const isPartialDay = (day: ActivityDay) => day.count > 0 && (day.pending ?? 0) > 0;
+ 
++/** Gap before a month: none for the first, wider when it starts a new week column */
++const monthGapClass = (month: MonthData, monthIdx: number) => {
++  if (monthIdx <= 0) return "";
++  return month.startsOnSunday ? "ml-2 sm:ml-4" : "ml-[3px] sm:ml-[6px]";
++};
++
+ const MONTHS = [
+   "Jan",
+   "Feb",
+@@ -392,6 +398,27 @@ export default function ActivityGraph({
+     </div>
+   );
+ 
++  const tooltipText = (day: ActivityDay) => {
++    if (day.date === formattedJoinedDate) {
++      return <>🎉 Joined on {formatDate(day.date)}</>;
++    }
++    if (showPartialDays && isPartialDay(day)) {
++      return (
++        <>
++          {day.count} done, {day.pending} unfinished on{" "}
++          {formatDate(day.date)}
++        </>
++      );
++    }
++    return (
++      <>
++        {day.count} contribution
++        {day.count !== 1 ? "s" : ""} on{" "}
++        {formatDate(day.date)}
++      </>
++    );
++  };
++
+   return (
+     <div
+       className={`border border-gray-200 dark:border-white/10 p-3 md:p-4 bg-white dark:bg-[#131313] rounded-xl ${className}`}
+@@ -436,13 +463,7 @@ export default function ActivityGraph({
+             {months.map((month, monthIdx) => (
+               <div
+                 key={monthIdx}
+-                className={`flex flex-col ${
+-                  monthIdx > 0
+-                    ? month.startsOnSunday
+-                      ? "ml-2 sm:ml-4"
+-                      : "ml-[3px] sm:ml-[6px]"
+-                    : ""
+-                }`}
++                className={`flex flex-col ${monthGapClass(month, monthIdx)}`}
+               >
+                 {/* Grid for this month */}
+                 <div className="flex gap-[2px] sm:gap-[3px]">
+@@ -494,20 +515,7 @@ export default function ActivityGraph({
+           }}
+         >
+           <div className="font-medium">
+-            {hoveredDay.date === formattedJoinedDate ? (
+-              <>🎉 Joined on {formatDate(hoveredDay.date)}</>
+-            ) : showPartialDays && isPartialDay(hoveredDay) ? (
+-              <>
+-                {hoveredDay.count} done, {hoveredDay.pending} unfinished on{" "}
+-                {formatDate(hoveredDay.date)}
+-              </>
+-            ) : (
+-              <>
+-                {hoveredDay.count} contribution
+-                {hoveredDay.count !== 1 ? "s" : ""} on{" "}
+-                {formatDate(hoveredDay.date)}
+-              </>
+-            )}
++            {tooltipText(hoveredDay)}
+           </div>
+         </div>
+       )}
