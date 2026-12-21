@@ -1,0 +1,79 @@
+{
+  "rule": "typescript:S3358",
+  "batch": "S3358-06",
+  "files": [
+    "src/app/dashboard/quizzes/PracticeQuizzesTab.tsx",
+    "src/app/dashboard/quizzes/practice/progress/page.tsx",
+    "src/app/dashboard/quizzes/sessions/[quizId]/[sessionId]/page.tsx"
+  ],
+  "idempotencyKey": "typescript:S3358:2885dfc928cb",
+  "verdict": "accepted",
+  "reason": null,
+  "checks": [
+    {
+      "name": "anti-gaming",
+      "status": "passed",
+      "evidence": "no suppressions, no any types, no test changes, 223 Playwright tests before and after"
+    },
+    {
+      "name": "scope",
+      "status": "passed",
+      "evidence": "3 files from the batch, 72 of 200 lines"
+    },
+    {
+      "name": "build",
+      "status": "passed",
+      "evidence": "typecheck and lint on 3 files pass"
+    },
+    {
+      "name": "tests",
+      "status": "passed",
+      "evidence": "11 of 11 tests in 1 spec pass, 2 tests passed only on a retry: quizzes.spec.ts › the practice tab without quizzes offers to generate one, quizzes.spec.ts › practice progress without attempts says there is nothing yet"
+    },
+    {
+      "name": "sonarqube",
+      "status": "passed",
+      "evidence": "typescript:S3358 went from 8 to 0 in a fresh analysis, with no new issues"
+    }
+  ],
+  "sonarAnalysisId": "37178b4e-27a1-4d6f-81e6-6922fe5090eb",
+  "sonarTaskIds": {
+    "before": "5cb0484c-a971-4648-85a0-1befaeb354f4",
+    "after": "b97331ff-8819-4e3f-aa80-dfe45e79ba1e"
+  },
+  "violations": {
+    "before": 8,
+    "after": 0
+  },
+  "prGate": "pending",
+  "prNumber": 59,
+  "omegaRunId": "night-2026-12-19T03-50-01-232Z",
+  "verifiedTreeRunId": "night-2026-12-19T03-50-01-232Z:S3358-06",
+  "observeTraceId": null,
+  "tirionSessionId": "sess_5ab5da0a7bc6d1ab",
+  "model": "claude-opus-5-5",
+  "vortex": {
+    "phase": "unavailable",
+    "introduced": null,
+    "solvedByVortex": null,
+    "leftAfterFreshAnalysis": 0
+  },
+  "tests": {
+    "specsRun": 1,
+    "testsRun": 11,
+    "passed": 11
+  },
+  "trajectoryScore": null,
+  "costUsd": 0.244365,
+  "diff": {
+    "added": 42,
+    "removed": 30
+  },
+  "pending": [
+    "prGate",
+    "vortex",
+    "trajectoryScore",
+    "observeTraceId"
+  ],
+  "createdAt": "2026-12-19T04:09:38.540Z"
+}

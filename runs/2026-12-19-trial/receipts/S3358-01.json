@@ -1,0 +1,79 @@
+{
+  "rule": "typescript:S3358",
+  "batch": "S3358-01",
+  "files": [
+    "src/app/dashboard/academia/page.tsx",
+    "src/app/dashboard/inbox/page.tsx",
+    "src/app/dashboard/notes/components/DocumentOutline.tsx"
+  ],
+  "idempotencyKey": "typescript:S3358:f9db7f55ca9c",
+  "verdict": "accepted",
+  "reason": null,
+  "checks": [
+    {
+      "name": "anti-gaming",
+      "status": "passed",
+      "evidence": "no suppressions, no any types, no test changes, 223 Playwright tests before and after"
+    },
+    {
+      "name": "scope",
+      "status": "passed",
+      "evidence": "3 files from the batch, 47 of 200 lines"
+    },
+    {
+      "name": "build",
+      "status": "passed",
+      "evidence": "typecheck and lint on 3 files pass"
+    },
+    {
+      "name": "tests",
+      "status": "passed",
+      "evidence": "55 of 55 tests in 4 specs pass"
+    },
+    {
+      "name": "sonarqube",
+      "status": "passed",
+      "evidence": "typescript:S3358 went from 5 to 0 in a fresh analysis, with no new issues"
+    }
+  ],
+  "sonarAnalysisId": "6751cfb7-717c-42cb-8896-42a5b7a82301",
+  "sonarTaskIds": {
+    "before": "958671bf-3eb4-4f9e-a535-385dccf5a0e0",
+    "after": "61a61570-5187-4f94-a68a-955e55c0621c"
+  },
+  "violations": {
+    "before": 5,
+    "after": 0
+  },
+  "prGate": "pending",
+  "prNumber": 54,
+  "omegaRunId": "night-2026-12-19T03-50-01-232Z",
+  "verifiedTreeRunId": "night-2026-12-19T03-50-01-232Z:S3358-01",
+  "observeTraceId": null,
+  "tirionSessionId": "sess_fb1ff72511e1bcd1",
+  "model": "claude-opus-5-5",
+  "vortex": {
+    "phase": "unavailable",
+    "introduced": null,
+    "solvedByVortex": null,
+    "leftAfterFreshAnalysis": 0
+  },
+  "tests": {
+    "specsRun": 4,
+    "testsRun": 55,
+    "passed": 55
+  },
+  "trajectoryScore": null,
+  "costUsd": 0.209293,
+  "diff": {
+    "added": 32,
+    "removed": 15
+  },
+  "pending": [
+    "prGate",
+    "vortex",
+    "trajectoryScore",
+    "observeTraceId"
+  ],
+  "createdAt": "2026-12-19T03:52:54.562Z"
+}

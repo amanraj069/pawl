@@ -1,0 +1,273 @@
+diff --git a/src/app/dashboard/notes/NotesApp.tsx b/src/app/dashboard/notes/NotesApp.tsx
+index a329e15..48a37df 100644
+--- a/src/app/dashboard/notes/NotesApp.tsx
++++ b/src/app/dashboard/notes/NotesApp.tsx
+@@ -444,12 +444,13 @@ export default function NotesApp({ initialDocId }: NotesAppProps = {}) {
+     async (id: string) => {
+       const name = categoriesRef.current.find((c) => c._id === id)?.name;
+       const inIt = allNotesRef.current.filter((n) => !n.trash && name && n.category === name).length;
++      const staying = inIt === 1 ? "note stays" : `${inIt} notes stay`;
+       const confirmed = await confirmDelete({
+         what: "category",
+         name,
+         detail:
+           inIt > 0
+-            ? `Its ${inIt === 1 ? "note stays" : `${inIt} notes stay`}, without a category.`
++            ? `Its ${staying}, without a category.`
+             : undefined,
+       });
+       if (!confirmed) return;
+@@ -615,13 +616,14 @@ export default function NotesApp({ initialDocId }: NotesAppProps = {}) {
+     }
+   }, []);
+ 
+-  const backLabel = activeCategory
+-    ? `Back to ${activeCategory === "__uncategorised" ? "Uncategorised" : activeCategory}`
+-    : sidebarView === "favorites"
+-      ? "Back to Favorites"
+-      : sidebarView === "trash"
+-        ? "Back to Trash"
+-        : "Back to all notes";
++  let backLabel = "Back to all notes";
++  if (activeCategory) {
++    backLabel = `Back to ${activeCategory === "__uncategorised" ? "Uncategorised" : activeCategory}`;
++  } else if (sidebarView === "favorites") {
++    backLabel = "Back to Favorites";
++  } else if (sidebarView === "trash") {
++    backLabel = "Back to Trash";
++  }
+ 
+   // ─── Render ───────────────────────────────────────────────
+   if (loading && allNotes.length === 0) {
+diff --git a/src/app/dashboard/notes/NotesGrid.tsx b/src/app/dashboard/notes/NotesGrid.tsx
+index 56615ed..f78e0cc 100644
+--- a/src/app/dashboard/notes/NotesGrid.tsx
++++ b/src/app/dashboard/notes/NotesGrid.tsx
+@@ -56,6 +56,12 @@ function formatDate(date: string) {
+   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+ }
+ 
++function sortOptionLabel(opt: SortOption) {
++  if (opt === "recent") return "Recent";
++  if (opt === "title") return "Title A-Z";
++  return "Oldest first";
++}
++
+ function getPreview(content: string) {
+   return content
+     .replace(/<[^>]*>/g, " ")
+@@ -118,23 +124,23 @@ export default function NotesGrid({
+   const categoryLabel =
+     activeCategory === "__uncategorised" ? "Uncategorised" : activeCategory || "All categories";
+ 
+-  const viewTitle =
+-    view === "trash"
+-      ? "Trash"
+-      : view === "favorites"
+-        ? "Favorites"
+-        : activeCategory && activeCategory !== "__uncategorised"
+-          ? activeCategory
+-          : activeCategory === "__uncategorised"
+-            ? "Uncategorised"
+-            : "All Notes";
++  let viewTitle = "All Notes";
++  if (view === "trash") {
++    viewTitle = "Trash";
++  } else if (view === "favorites") {
++    viewTitle = "Favorites";
++  } else if (activeCategory && activeCategory !== "__uncategorised") {
++    viewTitle = activeCategory;
++  } else if (activeCategory === "__uncategorised") {
++    viewTitle = "Uncategorised";
++  }
+ 
+-  const sortLabel =
+-    sortBy === "recent"
+-      ? "Recent"
+-      : sortBy === "title"
+-        ? "Title A-Z"
+-        : "Oldest";
++  let sortLabel = "Oldest";
++  if (sortBy === "recent") {
++    sortLabel = "Recent";
++  } else if (sortBy === "title") {
++    sortLabel = "Title A-Z";
++  }
+ 
+   // Filter notes based on current view
+   const filteredNotes = useMemo(() => {
+@@ -187,6 +193,47 @@ export default function NotesGrid({
+     });
+   }, [allNotes, view, activeCategory, sortBy, searchQuery]);
+ 
++  let emptyState: React.ReactNode;
++  if (searchQuery.trim()) {
++    emptyState = (
++      <EmptyState
++        icon={Search}
++        title="No notes found"
++        description={`Nothing matches “${searchQuery.trim()}”. Try a different search.`}
++      />
++    );
++  } else if (isTrash) {
++    emptyState = (
++      <EmptyState
++        icon={Trash2}
++        title="Trash is empty"
++        description="Notes you delete show up here. You can restore them or delete them for good."
++      />
++    );
++  } else if (view === "favorites") {
++    emptyState = (
++      <EmptyState
++        icon={Star}
++        title="No favorite notes"
++        description="Star a note to keep it here."
++      />
++    );
++  } else {
++    emptyState = (
++      <EmptyState
++        icon={FileText}
++        title={activeCategory ? "No notes in this category" : "No notes yet"}
++        description={"Write down ideas, links and to\u2011dos. Notes save as you type."}
++        action={
++          <button onClick={onCreateNote} className={btnPrimary}>
++            <Plus className="h-4 w-4" />
++            New note
++          </button>
++        }
++      />
++    );
++  }
++
+   return (
+     <div className="flex h-full min-h-0 flex-1 flex-col overflow-y-auto bg-transparent">
+       {/* Same column as every other app page (see DashboardLayout) */}
+@@ -238,11 +285,7 @@ export default function NotesGrid({
+                                   : "text-gray-600 dark:text-gray-400"
+                               }`}
+                             >
+-                              {opt === "recent"
+-                                ? "Recent"
+-                                : opt === "title"
+-                                  ? "Title A-Z"
+-                                  : "Oldest first"}
++                              {sortOptionLabel(opt)}
+                             </button>
+                           ),
+                         )}
+@@ -365,37 +408,7 @@ export default function NotesGrid({
+           className={`flex-1 pt-4 sm:pt-6 ${filteredNotes.length === 0 ? "flex items-center justify-center" : ""}`}
+         >
+           {filteredNotes.length === 0 ? (
+-            searchQuery.trim() ? (
+-              <EmptyState
+-                icon={Search}
+-                title="No notes found"
+-                description={`Nothing matches “${searchQuery.trim()}”. Try a different search.`}
+-              />
+-            ) : isTrash ? (
+-              <EmptyState
+-                icon={Trash2}
+-                title="Trash is empty"
+-                description="Notes you delete show up here. You can restore them or delete them for good."
+-              />
+-            ) : view === "favorites" ? (
+-              <EmptyState
+-                icon={Star}
+-                title="No favorite notes"
+-                description="Star a note to keep it here."
+-              />
+-            ) : (
+-              <EmptyState
+-                icon={FileText}
+-                title={activeCategory ? "No notes in this category" : "No notes yet"}
+-                description={"Write down ideas, links and to\u2011dos. Notes save as you type."}
+-                action={
+-                  <button onClick={onCreateNote} className={btnPrimary}>
+-                    <Plus className="h-4 w-4" />
+-                    New note
+-                  </button>
+-                }
+-              />
+-            )
++            emptyState
+           ) : (
+             <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
+               {/* New note card (not in trash) */}
+diff --git a/src/app/dashboard/notes/NotesList.tsx b/src/app/dashboard/notes/NotesList.tsx
+index fe46a1b..b7c940a 100644
+--- a/src/app/dashboard/notes/NotesList.tsx
++++ b/src/app/dashboard/notes/NotesList.tsx
+@@ -62,6 +62,39 @@ export default function NotesList({
+   isTrash,
+   loading,
+ }: NotesListProps) {
++  let emptyMessage = "No notes yet";
++  if (isTrash) {
++    emptyMessage = "Trash is empty";
++  } else if (searchQuery) {
++    emptyMessage = "No notes found";
++  }
++
++  // Shown instead of the list while loading or when there are no notes
++  let placeholder: React.ReactNode = null;
++  if (loading) {
++    placeholder = (
++      <div className="flex items-center justify-center py-12">
++        <div className="w-5 h-5 border-2 border-gray-300 dark:border-gray-600 border-t-gray-600 dark:border-t-gray-300 rounded-full animate-spin" />
++      </div>
++    );
++  } else if (notes.length === 0) {
++    placeholder = (
++      <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
++        <p className="text-sm text-gray-500 dark:text-gray-400">
++          {emptyMessage}
++        </p>
++        {!isTrash && !searchQuery && (
++          <button
++            onClick={onCreateNote}
++            className="mt-3 text-xs text-gray-500 hover:text-gray-900 dark:hover:text-white underline"
++          >
++            Create your first note
++          </button>
++        )}
++      </div>
++    );
++  }
++
+   return (
+     <div className="flex flex-col h-full bg-transparent">
+       {/* Header */}
+@@ -109,29 +142,7 @@ export default function NotesList({
+ 
+       {/* Notes list */}
+       <div className="flex-1 overflow-y-auto">
+-        {loading ? (
+-          <div className="flex items-center justify-center py-12">
+-            <div className="w-5 h-5 border-2 border-gray-300 dark:border-gray-600 border-t-gray-600 dark:border-t-gray-300 rounded-full animate-spin" />
+-          </div>
+-        ) : notes.length === 0 ? (
+-          <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
+-            <p className="text-sm text-gray-500 dark:text-gray-400">
+-              {isTrash
+-                ? "Trash is empty"
+-                : searchQuery
+-                  ? "No notes found"
+-                  : "No notes yet"}
+-            </p>
+-            {!isTrash && !searchQuery && (
+-              <button
+-                onClick={onCreateNote}
+-                className="mt-3 text-xs text-gray-500 hover:text-gray-900 dark:hover:text-white underline"
+-              >
+-                Create your first note
+-              </button>
+-            )}
+-          </div>
+-        ) : (
++        {placeholder ?? (
+           notes.map((note) => {
+             const active = note._id === activeNoteId;
+             const preview = getPreview(note.content);

@@ -1,0 +1,79 @@
+{
+  "rule": "typescript:S3358",
+  "batch": "S3358-03",
+  "files": [
+    "src/app/dashboard/notes/NotesApp.tsx",
+    "src/app/dashboard/notes/NotesGrid.tsx",
+    "src/app/dashboard/notes/NotesList.tsx"
+  ],
+  "idempotencyKey": "typescript:S3358:9a29826b7383",
+  "verdict": "accepted",
+  "reason": null,
+  "checks": [
+    {
+      "name": "anti-gaming",
+      "status": "passed",
+      "evidence": "no suppressions, no any types, no test changes, 223 Playwright tests before and after"
+    },
+    {
+      "name": "scope",
+      "status": "passed",
+      "evidence": "3 files from the batch, 192 of 200 lines"
+    },
+    {
+      "name": "build",
+      "status": "passed",
+      "evidence": "typecheck and lint on 3 files pass"
+    },
+    {
+      "name": "tests",
+      "status": "passed",
+      "evidence": "36 of 36 tests in 2 specs pass"
+    },
+    {
+      "name": "sonarqube",
+      "status": "passed",
+      "evidence": "typescript:S3358 went from 14 to 0 in a fresh analysis, with no new issues"
+    }
+  ],
+  "sonarAnalysisId": "5f8107c3-4948-4ddd-8f78-0501f4fcb2b7",
+  "sonarTaskIds": {
+    "before": "c6ee46b5-ec44-47b5-bdb9-cd3d55fc208d",
+    "after": "88151660-9b6e-41f5-992e-ae72a8ea43f0"
+  },
+  "violations": {
+    "before": 14,
+    "after": 0
+  },
+  "prGate": "pending",
+  "prNumber": 56,
+  "omegaRunId": "night-2026-12-19T03-50-01-232Z",
+  "verifiedTreeRunId": "night-2026-12-19T03-50-01-232Z:S3358-03",
+  "observeTraceId": null,
+  "tirionSessionId": "sess_a6218d4e54c4ede8",
+  "model": "claude-opus-5-5",
+  "vortex": {
+    "phase": "unavailable",
+    "introduced": null,
+    "solvedByVortex": null,
+    "leftAfterFreshAnalysis": 0
+  },
+  "tests": {
+    "specsRun": 2,
+    "testsRun": 36,
+    "passed": 36
+  },
+  "trajectoryScore": null,
+  "costUsd": 0.420414,
+  "diff": {
+    "added": 109,
+    "removed": 83
+  },
+  "pending": [
+    "prGate",
+    "vortex",
+    "trajectoryScore",
+    "observeTraceId"
+  ],
+  "createdAt": "2026-12-19T04:00:06.104Z"
+}
