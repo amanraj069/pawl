@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, IBM_Plex_Sans_Condensed } from "next/font/google";
 import { Nav } from "@/components/Nav";
-import { dateTime, ZONE_LABEL } from "@/lib/format";
+import { clock, date, ZONE_LABEL } from "@/lib/format";
 import { loadSite } from "@/lib/site";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
@@ -25,8 +25,16 @@ export default function RootLayout({ children }: { readonly children: React.Reac
       <body>
         <a className="skip" href="#main">Skip to content</a>
         <div className="shell">
-          <Nav builtAt={site === null ? null : `${dateTime(site.builtAt)} ${ZONE_LABEL}`} repoUrl={site === null ? null : `https://github.com/${site.repo}`} />
-          <main className="main" id="main">{children}</main>
+          <Nav />
+          <main className="main" id="main">
+            {children}
+            {site === null ? null : (
+              <footer className="foot">
+                {`Every number here is read from runs/, ladder.json and pawl.config.yaml, as of ${date(site.builtAt)} at ${clock(site.builtAt)} ${ZONE_LABEL}. `}
+                <a href={`https://github.com/${site.repo}`}>Source on GitHub</a>
+              </footer>
+            )}
+          </main>
         </div>
       </body>
     </html>

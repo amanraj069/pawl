@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Empty, LoadError } from "@/components/Empty";
 import { StateTag, StateWord, type GlyphKind } from "@/components/Glyph";
+import { KillPoints } from "@/components/KillPoints";
 import { dateTime, hoursMinutes, plural, ZONE_LABEL } from "@/lib/format";
 import { loadSite, type PlugTestResult } from "@/lib/site";
 
@@ -54,9 +55,15 @@ export default function PlugTest() {
       <header className="page-head">
         <span className="label">Plug test</span>
         <h1 className="page-title">
-          {result === null ? "The plug test has not been saved yet" : result.passed ? `${plural(result.cleanRuns, "clean run")} in a row` : `Run ${String(result.cleanRuns + 1)} failed after ${plural(result.cleanRuns, "clean run")}`}
+          {result === null ? "The plug test has not been saved yet" : result.passed ? `${plural(result.cleanRuns, "clean run")} in a row, ${plural(result.runs.reduce((n, r) => n + r.rounds.filter((x) => x.killed).length, 0), "kill")} with SIGKILL` : `Run ${String(result.cleanRuns + 1)} failed after ${plural(result.cleanRuns, "clean run")}`}
         </h1>
       </header>
+      {last === undefined ? null : (
+        <section className="stack" aria-labelledby="where">
+          <h2 className="section-title" id="where">Where the plug is pulled</h2>
+          <KillPoints points={last.rounds.map((r) => r.point)} />
+        </section>
+      )}
       <section className="stack narrow" aria-labelledby="command">
         <h2 className="section-title" id="command">Run it yourself</h2>
         <pre className="safety mono">npm run plug-test -- --times 20</pre>

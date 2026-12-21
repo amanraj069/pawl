@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChartLine, GithubLogo, ListChecks, MoonStars, Plug, Scroll, ShieldCheck, SunHorizon } from "@phosphor-icons/react";
+import { ChartLine, ListChecks, MoonStars, Plug, Scroll, ShieldCheck, SunHorizon } from "@phosphor-icons/react";
 import { Logo } from "./Logo";
 import { ThemeSwitch } from "./ThemeSwitch";
 
@@ -33,8 +33,8 @@ function Links({ links, path }: { readonly links: typeof WORK; readonly path: st
   );
 }
 
-/** Left navigation: the work in one group, the proof in another, then where the data came from. */
-export function Nav({ builtAt, repoUrl }: { readonly builtAt: string | null; readonly repoUrl: string | null }) {
+/** Left navigation: the work in one group, the proof in another, and the theme switch. */
+export function Nav() {
   const path = usePathname();
   return (
     <nav className="nav" aria-label="Main">
@@ -49,17 +49,7 @@ export function Nav({ builtAt, repoUrl }: { readonly builtAt: string | null; rea
         <span className="label nav-heading">Proof</span>
         <Links links={PROOF} path={path} />
       </div>
-      <div className="nav-foot stack" style={{ gap: 16 }}>
-        <div className="stack" style={{ gap: 4 }}>
-          {builtAt === null ? null : <span className="label">{`Data from ${builtAt}`}</span>}
-          <span className="label">Rebuilt after every night</span>
-          {repoUrl === null ? null : (
-            <a className="nav-source" href={repoUrl}>
-              <GithubLogo size={16} weight="regular" aria-hidden="true" />
-              Source on GitHub
-            </a>
-          )}
-        </div>
+      <div className="nav-foot">
         <ThemeSwitch />
       </div>
     </nav>

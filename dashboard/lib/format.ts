@@ -43,3 +43,16 @@ export function midCut(value: string, keep = 10): string {
 export function base(path: string): string {
   return `${process.env.PAGES_BASE_PATH ?? ""}${path}`;
 }
+
+/** A morning verdict without the run name in front, since the page label already names the run. */
+export function verdictBody(verdict: string): string {
+  const body = /^[^:]{1,60}:\s+(.+)$/s.exec(verdict)?.[1] ?? verdict;
+  return body.charAt(0).toUpperCase() + body.slice(1);
+}
+
+/** A limit as one plain sentence, for the budget stop the log records in a raw form. */
+export function limitLine(text: string): string {
+  const m = /Budget limit hit for rule (\S+?):\s*Projected run cost \$([\d.]+) would exceed budget \$([\d.]+)/i.exec(text);
+  if (m === null) return text.replace(/^Budget:\s*/, "");
+  return `${m[1] ?? "A rule"} stopped at its $${Number(m[3]).toFixed(2)} budget. The next batch would have brought it to $${Number(m[2]).toFixed(2)}.`;
+}
