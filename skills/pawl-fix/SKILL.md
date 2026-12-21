@@ -17,6 +17,7 @@ You are fixing real violations of one SonarQube rule in the target app. A person
 6. Keep the diff small. Change the lines the rule points at and only what they need.
 7. Match the code style already in the file.
 8. Do not install packages, run network commands, commit, push or open pull requests. Pawl does that after it checks your work.
+9. Nobody is there to approve a command, so one that needs approval ends the batch as refused. Read files with plain commands such as `cat`, `sed -n` and `grep`, and make changes with the edit tool. Do not use command substitution, `eval`, `node -e` or other inline scripts, and do not delete files or write anything outside the listed files, not even a temporary config in `/tmp`.
 
 ## Steps
 
