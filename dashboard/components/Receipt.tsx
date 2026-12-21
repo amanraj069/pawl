@@ -1,5 +1,5 @@
-import type { BatchView, NightView } from "@/lib/site";
-import { dateTime, usd, ZONE_LABEL } from "@/lib/format";
+import type { BatchView, DecisionView, NightView } from "@/lib/site";
+import { date, dateTime, usd, ZONE_LABEL } from "@/lib/format";
 import { StateTag } from "./Glyph";
 import { MidCut } from "./MidCut";
 
@@ -19,7 +19,14 @@ function pendingOr(value: string | number | null | undefined, pending: boolean):
 }
 
 /** The receipt: every proof in the chain as a label and a value, with the verdict at the bottom. */
-export function Receipt({ night, batch }: { readonly night: NightView; readonly batch: BatchView }) {
+function verdictWords(batch: BatchView, decision: DecisionView | null): string {
+  if (batch.verdict === "refused") return "Refused";
+  if (decision === null) return "Proved, pending your merge";
+  if (decision.verdict === "accepted") return `Proved, ${decision.source === "merge" ? "merged" : "accepted"} by you on ${date(decision.decidedAt)}`;
+  return `Proved, ${decision.verdict} by you on ${date(decision.decidedAt)}`;
+}
+
+export function Receipt({ night, batch, decision = null }: { readonly night: NightView; readonly batch: BatchView; readonly decision?: DecisionView | null }) {
   const r = batch.receipt;
   const pending = new Set(r?.pending ?? []);
   return (
@@ -58,7 +65,7 @@ export function Receipt({ night, batch }: { readonly night: NightView; readonly 
       )}
       {batch.reason === null ? null : <Line label="Reason">{batch.reason}</Line>}
       <div style={{ paddingTop: 12 }}>
-        <StateTag kind={batch.verdict === "accepted" ? "accepted" : "refused"}>{batch.verdict === "accepted" ? "Accepted, pending your merge" : "Refused"}</StateTag>
+        <StateTag kind={batch.verdict === "refused" || (decision !== null && decision.verdict !== "accepted") ? "refused" : "accepted"}>{verdictWords(batch, decision)}</StateTag>
       </div>
     </div>
   );

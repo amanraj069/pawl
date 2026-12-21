@@ -173,6 +173,17 @@ export interface NightView {
   readonly log: readonly LogEntryView[];
 }
 
+/** A human decision on one fix, as the record decisions workflow writes it to ladder.json. */
+export interface DecisionView {
+  readonly rule: string;
+  readonly night: string | null;
+  readonly batch: string;
+  readonly prNumber: number | null;
+  readonly verdict: "accepted" | "rejected" | "reverted";
+  readonly source: string;
+  readonly decidedAt: string;
+}
+
 export interface RuleView {
   readonly rule: string;
   readonly name: string | null;
@@ -192,6 +203,8 @@ export interface Site {
   readonly timeZone: string;
   readonly nights: readonly NightView[];
   readonly rules: readonly RuleView[];
+  /** Every decision on the ladder, newest first. */
+  readonly decisions: readonly DecisionView[];
   readonly ladderUrl: string;
   readonly plugTest: PlugTestResult | null;
   readonly plugTestUrl: string;

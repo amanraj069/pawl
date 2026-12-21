@@ -154,6 +154,108 @@ pre,
   margin-top: auto;
 }
 
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nav-heading {
+  padding: 0 8px;
+}
+
+.nav-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+/* Keyboard users jump past the navigation */
+
+.skip {
+  position: absolute;
+  top: -48px;
+  left: 16px;
+  z-index: 10;
+  padding: 8px 12px;
+  background: var(--ink);
+  border-radius: 4px;
+  color: var(--paper-text);
+}
+
+.skip:focus {
+  top: 16px;
+}
+
+.lede {
+  max-width: 720px;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+/* Numbered steps: a table, so it reads as one ledger */
+
+.step-no {
+  width: 32px;
+  color: var(--ink-3);
+  font-family: var(--font-condensed), sans-serif;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+td.what {
+  min-width: 260px;
+  white-space: normal;
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  justify-content: space-between;
+}
+
+.run-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.run-links a {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  color: var(--ink-2);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.run-links a:hover {
+  color: var(--ink);
+}
+
+.run-links a[aria-current="page"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper-text);
+}
+
+.sub {
+  display: block;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
 .main {
   display: flex;
   flex-direction: column;
@@ -504,6 +606,10 @@ select {
   height: auto;
 }
 
+.ratchet.ladder svg {
+  max-width: 720px;
+}
+
 .ratchet .line {
   stroke: var(--rule-strong);
 }
@@ -516,6 +622,30 @@ select {
 .ratchet .notch-label {
   fill: var(--ink-2);
   font-size: 11px;
+}
+
+.ratchet .notch-count {
+  fill: var(--ink);
+  font-family: var(--font-condensed), sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ratchet .notch-filled {
+  fill: var(--surface);
+  stroke: var(--rule-strong);
+}
+
+.ratchet .notch-filled.probation {
+  stroke: var(--wait);
+}
+
+.ratchet .notch-filled.promoted {
+  stroke: var(--pass);
+}
+
+.ratchet .notch-filled.enforced {
+  stroke: var(--ink);
 }
 
 .ratchet .marker-wait {

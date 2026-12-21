@@ -6,7 +6,7 @@ import { Empty, LoadError } from "@/components/Empty";
 import { StateWord } from "@/components/Glyph";
 import { Receipt } from "@/components/Receipt";
 import { staticReceipts } from "@/lib/params";
-import { findBatch, loadSite, nightLabel } from "@/lib/site";
+import { decisionFor, findBatch, loadSite, nightLabel, rulePath } from "@/lib/site";
 
 export const dynamicParams = false;
 
@@ -35,13 +35,24 @@ export default async function ReceiptPage({ params }: { readonly params: Params 
   const found = findBatch(loaded.site, nightName, batchName);
   if (found === null) notFound();
   const { night, batch } = found;
+  const at = night.batches.findIndex((b) => b.batch === batch.batch);
+  const prev = night.batches[at - 1];
+  const next = night.batches[at + 1];
   return (
     <>
       <header className="page-head">
         <span className="label"><Link href={`/night/${night.name}/`}>{nightLabel(night)}</Link></span>
         <h1 className="page-title">{`Receipt for ${batch.batch}`}</h1>
+        <p className="quiet">
+          {`Batch ${String(at + 1)} of ${String(night.batches.length)} in this run, for rule `}
+          <Link className="mono" href={rulePath(batch.rule)}>{batch.rule}</Link>
+        </p>
       </header>
-      <Receipt night={night} batch={batch} />
+      <nav className="pager narrow" aria-label="Other receipts in this run">
+        {prev === undefined ? <span className="quiet">First batch of the run</span> : <Link href={`/receipts/${night.name}/${prev.batch}/`}>{`Previous, ${prev.batch}`}</Link>}
+        {next === undefined ? <span className="quiet">Last batch of the run</span> : <Link href={`/receipts/${night.name}/${next.batch}/`}>{`Next, ${next.batch}`}</Link>}
+      </nav>
+      <Receipt night={night} batch={batch} decision={decisionFor(loaded.site, night.name, batch.batch)} />
       <section className="stack narrow" aria-labelledby="checks">
         <h2 className="section-title" id="checks">Checks</h2>
         <CheckRow checks={batch.checks} />

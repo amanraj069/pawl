@@ -8,11 +8,14 @@ import type { Site } from "../lib/site";
 const site = JSON.parse(readFileSync(join(process.cwd(), "data", "site.json"), "utf8")) as Site;
 const night = site.nights[0];
 const batch = night?.batches.find((b) => b.verdict === "accepted") ?? night?.batches[0];
+const rule = [...site.rules].sort((a, b) => b.accepted - a.accepted)[0];
 
 const SCREENS: readonly { name: string; path: string }[] = [
-  { name: "morning", path: "/" },
+  { name: "overview", path: "/" },
+  { name: "morning", path: "/morning/" },
   { name: "night", path: "/night/" },
   { name: "rules", path: "/rules/" },
+  ...(rule !== undefined ? [{ name: "rule", path: `/rules/${rule.rule.replace(":", "-")}/` }] : []),
   ...(night !== undefined && batch !== undefined ? [{ name: "receipt", path: `/receipts/${night.name}/${batch.batch}/` }] : []),
   { name: "plug-test", path: "/plug-test/" },
   { name: "log", path: "/log/" },
@@ -59,9 +62,10 @@ for (const theme of ["light", "dark"] as const) {
 test("keyboard reaches every navigation link and the theme switch", async ({ page }) => {
   await page.goto("/");
   const reached: string[] = [];
-  for (let i = 0; i < 12; i += 1) {
+  for (let i = 0; i < 16; i += 1) {
     await page.keyboard.press("Tab");
     reached.push(await page.evaluate(() => document.activeElement?.textContent?.trim() ?? ""));
   }
-  for (const label of ["Morning", "Night", "Rules", "Plug test", "Log", "Settings", "System", "Light", "Dark"]) expect(reached).toContain(label);
+  expect(reached[0]).toBe("Skip to content");
+  for (const label of ["Overview", "Morning", "Night", "Rules", "Plug test", "Log", "Safety file", "Source on GitHub", "System", "Light", "Dark"]) expect(reached).toContain(label);
 });
