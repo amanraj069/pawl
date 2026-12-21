@@ -1,10 +1,12 @@
-// The night window: start at 23:00, start no new work after 07:00, then write the report. Times are IST.
+// Quiet hours run from 23:00 to 07:00 IST. Inside them nothing asks a human for anything and SonarQube
+// is never written. The crew works for its work hours, which lie inside the quiet hours, then reports at 07:00.
 export const NIGHT_START_MINUTE = 23 * 60;
 export const NIGHT_END_MINUTE = 7 * 60;
 /** IST is UTC+05:30 all year. */
 export const IST_OFFSET_MINUTES = 330;
 const MINUTE_MS = 60_000;
 const DAY_MINUTES = 24 * 60;
+const QUIET_MINUTES = DAY_MINUTES - NIGHT_START_MINUTE + NIGHT_END_MINUTE;
 /** The longest single sleep, so a laptop that slept and woke checks the clock again soon. */
 export const MAX_SLEEP_MS = 60_000;
 
@@ -31,15 +33,59 @@ export function inNightWindow(date: Date): boolean {
   return minute >= NIGHT_START_MINUTE || minute < NIGHT_END_MINUTE;
 }
 
-/** The window the clock is in now, or the next one if it is daytime. */
-export function nightWindowFor(now: Date): NightWindow {
-  const minute = istMinuteOfDay(now);
+/** Minutes since the quiet hours began, from 0 at 23:00. */
+function quietOffset(minuteOfDay: number): number {
+  return (minuteOfDay - NIGHT_START_MINUTE + DAY_MINUTES) % DAY_MINUTES;
+}
+
+/** The hours the crew works, as minutes after 23:00 IST. */
+export interface WorkHours {
+  readonly from: number;
+  readonly until: number;
+}
+
+/** All of the quiet hours, 23:00 to 07:00. */
+export const ALL_NIGHT: WorkHours = { from: 0, until: QUIET_MINUTES };
+
+function clockMinute(name: string, value: string): number {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
+  if (match === null) throw new Error(`${name} must look like HH:MM in IST, got "${value}"`);
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+/**
+ * Work hours from NIGHT_START and NIGHT_END, 23:00 to 07:00 when unset.
+ * They must lie inside the quiet hours, so the crew never works while it may ask a human for input.
+ */
+export function workHoursFromEnv(env: Readonly<Record<string, string | undefined>>): WorkHours {
+  const start = env["NIGHT_START"]?.trim() ?? "";
+  const end = env["NIGHT_END"]?.trim() ?? "";
+  const from = start === "" ? ALL_NIGHT.from : quietOffset(clockMinute("NIGHT_START", start));
+  // 07:00 is the end of the quiet hours, not the start of the next ones.
+  const until = end === "" ? ALL_NIGHT.until : quietOffset(clockMinute("NIGHT_END", end)) || DAY_MINUTES;
+  if (from >= QUIET_MINUTES || until > QUIET_MINUTES || until <= from) {
+    throw new Error(`NIGHT_START and NIGHT_END must fall between 23:00 and 07:00 IST, start first, got ${start || "23:00"} to ${end || "07:00"}`);
+  }
+  return { from, until };
+}
+
+/** The window the clock is in now, or the next one once tonight's work hours are over. */
+export function nightWindowFor(now: Date, hours: WorkHours = ALL_NIGHT): NightWindow {
+  const offset = quietOffset(istMinuteOfDay(now));
   const startOfMinute = Math.floor(now.getTime() / MINUTE_MS) * MINUTE_MS;
-  // After midnight the window started yesterday. Otherwise it starts, or started, at 23:00 today.
-  const minutesBack = minute < NIGHT_END_MINUTE ? minute + DAY_MINUTES - NIGHT_START_MINUTE : minute - NIGHT_START_MINUTE;
-  const start = new Date(startOfMinute - minutesBack * MINUTE_MS);
-  const end = new Date(start.getTime() + (DAY_MINUTES - NIGHT_START_MINUTE + NIGHT_END_MINUTE) * MINUTE_MS);
+  // Before tonight's work ends, the quiet hours began at the last 23:00. Otherwise they begin at the next one.
+  const quietStart = offset < hours.until ? startOfMinute - offset * MINUTE_MS : startOfMinute + (DAY_MINUTES - offset) * MINUTE_MS;
+  const start = new Date(quietStart + hours.from * MINUTE_MS);
+  const end = new Date(quietStart + hours.until * MINUTE_MS);
   return { start, end, name: istDate(end), trial: false };
+}
+
+/** The 07:00 IST that ends the quiet hours a moment falls in, or the moment itself in the daytime. */
+export function quietHoursEnd(date: Date): Date {
+  const offset = quietOffset(istMinuteOfDay(date));
+  if (offset >= QUIET_MINUTES) return date;
+  const startOfMinute = Math.floor(date.getTime() / MINUTE_MS) * MINUTE_MS;
+  return new Date(startOfMinute + (QUIET_MINUTES - offset) * MINUTE_MS);
 }
 
 /**
@@ -70,6 +116,10 @@ export interface WindowHooks {
   readonly log?: (event: string, details: Record<string, string | number | boolean>) => Promise<void>;
   /** When work runs out early, wait for the window to close before closing. A real night does this. */
   readonly holdUntilClose?: boolean;
+  /** Stop starting batches at this time and hand the night over instead of closing it. */
+  readonly handOffAt?: Date;
+  /** Runs instead of close when the night is handed over, so the next start goes on from the saved state. */
+  readonly handOff?: (summary: WindowSummary) => Promise<void>;
 }
 
 export interface WindowSummary {
@@ -107,9 +157,11 @@ export async function runWindow(hooks: WindowHooks): Promise<WindowSummary> {
   await log("window.opened", { name: window.name, closesAt: window.end.toISOString(), trial: window.trial });
   await hooks.open?.();
 
+  // Work stops at the hand off when it comes first. The window itself stays open for the next machine.
+  const stopAt = hooks.handOffAt !== undefined && hooks.handOffAt < window.end ? hooks.handOffAt : window.end;
   let steps = 0;
   let reason = "the window closed";
-  while (now() < window.end) {
+  while (now() < stopAt) {
     const result = await hooks.step();
     steps += 1;
     if (!result.more) {
@@ -118,11 +170,17 @@ export async function runWindow(hooks: WindowHooks): Promise<WindowSummary> {
         // The crew stays up, untouched, and says nothing to anyone until the window closes.
         const at = now().toISOString();
         await log("idle", { reason, at });
-        await waitUntil(window.end, now, sleep);
+        await waitUntil(stopAt, now, sleep);
         reason = `${result.reason} at ${at}, then the window closed`;
       }
       break;
     }
+  }
+  if (stopAt < window.end && now() >= stopAt && now() < window.end) {
+    const summary: WindowSummary = { openedAt, closedAt: now().toISOString(), steps, reason: "the night was handed over" };
+    await log("handoff", { steps, at: summary.closedAt });
+    await (hooks.handOff ?? hooks.close)(summary);
+    return summary;
   }
   const summary: WindowSummary = { openedAt, closedAt: now().toISOString(), steps, reason };
   await log("window.closed", { steps, reason });

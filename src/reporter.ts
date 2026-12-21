@@ -220,6 +220,21 @@ function trajectoryLines(receipts: readonly Receipt[]): string[] {
   return [gated ? "Trajectory scores, used as a gate:" : "Trajectory scores, recorded only until the thresholds are written down:", ...lines];
 }
 
+function stepsOf(ledger: readonly OmegaAuditLogEntry[], step: string): OmegaAuditLogEntry[] {
+  return ledger.filter((e) => e.authorization.action === "step.completed" && e.authorization.metadata?.step === step);
+}
+
+/**
+ * The summary of the whole night when it ran in more than one start, after a crash or a hand off:
+ * it opened when the first start opened the window, and its batches are those of every start.
+ */
+export function wholeNight(summary: WindowSummary, ledger: readonly OmegaAuditLogEntry[]): WindowSummary {
+  const first = stepsOf(ledger, "window.opened")[0]?.recordedAt;
+  const earlier = stepsOf(ledger, "handoff").reduce((sum, e) => sum + (typeof e.authorization.metadata?.steps === "number" ? e.authorization.metadata.steps : 0), 0);
+  const openedAt = first !== undefined && first < summary.openedAt ? first : summary.openedAt;
+  return { ...summary, openedAt, steps: summary.steps + earlier };
+}
+
 function text(value: unknown, fallback: string): string {
   return typeof value === "string" && value !== "" ? value : fallback;
 }
@@ -238,7 +253,9 @@ function wentWrong(input: ReportInput, n: Numbers, limits: readonly string[]): s
     else if (action === "step.completed" && metadata?.outcome === "failed") out.push(`The ${step} step failed and the night went on without it: ${reason}`);
     else if (action === "step.completed" && step === "sonar check" && metadata?.outcome === "waiting") out.push(`The local SonarQube was down, so the crew waited for it: ${reason}`);
   }
-  if (resumes > 0) out.push(`The crew was started again ${plural(resumes, "time")} and went on from its last saved step`);
+  // A start after a planned hand off goes on by design. Only the others went wrong.
+  const unplanned = resumes - stepsOf(input.ledger, "handoff").length;
+  if (unplanned > 0) out.push(`The crew was started again ${plural(unplanned, "time")} and went on from its last saved step`);
   // Vortex left off on purpose is not a problem. Vortex asked for and not available is.
   const unmeasured = input.receipts.filter((r) => r.vortex.introduced === null && r.vortex.phase !== "off");
   const phases = [...new Set(unmeasured.map((r) => r.vortex.phase))];
@@ -270,6 +287,7 @@ function timelineSection(input: ReportInput): string[] {
   const resumes = actions.filter((a) => a === "run.resumed").length;
   const crashes = actions.filter((a) => a === "run.failed").length;
   const humans = actions.filter((a) => a === "human.input").length;
+  const handOffs = stepsOf(input.ledger, "handoff").map((e) => e.recordedAt);
   const ms = Date.parse(input.summary.closedAt) - Date.parse(input.summary.openedAt);
   const attended = humans === 0 ? "unattended" : `with ${plural(humans, "human input")}`;
   const log = fileLink(input.reportRepo, `runs/${input.window.name}/ledger.json`);
@@ -278,6 +296,7 @@ function timelineSection(input: ReportInput): string[] {
     "",
     `* Started ${input.summary.openedAt}`,
     `* ${plural(crashes, "crash", "crashes")}, ${plural(resumes, "resume")}`,
+    ...(handOffs.length === 0 ? [] : [`* Handed over to a fresh start at ${handOffs.join(", ")}, as planned, and went on from the saved state`]),
     `* Ended ${input.summary.closedAt}, because ${input.summary.reason}`,
     `* ${duration(ms)} ${attended}, ${plural(input.summary.steps, "batch", "batches")}`,
     `* [Hash chained log](${log}), check it with \`npm run verify-log\``,

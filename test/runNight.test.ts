@@ -1,7 +1,7 @@
 import { lstat, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { emptyLadder, ensureRule, demoteForFailedCheck, loadLadder, saveLadder, stateOf, type Review } from "../src/ladder.ts";
@@ -189,6 +189,11 @@ describe("run-night", () => {
     const lock = join(s.night, ".state", "crew.lock");
     await writeFile(lock, JSON.stringify({ pid: process.ppid }));
     await expect(main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "1"], s.io())).rejects.toThrow(`Another crew (process ${String(process.ppid)}) is running this night`);
+    await writeFile(lock, JSON.stringify({ pid: process.ppid, host: hostname() }));
+    await expect(main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "1"], s.io())).rejects.toThrow("Another crew");
+    // A night carried over from another machine: its process number may be anything here.
+    await writeFile(lock, JSON.stringify({ pid: process.ppid, host: "a-runner-that-is-gone" }));
+    expect(await main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "1"], s.io())).toBe(0);
     await writeFile(lock, JSON.stringify({ pid: 2_147_483_000 }));
     expect(await main(["--night", s.night, "--plan", join(s.dir, "plan.json"), "--batches", "1"], s.io())).toBe(0);
     await writeFile(lock, "not json");
@@ -918,5 +923,81 @@ describe("rule activation", () => {
     expect(line).toContain("502");
     expect(line).not.toContain("MoonBase");
     expect(reports.issues).toHaveLength(1);
+  });
+});
+
+describe("work hours and hand off", () => {
+  const SIX_HOURS = { NIGHT_START: "00:00", NIGHT_END: "06:00" };
+
+  async function night(startIso: string, hourPerBatch = true): Promise<{ s: Setup; io: NightIo; clock: () => number; runs: string }> {
+    const s = await setup();
+    let clock = Date.parse(startIso);
+    const base = s.io();
+    const solve: NightIo["solve"] = async (o) => {
+      if (hourPerBatch) clock += 60 * 60 * 1000;
+      return (base.solve ?? (() => Promise.reject(new Error("no solve"))))(o);
+    };
+    const plan: NightIo["plan"] = async (nightDir) => {
+      await mkdir(join(nightDir, ".state"), { recursive: true });
+      await writeFile(join(nightDir, ".state", "plan.json"), JSON.stringify(PLAN));
+    };
+    const io = s.io({
+      env: { ...base.env, ...SIX_HOURS },
+      now: () => new Date(clock),
+      sleep: (ms) => {
+        clock += ms;
+        return Promise.resolve();
+      },
+      solve,
+      plan,
+      reportGithub: new GitHubClient({ token: TOKEN, repo: REPO, fetch: s.gh.fetch }),
+    });
+    return { s, io, clock: () => clock, runs: join(s.dir, "runs") };
+  }
+
+  it("hands the night over, goes on in a second start, and reports the whole night at 07:00", async () => {
+    const { s, io, clock, runs } = await night("2026-12-21T17:00:00.000Z"); // 22:30 IST
+    // 01:30 IST. Batches start at 00:00 and 01:00, so the second one ends after the hand off.
+    expect(await main(["--scheduled", "--runs", runs, "--hand-off-at", "2026-12-21T20:00:00.000Z"], io)).toBe(0);
+    expect(s.lines).toContain("Handed the night over at 2026-12-21T20:30:00.000Z after 2 batches. Start it again with this night folder to go on");
+    expect(s.gh.pulls).toHaveLength(2);
+    expect(s.gh.issues).toHaveLength(0);
+
+    // The second start, on a fresh machine in the real workflow, picks up the saved state.
+    expect(await main(["--scheduled", "--runs", runs], io)).toBe(0);
+    const dir = join(runs, "2026-12-22");
+    expect((await readReceipts(dir)).map((r) => r.batch)).toEqual(["S3358-01", "S3358-02", "S3358-03"]);
+    expect(s.gh.pulls).toHaveLength(3);
+    expect(s.gh.issues).toHaveLength(1);
+    // Work ended at 06:00 IST, and the report waited for 07:00 IST.
+    expect(clock()).toBeGreaterThanOrEqual(Date.parse("2026-12-22T01:30:00.000Z"));
+    const report = await readFile(join(dir, "morning-report.md"), "utf8");
+    expect(report).toContain("* Started 2026-12-21T18:30:00.000Z");
+    expect(report).toContain("* Ended 2026-12-22T00:30:00.000Z");
+    expect(report).toContain("* Handed over to a fresh start at 2026-12-21T20:30:00.000Z, as planned, and went on from the saved state");
+    expect(report).not.toContain("started again");
+    const ledger = await new Ledger(join(dir, "ledger.json")).entries();
+    expect(ledger.filter((e) => e.authorization.decision === "deny")).toHaveLength(0);
+  });
+
+  it("starts inside the quiet hours without touching the ladder", async () => {
+    const { s, io, runs } = await night("2026-12-21T17:45:00.000Z", false); // 23:15 IST
+    await saveLadder(join(s.dir, "ladder.json"), ensureRule(emptyLadder(), "typescript:S3358", new Date("2026-12-20T10:00:00.000Z")));
+    expect(await main(["--scheduled", "--runs", runs], io)).toBe(0);
+    expect(s.lines).toContain("Started inside the quiet hours, so decisions and promotions wait until after 07:00");
+    expect(await readReceipts(join(runs, "2026-12-22"))).toHaveLength(3);
+    const ledger = await new Ledger(join(runs, "2026-12-22", "ledger.json")).entries();
+    expect(ledger.filter((e) => e.authorization.decision === "deny")).toHaveLength(0);
+  });
+
+  it("explains bad work hours and hand off times instead of running", async () => {
+    const { s, io, runs } = await night("2026-12-21T17:00:00.000Z");
+    const bad = s.io({ ...io, env: { ...io.env, NIGHT_END: "09:00" } });
+    expect(await main(["--scheduled", "--runs", runs], bad)).toBe(1);
+    expect(s.lines.at(-1)).toContain("NIGHT_START and NIGHT_END must fall between 23:00 and 07:00 IST");
+    expect(await main(["--scheduled", "--runs", runs, "--hand-off-at", "soon"], io)).toBe(1);
+    expect(s.lines.at(-1)).toBe('--hand-off-at needs an ISO time such as 2026-12-22T22:25:00Z, got "soon"');
+    expect(await main(["--night", join(s.dir, "x"), "--prs-only", "--hand-off-at", "2026-12-22T00:00:00Z"], io)).toBe(1);
+    expect(s.lines.at(-1)).toBe("--hand-off-at works only with --scheduled or --trial");
   });
 });

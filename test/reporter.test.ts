@@ -7,7 +7,7 @@ import { parseConfig } from "../src/config.ts";
 import { emptyLadder, ensureRule, type Move } from "../src/ladder.ts";
 import { GitHubClient } from "../src/prs.ts";
 import { buildReceipt, type Receipt } from "../src/receipts.ts";
-import { buildReport, duration, FIX_MARKER, limitsHit, publishReport, refusalsOf, REPORT_FILE, reviewMinutes, verdictLine, writeReportFile, type ReportInput } from "../src/reporter.ts";
+import { buildReport, duration, FIX_MARKER, limitsHit, publishReport, refusalsOf, REPORT_FILE, reviewMinutes, verdictLine, wholeNight, writeReportFile, type ReportInput } from "../src/reporter.ts";
 import { nightWindowFor, trialWindow } from "../src/scheduler.ts";
 import { ToolDeniedError, ToolFirewall } from "../src/workflow.ts";
 import { FakeGitHub, REPO, solveOutcome, TOKEN, verification } from "./fixtures.ts";
@@ -50,6 +50,37 @@ function ownCopy(markdown: string): string {
     .replace(/<!--[^>]*-->/g, "")
     .replace(/: tests: .*$/gm, "");
 }
+
+function at(recordedAt: string, action: string, metadata: Record<string, string | number> = {}): OmegaAuditLogEntry {
+  return { recordedAt, authorization: { action, decision: "allow", metadata } } as unknown as OmegaAuditLogEntry;
+}
+
+describe("a night in more than one start", () => {
+  const ledger = [
+    at("2026-12-21T18:30:00.000Z", "step.completed", { step: "window.opened" }),
+    at("2026-12-21T22:25:00.000Z", "step.completed", { step: "handoff", steps: 5 }),
+    at("2026-12-21T22:40:00.000Z", "step.completed", { step: "window.opened" }),
+    at("2026-12-21T22:40:01.000Z", "run.resumed"),
+  ];
+  const last = { openedAt: "2026-12-21T22:40:00.000Z", closedAt: "2026-12-22T00:30:00.000Z", steps: 2, reason: "the window closed" };
+
+  it("opens when the first start opened and counts every start's batches", () => {
+    expect(wholeNight(last, ledger)).toEqual({ ...last, openedAt: "2026-12-21T18:30:00.000Z", steps: 7 });
+    expect(wholeNight(last, [])).toEqual(last);
+  });
+
+  it("shows a planned hand off in the timeline, not as something that went wrong", () => {
+    const md = buildReport(input({ ledger, summary: wholeNight(last, ledger) })).markdown;
+    expect(md).toContain("* Handed over to a fresh start at 2026-12-21T22:25:00.000Z, as planned, and went on from the saved state");
+    expect(md).toContain("* Started 2026-12-21T18:30:00.000Z");
+    expect(md).not.toContain("started again");
+  });
+
+  it("still lists a crash resume on top of a planned hand off", () => {
+    const crashed = [...ledger, at("2026-12-21T23:10:00.000Z", "run.resumed", { recoveredLeases: 1 })];
+    expect(buildReport(input({ ledger: crashed })).markdown).toContain("* The crew was started again 1 time and went on from its last saved step");
+  });
+});
 
 describe("what went wrong", () => {
   it("lists crashes, restarts, failed steps, SonarQube outages, limits and refusals", () => {
