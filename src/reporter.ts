@@ -113,7 +113,9 @@ function numbers(input: ReportInput): Numbers {
 }
 
 function nightLabel(window: NightWindow): string {
-  return window.trial ? `Trial ${window.name.replace(/-trial$/, "")}` : `Night ${window.name}`;
+  if (!window.trial) return `Night ${window.name}`;
+  const [, day = window.name, label] = /^(.*?)-trial(?:-([a-z0-9]+))?$/.exec(window.name) ?? [];
+  return label === undefined ? `Trial ${day}` : `Trial ${day} ${label}`;
 }
 
 export function verdictLine(input: ReportInput): string {
@@ -215,9 +217,36 @@ function trajectoryLines(receipts: readonly Receipt[]): string[] {
   return [gated ? "Trajectory scores, used as a gate:" : "Trajectory scores, recorded only until the thresholds are written down:", ...lines];
 }
 
-function refusalsSection(n: Numbers): string[] {
-  const lines = n.refused.map((r) => `* ${r.batch} for \`${r.rule}\`: ${r.reason ?? "no reason recorded"}`);
-  return ["## Refusals", "", ...(lines.length === 0 ? ["None tonight."] : lines)];
+function text(value: unknown, fallback: string): string {
+  return typeof value === "string" && value !== "" ? value : fallback;
+}
+
+/** Every problem of the night in plain words: refusals, limits, crashes, failed steps and what was not measured. */
+function wentWrong(input: ReportInput, n: Numbers, limits: readonly string[]): string[] {
+  const out = n.refused.map((r) => `Refused ${r.batch} for \`${r.rule}\`: ${r.reason ?? "no reason recorded"}`);
+  out.push(...limits.map((l) => `Limit hit. ${l}`));
+  let resumes = 0;
+  for (const entry of input.ledger) {
+    const { action, metadata } = entry.authorization;
+    const step = text(metadata?.step, "a step");
+    const reason = text(metadata?.reason, "no reason recorded");
+    if (action === "run.failed") out.push(`The crew stopped with an error: ${reason}`);
+    else if (action === "run.resumed") resumes += 1;
+    else if (action === "step.completed" && metadata?.outcome === "failed") out.push(`The ${step} step failed and the night went on without it: ${reason}`);
+    else if (action === "step.completed" && step === "sonar check" && metadata?.outcome === "waiting") out.push(`The local SonarQube was down, so the crew waited for it: ${reason}`);
+  }
+  if (resumes > 0) out.push(`The crew was started again ${plural(resumes, "time")} and went on from its last saved step`);
+  const phases = [...new Set(input.receipts.filter((r) => r.vortex.introduced === null).map((r) => r.vortex.phase))];
+  if (phases.length > 0) out.push(`Vortex counts were not measured for ${plural(input.receipts.filter((r) => r.vortex.introduced === null).length, "batch", "batches")}, because Vortex is ${phases.join(" or ")} for this SonarQube organization`);
+  return out;
+}
+
+function wentWrongSection(lines: readonly string[]): string[] {
+  return [
+    "## What went wrong",
+    "",
+    ...(lines.length === 0 ? ["Nothing went wrong tonight. No refusal, no limit hit, no crash and no failed step."] : lines.map((l) => `* ${l}`)),
+  ];
 }
 
 export function limitsHit(input: ReportInput, accepted: number): string[] {
@@ -265,10 +294,10 @@ export function buildReport(input: ReportInput): Report {
     "",
     ...numbersSection(n),
     "",
+    ...wentWrongSection(wentWrong(input, n, limits)),
+    "",
     ...details("Trust", trustSection(input)),
     ...details("Agent quality", qualitySection(input)),
-    ...details(`Refusals (${n.refused.length})`, refusalsSection(n)),
-    ...details(`Limits hit (${limits.length})`, ["## Limits hit", "", ...(limits.length === 0 ? ["None."] : limits.map((l) => `* ${l}`))]),
     ...details("Timeline", timelineSection(input)),
     `<!-- ${REPORT_MARKER} ${input.window.name} -->`,
     "",
