@@ -7,7 +7,7 @@ import { parseConfig } from "../src/config.ts";
 import { emptyLadder, ensureRule, type Move } from "../src/ladder.ts";
 import { GitHubClient } from "../src/prs.ts";
 import { buildReceipt, type Receipt } from "../src/receipts.ts";
-import { buildReport, duration, FIX_MARKER, limitsHit, publishReport, refusalsOf, REPORT_FILE, reviewMinutes, verdictLine, wholeNight, writeReportFile, type ReportInput } from "../src/reporter.ts";
+import { buildReport, duration, FIX_MARKER, limitsHit, publishReport, refusalsOf, REPORT_FILE, reviewMinutes, storyOf, verdictLine, wholeNight, writeReportFile, type ReportInput } from "../src/reporter.ts";
 import { nightWindowFor, trialWindow } from "../src/scheduler.ts";
 import { ToolDeniedError, ToolFirewall } from "../src/workflow.ts";
 import { FakeGitHub, REPO, solveOutcome, TOKEN, verification } from "./fixtures.ts";
@@ -142,7 +142,9 @@ describe("buildReport", () => {
     const report = buildReport(input());
     const lines = report.markdown.split("\n");
     expect(lines[0]).toBe("**Night 2026-12-20: 10 violations of 1 rule fixed, pending your merge, no rule ready to switch on yet, 0 demoted, 2 fixes wait for you.**");
-    expect(lines[2]).toBe("## Decide");
+    // One short paragraph tells the night, then the decisions follow at once.
+    expect(lines[2]).toBe(storyOf(input()));
+    expect(lines[4]).toBe("## Decide");
     expect(report.title).toBe("Pawl morning report 2026-12-20: 2 fixes verified, 1 refused");
     const boxes = lines.filter((l) => l.startsWith("* [ ] Accept"));
     expect(boxes).toEqual([
@@ -342,5 +344,42 @@ pauseLabel: pawl-pause
     expect(error).toBeInstanceOf(ToolDeniedError);
     expect(seen).toEqual(["github.report.write deny"]);
     expect(gh.issues).toHaveLength(0);
+  });
+});
+
+describe("the story of the night", () => {
+  const sized = (batch: string, added: number, removed: number, over: Partial<Receipt> = {}): Receipt => {
+    const r = receipt(batch, over);
+    return { ...r, diff: { ...r.diff, added, removed } };
+  };
+
+  it("tells a night with fixes and a refusal from the receipts alone", () => {
+    const story = storyOf(input({ receipts: [sized("S3358-04", 40, 10, { costUsd: 0.5 }), sized("S3358-05", 2, 1, { costUsd: 0.3 }), receipt("S3358-03", { verdict: "refused", reason: "scope", prNumber: null, costUsd: 0.2 })] }));
+    expect(story).toContain("and turned down 1 batch it could not stand behind.");
+    expect(story).toContain("The heaviest lift was S3358-04 at 50 changed lines. The lightest was S3358-05 at 3.");
+    expect(story).toContain("The bill is $1.00, which is $0.50 a fix.");
+    expect(story.endsWith("Nothing is merged yet. That part is yours.")).toBe(true);
+    expect(buildReport(input()).markdown).toContain(`\n\n${storyOf(input())}\n\n## Decide`);
+  });
+
+  it("says so when the night was clean, quiet or humbling", () => {
+    expect(storyOf(input({ receipts: [sized("S3358-04", 5, 5, { costUsd: 0 })] }))).toMatch(/^A clean shift\. The crew cleared \d+ violations? while you slept and had to turn nothing down\. Nothing is merged yet/);
+    expect(storyOf(input({ receipts: [] }))).toBe("A quiet shift. The crew clocked in, found nothing to do and touched nothing.");
+    const refused = receipt("S3358-03", { verdict: "refused", reason: "scope", prNumber: null });
+    expect(storyOf(input({ receipts: [refused, { ...refused, batch: "S3358-06" }] }))).toBe("A humbling shift. The crew tried 2 batches, could not prove a single one and so shipped nothing. The reasons are below.");
+  });
+
+  it("mentions a hand over, a restart and a rule that is ready", () => {
+    const ledger = [at("2026-12-21T22:25:00.000Z", "step.completed", { step: "handoff", steps: 5 }), at("2026-12-21T22:40:01.000Z", "run.resumed"), at("2026-12-21T23:40:01.000Z", "run.resumed")];
+    const ready = { rule: "typescript:S1854", eslintRule: "sonarjs/no-dead-store", ready: true, reason: null, prNumber: 90, tests: null };
+    const story = storyOf(input({ ledger, activations: [ready] }));
+    expect(story).toContain("Halfway through it moved to a fresh machine and carried on from its own notes.");
+    expect(story).toContain("It was started again 1 time and went on from its last saved step.");
+    expect(story.endsWith("1 rule has nothing left to fix. Say the word and it stays that way.")).toBe(true);
+    expect(storyOf(input({ activations: [ready, { ...ready, rule: "typescript:S4043" }] }))).toContain("2 rules have nothing left to fix.");
+  });
+
+  it("uses no semicolons and no dashes", () => {
+    expect(storyOf(input())).not.toMatch(/[;\u2013\u2014]| - /);
   });
 });

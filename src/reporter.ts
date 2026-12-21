@@ -130,6 +130,56 @@ export function verdictLine(input: ReportInput): string {
   return `${nightLabel(input.window)}: ${fixed}, ${switchOn}, ${n.demoted} demoted, ${waiting}.`;
 }
 
+function storyOpening(n: Numbers): string {
+  const fixes = n.accepted.length;
+  const refused = n.refused.length;
+  if (fixes === 0 && refused === 0) return "A quiet shift. The crew clocked in, found nothing to do and touched nothing.";
+  if (fixes === 0) return `A humbling shift. The crew tried ${plural(refused, "batch", "batches")}, could not prove a single one and so shipped nothing.`;
+  if (refused === 0) return `A clean shift. The crew cleared ${plural(n.removed, "violation")} while you slept and had to turn nothing down.`;
+  return `The crew cleared ${plural(n.removed, "violation")} while you slept and turned down ${plural(refused, "batch", "batches")} it could not stand behind.`;
+}
+
+/** The largest and the smallest fix of the night, when they differ. */
+function storyLifts(accepted: readonly Receipt[]): string[] {
+  const size = (r: Receipt): number => r.diff.added + r.diff.removed;
+  const bySize = [...accepted].sort((a, b) => size(b) - size(a));
+  const [big, small] = [bySize[0], bySize.at(-1)];
+  if (big === undefined || small === undefined || size(big) === size(small)) return [];
+  return [`The heaviest lift was ${big.batch} at ${plural(size(big), "changed line")}. The lightest was ${small.batch} at ${size(small)}.`];
+}
+
+function storyStarts(ledger: readonly OmegaAuditLogEntry[]): string[] {
+  const handOffs = stepsOf(ledger, "handoff").length;
+  const restarts = ledger.filter((e) => e.authorization.action === "run.resumed").length - handOffs;
+  return [
+    ...(handOffs > 0 ? ["Halfway through it moved to a fresh machine and carried on from its own notes."] : []),
+    ...(restarts > 0 ? [`It was started again ${plural(restarts, "time")} and went on from its last saved step.`] : []),
+  ];
+}
+
+function storyEnding(input: ReportInput, n: Numbers): string[] {
+  const ready = readyRules(input).length;
+  if (ready > 0) return [`${plural(ready, "rule")} ${ready === 1 ? "has" : "have"} nothing left to fix. Say the word and it stays that way.`];
+  if (n.accepted.length > 0) return ["Nothing is merged yet. That part is yours."];
+  return n.refused.length > 0 ? ["The reasons are below."] : [];
+}
+
+/**
+ * The night in a few plain sentences, for the top of the report.
+ * Every number in it comes from the receipts and the run log. Nothing is written by a model.
+ */
+export function storyOf(input: ReportInput): string {
+  const n = numbers(input);
+  const fixes = n.accepted.length;
+  return [
+    storyOpening(n),
+    ...storyLifts(n.accepted),
+    ...storyStarts(input.ledger),
+    ...(fixes > 0 && n.cost > 0 ? [`The bill is ${money(n.cost)}, which is ${money(n.cost / fixes)} a fix.`] : []),
+    ...storyEnding(input, n),
+  ].join(" ");
+}
+
 function fileLink(repo: string, path: string): string {
   return `https://github.com/${repo}/blob/main/${path}`;
 }
@@ -314,6 +364,8 @@ export function buildReport(input: ReportInput): Report {
   const limits = limitsHit(input, n.accepted.length);
   const markdown = [
     `**${verdict}**`,
+    "",
+    storyOf(input),
     "",
     ...decideSection(input, n),
     "",
