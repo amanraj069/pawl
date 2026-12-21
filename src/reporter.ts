@@ -197,9 +197,12 @@ function trustSection(input: ReportInput): string[] {
 function qualitySection(input: ReportInput): string[] {
   const phases = [...new Set(input.receipts.map((r) => r.vortex.phase))];
   const measured = input.receipts.filter((r) => r.vortex.introduced !== null);
+  const unmeasured = phases.every((p) => p === "off")
+    ? "Vortex: off. Every fix is checked by a fresh SonarQube analysis, the tests and the quality gate."
+    : `Vortex: not measured, Vortex is ${phases.join(" or ")} for this SonarQube organization.`;
   const vortex =
     measured.length === 0
-      ? `Vortex: not measured, Vortex is ${phases.join(" or ") || "off"} for this SonarQube organization.`
+      ? unmeasured
       : `Vortex: introduced ${measured.reduce((s, r) => s + (r.vortex.introduced ?? 0), 0)}, solved by Vortex ${measured.reduce((s, r) => s + (r.vortex.solvedByVortex ?? 0), 0)}.`;
   return ["## Agent quality", "", vortex, "", ...trajectoryLines(input.receipts)];
 }
@@ -236,8 +239,10 @@ function wentWrong(input: ReportInput, n: Numbers, limits: readonly string[]): s
     else if (action === "step.completed" && step === "sonar check" && metadata?.outcome === "waiting") out.push(`The local SonarQube was down, so the crew waited for it: ${reason}`);
   }
   if (resumes > 0) out.push(`The crew was started again ${plural(resumes, "time")} and went on from its last saved step`);
-  const phases = [...new Set(input.receipts.filter((r) => r.vortex.introduced === null).map((r) => r.vortex.phase))];
-  if (phases.length > 0) out.push(`Vortex counts were not measured for ${plural(input.receipts.filter((r) => r.vortex.introduced === null).length, "batch", "batches")}, because Vortex is ${phases.join(" or ")} for this SonarQube organization`);
+  // Vortex left off on purpose is not a problem. Vortex asked for and not available is.
+  const unmeasured = input.receipts.filter((r) => r.vortex.introduced === null && r.vortex.phase !== "off");
+  const phases = [...new Set(unmeasured.map((r) => r.vortex.phase))];
+  if (phases.length > 0) out.push(`Vortex counts were not measured for ${plural(unmeasured.length, "batch", "batches")}, because Vortex is ${phases.join(" or ")} for this SonarQube organization`);
   return out;
 }
 

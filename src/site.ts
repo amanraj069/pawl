@@ -227,6 +227,7 @@ export function vortexLine(receipts: readonly Receipt[]): string {
   const measured = receipts.filter((r) => r.vortex.introduced !== null);
   if (measured.length === 0) {
     const phases = [...new Set(receipts.map((r) => r.vortex.phase))];
+    if (phases.every((p) => p === "off")) return "Off. A fresh SonarQube analysis checks every fix.";
     return `Not measured, Vortex is ${phases.join(" or ") || "off"} for this SonarQube organization.`;
   }
   const introduced = measured.reduce((s, r) => s + (r.vortex.introduced ?? 0), 0);

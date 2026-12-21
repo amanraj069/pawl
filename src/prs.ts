@@ -244,6 +244,7 @@ export function commitMessage(receipt: Receipt, ruleName: string): string {
 
 function vortexLine(receipt: Receipt): string {
   const v = receipt.vortex;
+  if (v.introduced === null && v.phase === "off") return "Vortex: off, the fresh SonarQube analysis above checks the fix";
   if (v.introduced === null) return `Vortex: not measured, Vortex is ${v.phase} for this SonarQube organization`;
   return `Vortex: introduced ${v.introduced}, solved by Vortex ${v.solvedByVortex ?? 0}, left after the fresh analysis ${v.leftAfterFreshAnalysis ?? 0}`;
 }

@@ -48,6 +48,13 @@ describe("buildReceipt", () => {
     expect(receipt.observeTraceId).toBe("trace_1");
   });
 
+  it("does not wait for Vortex when it is off", () => {
+    const off = { phase: "off", analyses: 0, introduced: null, solvedByVortex: null, remaining: null, toolCalls: {} };
+    const receipt = buildReceipt({ solve: solveOutcome({ vortex: off }), verification: verification({ accepted: false, reason: "x" }), omegaRunId: "night-1", observeTraceId: "trace_1", now: NOW });
+    expect(receipt.pending).toEqual(["trajectoryScore"]);
+    expect(receipt.vortex.phase).toBe("off");
+  });
+
   it("records a solver refusal, when the verifier never ran", () => {
     const solve = solveOutcome({ verdict: "refused", reason: "Tirion stopped at the 900 s time limit", vortex: { phase: "ready", analyses: 1, introduced: 2, solvedByVortex: 2, remaining: 0, toolCalls: {} } });
     const receipt = buildReceipt({ solve, verification: null, omegaRunId: "night-1", now: NOW });

@@ -80,6 +80,13 @@ describe("what went wrong", () => {
     expect(md).toContain("## What went wrong\n\nNothing went wrong tonight. No refusal, no limit hit, no crash and no failed step.");
   });
 
+  it("treats Vortex left off as a choice, not a problem", () => {
+    const off = { phase: "off", introduced: null, solvedByVortex: null, leftAfterFreshAnalysis: null };
+    const md = buildReport(input({ receipts: [receipt("S3358-04", { vortex: off })] })).markdown;
+    expect(md).toContain("Nothing went wrong tonight.");
+    expect(md).toContain("Vortex: off. Every fix is checked by a fresh SonarQube analysis, the tests and the quality gate.");
+  });
+
   it("names a labelled trial by its day and label", () => {
     const md = buildReport(input({ window: trialWindow(new Date("2026-12-21T05:00:00.000Z"), 30, "b") })).markdown;
     expect(md.split("\n")[0]).toMatch(/^\*\*Trial 2026-12-21 b: /);

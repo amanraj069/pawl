@@ -67,7 +67,8 @@ export function buildReceipt(input: ReceiptInput): Receipt {
   const observeTraceId = input.observeTraceId ?? null;
   const pending = [
     ...(accepted ? ["prGate"] : []),
-    ...(solve.vortex.introduced === null ? ["vortex"] : []),
+    // Vortex is optional. Off means nobody asked for it, so nothing is pending.
+    ...(solve.vortex.introduced === null && solve.vortex.phase !== "off" ? ["vortex"] : []),
     "trajectoryScore",
     ...(observeTraceId === null ? ["observeTraceId"] : []),
   ];
