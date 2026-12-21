@@ -3,35 +3,259 @@
   "rules": {
     "typescript:S3358": {
       "state": "probation",
-      "reviews": []
+      "reviews": [
+        {
+          "fix": "typescript:S3358:779bfdaf7eee",
+          "batch": "S3358-16",
+          "receipt": "runs/2026-12-21-trial-gh/receipts/S3358-16.json",
+          "prNumber": 78,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:50:50Z"
+        },
+        {
+          "fix": "typescript:S3358:210bd6738fcd",
+          "batch": "S3358-17",
+          "receipt": "runs/2026-12-21-trial-gh/receipts/S3358-17.json",
+          "prNumber": 79,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:51:04Z"
+        },
+        {
+          "fix": "typescript:S3358:030d5af50e21",
+          "batch": "S3358-18",
+          "receipt": "runs/2026-12-21-trial-gh/receipts/S3358-18.json",
+          "prNumber": 80,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:51:19Z"
+        },
+        {
+          "fix": "typescript:S3358:058794ee61a0",
+          "batch": "S3358-19",
+          "receipt": "runs/2026-12-21-trial-gh/receipts/S3358-19.json",
+          "prNumber": 81,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:51:38Z"
+        },
+        {
+          "fix": "typescript:S3358:e2f6a1cd8313",
+          "batch": "S3358-12",
+          "receipt": "runs/2026-12-21-trial-b/receipts/S3358-12.json",
+          "prNumber": 64,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:49:58Z"
+        },
+        {
+          "fix": "typescript:S3358:fb0a6d3424d1",
+          "batch": "S3358-13",
+          "receipt": "runs/2026-12-21-trial-b/receipts/S3358-13.json",
+          "prNumber": 65,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:50:13Z"
+        },
+        {
+          "fix": "typescript:S3358:aa5370e0618f",
+          "batch": "S3358-15",
+          "receipt": "runs/2026-12-21-trial-b/receipts/S3358-15.json",
+          "prNumber": 67,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:50:35Z"
+        },
+        {
+          "fix": "typescript:S3358:3d66d9aa3d70",
+          "batch": "S3358-08",
+          "receipt": "runs/2026-12-21-trial/receipts/S3358-08.json",
+          "prNumber": 60,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:49:00Z"
+        },
+        {
+          "fix": "typescript:S3358:f5472141480e",
+          "batch": "S3358-09",
+          "receipt": "runs/2026-12-21-trial/receipts/S3358-09.json",
+          "prNumber": 61,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:49:15Z"
+        },
+        {
+          "fix": "typescript:S3358:031f5bf14031",
+          "batch": "S3358-10",
+          "receipt": "runs/2026-12-21-trial/receipts/S3358-10.json",
+          "prNumber": 62,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:49:30Z"
+        },
+        {
+          "fix": "typescript:S3358:a31cbbe0367f",
+          "batch": "S3358-11",
+          "receipt": "runs/2026-12-21-trial/receipts/S3358-11.json",
+          "prNumber": 63,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:49:44Z"
+        },
+        {
+          "fix": "typescript:S3358:a1707beaa664",
+          "batch": "S3358-02",
+          "receipt": "runs/2026-12-19-trial/receipts/S3358-02.json",
+          "prNumber": 55,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:47:52Z"
+        },
+        {
+          "fix": "typescript:S3358:b68a08560f69",
+          "batch": "S3358-05",
+          "receipt": "runs/2026-12-19-trial/receipts/S3358-05.json",
+          "prNumber": 58,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:48:28Z"
+        },
+        {
+          "fix": "typescript:S3358:2885dfc928cb",
+          "batch": "S3358-06",
+          "receipt": "runs/2026-12-19-trial/receipts/S3358-06.json",
+          "prNumber": 59,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:48:44Z"
+        }
+      ]
     },
     "typescript:S4624": {
       "state": "probation",
-      "reviews": []
+      "reviews": [
+        {
+          "fix": "typescript:S4624:f7baac71e225",
+          "batch": "S4624-01",
+          "receipt": "runs/2026-12-21-trial-b/receipts/S4624-01.json",
+          "prNumber": 68,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:46:25Z"
+        },
+        {
+          "fix": "typescript:S4624:7b1bcdd5b0d6",
+          "batch": "S4624-02",
+          "receipt": "runs/2026-12-21-trial-b/receipts/S4624-02.json",
+          "prNumber": 69,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:46:44Z"
+        },
+        {
+          "fix": "typescript:S4624:ad58b8e9d586",
+          "batch": "S4624-03",
+          "receipt": "runs/2026-12-21-trial-b/receipts/S4624-03.json",
+          "prNumber": 70,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:47:00Z"
+        },
+        {
+          "fix": "typescript:S4624:1606197dec63",
+          "batch": "S4624-04",
+          "receipt": "runs/2026-12-21-trial-b/receipts/S4624-04.json",
+          "prNumber": 71,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:47:19Z"
+        }
+      ]
     },
     "typescript:S1854": {
       "state": "probation",
-      "reviews": []
+      "reviews": [
+        {
+          "fix": "typescript:S1854:fa33b3512707",
+          "batch": "S1854-01",
+          "receipt": "runs/2026-12-21-trial-b/receipts/S1854-01.json",
+          "prNumber": 72,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:44:28Z"
+        }
+      ]
     },
     "typescript:S4043": {
       "state": "probation",
-      "reviews": []
+      "reviews": [
+        {
+          "fix": "typescript:S4043:95b0f6be5fe8",
+          "batch": "S4043-01",
+          "receipt": "runs/2026-12-21-trial-b/receipts/S4043-01.json",
+          "prNumber": 73,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:52:11Z"
+        }
+      ]
     },
     "typescript:S3735": {
       "state": "probation",
-      "reviews": []
+      "reviews": [
+        {
+          "fix": "typescript:S3735:c86a931c2b7a",
+          "batch": "S3735-01",
+          "receipt": "runs/2026-12-21-trial-b/receipts/S3735-01.json",
+          "prNumber": 74,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:45:12Z"
+        }
+      ]
     },
     "typescript:S5843": {
       "state": "probation",
-      "reviews": []
+      "reviews": [
+        {
+          "fix": "typescript:S5843:d8f20fb17d55",
+          "batch": "S5843-01",
+          "receipt": "runs/2026-12-21-trial-b/receipts/S5843-01.json",
+          "prNumber": 75,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:45:31Z"
+        }
+      ]
     },
     "typescript:S4634": {
       "state": "probation",
-      "reviews": []
+      "reviews": [
+        {
+          "fix": "typescript:S4634:fa33b3512707",
+          "batch": "S4634-01",
+          "receipt": "runs/2026-12-21-trial-b/receipts/S4634-01.json",
+          "prNumber": 76,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:45:49Z"
+        }
+      ]
     },
     "typescript:S4144": {
       "state": "probation",
-      "reviews": []
+      "reviews": [
+        {
+          "fix": "typescript:S4144:9f6362db2c0a",
+          "batch": "S4144-01",
+          "receipt": "runs/2026-12-21-trial-b/receipts/S4144-01.json",
+          "prNumber": 77,
+          "verdict": "accepted",
+          "source": "merge",
+          "decidedAt": "2026-12-21T13:46:08Z"
+        }
+      ]
     },
     "typescript:S3776": {
       "state": "probation",
