@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { PawlConfig } from "./config.ts";
 import { type Impact, type SonarIssue, type SonarRule, type SonarSource } from "./sonar/client.ts";
 import { writeFileAtomic } from "./atomicFile.ts";
+import { idempotencyKey } from "./queue.ts";
 
 export const DEFAULT_CANDIDATES_PATH = "sonar/candidates.yaml";
 export const PLAN_FILE = "plan.json";
@@ -107,6 +108,10 @@ export interface PlannedRule {
   readonly score: number;
   readonly reason: string;
   readonly batches: readonly Batch[];
+  /** Batches already fixed and waiting in an open PR. They take no slot tonight. */
+  readonly inReview: number;
+  /** The ids of the batches in tonight's queue, in order. */
+  readonly queued: readonly string[];
   /** How many of the batches made it into tonight's queue. */
   readonly queuedBatches: number;
 }
@@ -122,6 +127,8 @@ export interface NightPlan {
   readonly project: string;
   readonly backlogProject: string | null;
   readonly maxBatches: number;
+  /** The most batches one rule gets tonight, so its budget is not spent before its queue is. Null when there is no cost estimate yet. */
+  readonly maxBatchesPerRule: number | null;
   readonly rules: readonly PlannedRule[];
   readonly skipped: readonly SkippedRule[];
   /** Candidate rules with no open violations in the local project. */
@@ -139,6 +146,10 @@ export interface PlannerInput {
   readonly backlog?: { readonly source: SonarSource; readonly project: string };
   readonly batchSize?: number;
   readonly now?: () => Date;
+  /** Idempotency keys of fixes already waiting in an open PR on the target app. */
+  readonly inReview?: ReadonlySet<string>;
+  /** The expected cost of one batch in USD, from earlier receipts. */
+  readonly batchUsd?: number | null;
 }
 
 /** "1 file", "3 files", "2 batches". */
@@ -171,7 +182,9 @@ function describeImpact(impact: string, weight: number): string {
   return `${quality} ${severity} impact (weight ${weight})`;
 }
 
-type Assessed = { planned: Omit<PlannedRule, "queuedBatches"> } | { skipped: SkippedRule };
+type Ranked = Omit<PlannedRule, "inReview" | "queued" | "queuedBatches">;
+
+type Assessed = { planned: Ranked } | { skipped: SkippedRule };
 
 async function assessRule(
   key: string,
@@ -227,8 +240,46 @@ function groupByRule(issues: readonly SonarIssue[]): Map<string, SonarIssue[]> {
   return groups;
 }
 
-function rank(rules: Omit<PlannedRule, "queuedBatches">[]): Omit<PlannedRule, "queuedBatches">[] {
+function rank(rules: Ranked[]): Ranked[] {
   return rules.sort((a, b) => b.score - a.score || b.violations - a.violations || a.key.localeCompare(b.key));
+}
+
+/** How many batches fit in one rule's budget, or null without a cost estimate. */
+export function batchesPerRule(config: PawlConfig, batchUsd: number | null | undefined): number | null {
+  if (batchUsd === null || batchUsd === undefined || batchUsd <= 0) return null;
+  return Math.max(1, Math.floor(config.budget.maxRunUsdPerRule / batchUsd));
+}
+
+/** The average cost of the batches in earlier receipts, or null when there are none. */
+export function averageBatchUsd(costs: readonly (number | null)[]): number | null {
+  const known = costs.filter((c): c is number => c !== null && c > 0);
+  if (known.length === 0) return null;
+  return Math.round((known.reduce((a, b) => a + b, 0) / known.length) * 10_000) / 10_000;
+}
+
+/**
+ * Shares the night's slots out. Batches already in review take none, and no rule gets more than its budget fits.
+ * Candidate rules that tonight can clear go first, because only a cleared rule can be switched on. The rest follow by score.
+ */
+function fillQueue(ranked: readonly Ranked[], maxBatches: number, perRule: number | null, inReview: ReadonlySet<string>): PlannedRule[] {
+  const open = new Map(ranked.map((r) => [r.key, r.batches.filter((b) => !inReview.has(idempotencyKey(r.key, b.files)))]));
+  const cap = perRule ?? Number.POSITIVE_INFINITY;
+  const clearable = (r: Ranked): boolean => {
+    const left = open.get(r.key)?.length ?? 0;
+    return r.source === "candidate" && left > 0 && left <= cap;
+  };
+  const order = [...ranked.filter(clearable), ...ranked.filter((r) => !clearable(r))];
+  let room = maxBatches;
+  const queued = new Map<string, string[]>();
+  for (const rule of order) {
+    const take = (open.get(rule.key) ?? []).slice(0, Math.min(room, cap));
+    room -= take.length;
+    queued.set(rule.key, take.map((b) => b.id));
+  }
+  return ranked.map((rule) => {
+    const ids = queued.get(rule.key) ?? [];
+    return { ...rule, inReview: rule.batches.length - (open.get(rule.key)?.length ?? 0), queued: ids, queuedBatches: ids.length };
+  });
 }
 
 /** Builds tonight's plan from real violations. Never pads the queue. */
@@ -239,7 +290,7 @@ export async function buildPlan(input: PlannerInput): Promise<NightPlan> {
 
   const candidateIssues = groupByRule(await input.local.searchIssues(input.project, { rules: candidateKeys }));
   const skipped: SkippedRule[] = [];
-  const candidates: Omit<PlannedRule, "queuedBatches">[] = [];
+  const candidates: Ranked[] = [];
   for (const [key, issues] of candidateIssues) {
     const result = await assessRule(key, issues, "candidate", input, names.get(key));
     if ("skipped" in result) skipped.push(result.skipped);
@@ -247,13 +298,16 @@ export async function buildPlan(input: PlannerInput): Promise<NightPlan> {
   }
   const cleanCandidates = candidateKeys.filter((k) => !candidateIssues.has(k));
 
+  const inReview = input.inReview ?? new Set<string>();
+  const openBatches = (rules: readonly Ranked[]): number =>
+    rules.reduce((sum, r) => sum + r.batches.filter((b) => !inReview.has(idempotencyKey(r.key, b.files))).length, 0);
   const ranked = rank(candidates);
-  let available = ranked.reduce((sum, r) => sum + r.batches.length, 0);
+  let available = openBatches(ranked);
 
   // Fall back to the backlog of rules already active only when candidates cannot fill the night.
   if (available < maxBatches && input.backlog !== undefined) {
     const backlogIssues = groupByRule(await input.backlog.source.searchIssues(input.backlog.project));
-    const backlog: Omit<PlannedRule, "queuedBatches">[] = [];
+    const backlog: Ranked[] = [];
     for (const [key, issues] of backlogIssues) {
       if (names.has(key)) continue;
       const result = await assessRule(key, issues, "backlog", input, undefined);
@@ -262,28 +316,26 @@ export async function buildPlan(input: PlannerInput): Promise<NightPlan> {
     }
     const rankedBacklog = rank(backlog);
     ranked.push(...rankedBacklog);
-    available += rankedBacklog.reduce((sum, r) => sum + r.batches.length, 0);
+    available += openBatches(rankedBacklog);
   }
 
-  let room = maxBatches;
-  const rules: PlannedRule[] = ranked.map((rule) => {
-    const queuedBatches = Math.min(room, rule.batches.length);
-    room -= queuedBatches;
-    return { ...rule, queuedBatches };
-  });
+  const maxBatchesPerRule = batchesPerRule(input.config, input.batchUsd);
+  const rules = fillQueue(ranked, maxBatches, maxBatchesPerRule, inReview);
+  const queuedBatches = rules.reduce((sum, r) => sum + r.queuedBatches, 0);
 
   return {
     createdAt: (input.now ?? (() => new Date()))().toISOString(),
     project: input.project,
     backlogProject: input.backlog?.project ?? null,
     maxBatches,
+    maxBatchesPerRule,
     rules,
     skipped,
     cleanCandidates,
     totals: {
       violations: rules.reduce((sum, r) => sum + r.violations, 0),
       batches: available,
-      queuedBatches: maxBatches - room,
+      queuedBatches,
     },
   };
 }
@@ -298,16 +350,18 @@ export async function writePlan(plan: NightPlan, nightDir: string, scrub: (text:
 
 /** Plain text view of a plan for the terminal. */
 export function formatPlan(plan: NightPlan): string {
+  const perRule = plan.maxBatchesPerRule === null ? "" : `, ${plan.maxBatchesPerRule} per rule to fit its budget`;
   const lines = [
     `Plan for ${plan.project}, ${plan.createdAt}`,
-    `${plan.totals.queuedBatches} of ${plural(plan.totals.batches, "batch", "batches")} queued (cap ${plan.maxBatches}), ` +
+    `${plan.totals.queuedBatches} of ${plural(plan.totals.batches, "batch", "batches")} queued (cap ${plan.maxBatches}${perRule}), ` +
       `${plural(plan.totals.violations, "violation")} across ${plural(plan.rules.length, "rule")}`,
     "",
   ];
   if (plan.rules.length === 0) lines.push("No rule has violations to fix. Nothing to queue tonight.");
   plan.rules.forEach((rule, i) => {
     lines.push(`${String(i + 1).padStart(2)}. ${rule.key} ${rule.name}`);
-    lines.push(`    ${rule.source}, ${rule.reason}, ${rule.queuedBatches} of ${rule.batches.length} queued`);
+    const review = rule.inReview === 0 ? "" : `, ${rule.inReview} in review`;
+    lines.push(`    ${rule.source}, ${rule.reason}, ${rule.queuedBatches} of ${rule.batches.length} queued${review}`);
   });
   if (plan.skipped.length > 0) {
     lines.push("", "Skipped:");

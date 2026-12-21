@@ -26,6 +26,8 @@ const PLAN: Pick<NightPlan, "rules"> = {
         { id: "S3358-01", files: ["src/a.ts", "src/b.ts"], violations: 4 },
         { id: "S3358-02", files: ["src/c.ts"], violations: 2 },
       ],
+      inReview: 0,
+      queued: ["S3358-01"],
       queuedBatches: 1,
     },
     {
@@ -40,6 +42,8 @@ const PLAN: Pick<NightPlan, "rules"> = {
       score: 0.2,
       reason: "1 violation",
       batches: [{ id: "S3776-01", files: ["app/page.tsx"], violations: 1 }],
+      inReview: 0,
+      queued: ["S3776-01"],
       queuedBatches: 1,
     },
   ],
@@ -67,6 +71,18 @@ describe("jobsFromPlan", () => {
       violations: 4,
       idempotencyKey: idempotencyKey("typescript:S3358", ["src/a.ts", "src/b.ts"]),
     });
+  });
+
+  it("takes the queued ids even when they are not the first batches", () => {
+    const [first, second] = PLAN.rules;
+    if (first === undefined || second === undefined) throw new Error("bad fixture");
+    const plan = { rules: [{ ...first, queued: ["S3358-02"] }, second] };
+    expect(jobsFromPlan(plan).map((j) => j.batchId)).toEqual(["S3358-02", "S3776-01"]);
+  });
+
+  it("queues the first batches of a plan written before queued ids existed", () => {
+    const rules = PLAN.rules.map(({ key, name, batches }) => ({ key, name, batches, queuedBatches: 2 }));
+    expect(jobsFromPlan({ rules }).map((j) => j.batchId)).toEqual(["S3358-01", "S3358-02", "S3776-01"]);
   });
 });
 

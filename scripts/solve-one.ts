@@ -30,6 +30,7 @@ const planSchema = z.looseObject({
       key: z.string(),
       name: z.string(),
       queuedBatches: z.number().int().nonnegative(),
+      queued: z.array(z.string()).optional(),
       batches: z.array(z.looseObject({ id: z.string(), files: z.array(z.string()).min(1), violations: z.number().int() })),
     }),
   ),

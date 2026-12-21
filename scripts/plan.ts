@@ -1,7 +1,11 @@
 import { realpathSync } from "node:fs";
+import { readdir } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig } from "../src/config.ts";
-import { buildPlan, formatPlan, loadCandidates, writePlan } from "../src/planner.ts";
+import { averageBatchUsd, buildPlan, formatPlan, loadCandidates, writePlan } from "../src/planner.ts";
+import { GitHubClient } from "../src/prs.ts";
+import { readReceipts } from "../src/receipts.ts";
 import { scrubFromEnv, stateDir } from "../src/scrub.ts";
 import { cloudMcpSource, WebApiSource, withFallback, type SonarSource } from "../src/sonar/client.ts";
 
@@ -10,6 +14,40 @@ export interface PlanIo {
   readonly env: NodeJS.ProcessEnv;
   /** Builds the sources. Tests pass fakes here. */
   readonly sources?: (env: Required<SonarEnv>, log: (line: string) => void) => { local: SonarSource; cloud: SonarSource };
+  /** Keys of the fixes already in an open PR on the target app. Tests pass a fake. */
+  readonly inReview?: () => Promise<string[]>;
+  /** Costs of earlier batches, from the receipts in runs/. Tests pass a fake. */
+  readonly pastCosts?: () => Promise<(number | null)[]>;
+}
+
+/** The keys of open crew PRs on the target app, or none when GitHub is not set up. */
+function openPrKeys(env: NodeJS.ProcessEnv): Promise<string[]> {
+  const token = (env.GITHUB_TOKEN ?? "").trim();
+  const repo = (env.TARGET_REPO ?? "").trim();
+  if (token === "" || repo === "") return Promise.resolve([]);
+  return new GitHubClient({ token, repo }).openKeys();
+}
+
+/** Open PR keys, or none when GitHub cannot be read. The night still checks each batch before solving it. */
+async function inReviewKeys(io: PlanIo): Promise<Set<string>> {
+  try {
+    return new Set(await (io.inReview ?? (() => openPrKeys(io.env)))());
+  } catch (error) {
+    io.out(`Could not read open PRs, so batches in review are not left out of the plan: ${(error as Error).message}`);
+    return new Set();
+  }
+}
+
+/** The cost of every earlier batch with a receipt, from each night folder under runs/. */
+async function receiptCosts(root: string): Promise<(number | null)[]> {
+  let nights: string[];
+  try {
+    nights = await readdir(root);
+  } catch {
+    return [];
+  }
+  const all = await Promise.all(nights.map((night) => readReceipts(join(root, night)).catch(() => [])));
+  return all.flat().map((r) => r.costUsd);
 }
 
 interface SonarEnv {
@@ -61,12 +99,17 @@ export async function main(argv: readonly string[], io: PlanIo): Promise<number>
 
   const { local, cloud } = (io.sources ?? defaultSources)(env, io.out);
   try {
+    const inReview = await inReviewKeys(io);
+    const runsRoot = nightDir === undefined ? "runs" : dirname(nightDir);
+    const batchUsd = averageBatchUsd(await (io.pastCosts ?? (() => receiptCosts(runsRoot)))());
     const plan = await buildPlan({
       candidates: await loadCandidates(),
       config: await loadConfig(),
       local,
       project: env.SONAR_LOCAL_PROJECT_KEY,
       backlog: { source: cloud, project: env.SONAR_CLOUD_PROJECT_KEY },
+      inReview,
+      batchUsd,
     });
     io.out(formatPlan(plan));
     if (nightDir !== undefined) {

@@ -36,21 +36,27 @@ export function idempotencyKey(rule: string, files: readonly string[]): string {
 
 /** The parts of a night plan that the queue reads. */
 export interface QueuedPlan {
-  readonly rules: readonly (Pick<PlannedRule, "key" | "name" | "queuedBatches"> & { readonly batches: readonly Batch[] })[];
+  readonly rules: readonly (Pick<PlannedRule, "key" | "name" | "queuedBatches"> & {
+    readonly batches: readonly Batch[];
+    /** The queued batch ids. Plans from before 2026-12-21 have none and queue the first batches. */
+    readonly queued?: readonly string[] | undefined;
+  })[];
 }
 
 /** Tonight's batches in plan order, only the ones the plan queued. */
 export function jobsFromPlan(plan: QueuedPlan): BatchJob[] {
-  return plan.rules.flatMap((rule) =>
-    rule.batches.slice(0, rule.queuedBatches).map((batch) => ({
+  return plan.rules.flatMap((rule) => {
+    const ids = rule.queued;
+    const batches = ids === undefined ? rule.batches.slice(0, rule.queuedBatches) : ids.flatMap((id) => rule.batches.filter((b) => b.id === id));
+    return batches.map((batch) => ({
       rule: rule.key,
       ruleName: rule.name,
       batchId: batch.id,
       files: [...batch.files],
       violations: batch.violations,
       idempotencyKey: idempotencyKey(rule.key, batch.files),
-    })),
-  );
+    }));
+  });
 }
 
 export interface LeasedBatch {
