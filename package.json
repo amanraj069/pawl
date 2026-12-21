@@ -18,7 +18,8 @@
     "solve-one": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/solve-one.ts",
     "night": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/run-night.ts",
     "record-decisions": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/record-decisions.ts",
-    "plug-test": "node --disable-warning=ExperimentalWarning scripts/plug-test.ts"
+    "plug-test": "node --disable-warning=ExperimentalWarning scripts/plug-test.ts",
+    "setup-sonar": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/setup-sonar.ts"
   },
   "dependencies": {
     "@future-agi/omega-core": "1.5.0",
