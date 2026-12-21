@@ -1,0 +1,39 @@
+diff --git a/src/components/landing/FeatureMocks.tsx b/src/components/landing/FeatureMocks.tsx
+index 9f37da6..d094950 100644
+--- a/src/components/landing/FeatureMocks.tsx
++++ b/src/components/landing/FeatureMocks.tsx
+@@ -627,7 +627,7 @@ export function PlannerMock() {
+                   </motion.span>
+                 )}
+                 <Tick on={done[i]} />
+-                <span className={`min-w-0 flex-1 truncate transition-colors ${done[i] ? `${faint} line-through` : tx}`}>
++                <span className={`min-w-0 flex-1 truncate transition-colors ${done[i] ? faint + " line-through" : tx}`}>
+                   {t.title}
+                 </span>
+                 <span className={`hidden sm:inline-flex ${t.c}`}>{t.p}</span>
+diff --git a/src/components/quizzes/LiveQuizResults.tsx b/src/components/quizzes/LiveQuizResults.tsx
+index 1aea3fc..2d64819 100644
+--- a/src/components/quizzes/LiveQuizResults.tsx
++++ b/src/components/quizzes/LiveQuizResults.tsx
+@@ -288,7 +288,7 @@ export function ResultsList({
+         {rows.map((r, idx) => {
+           const open = openId === r.id;
+           const skipped = Math.max(0, r.marks.length - r.correct - r.incorrect);
+-          const counts = `${r.correct} right · ${r.incorrect} wrong${skipped ? ` · ${skipped} skipped` : ""}`;
++          const counts = `${r.correct} right · ${r.incorrect} wrong${skipped ? " · " + skipped + " skipped" : ""}`;
+           return (
+             <li
+               key={r.id}
+diff --git a/src/config/api.ts b/src/config/api.ts
+index 1d4fc2d..35373a7 100644
+--- a/src/config/api.ts
++++ b/src/config/api.ts
+@@ -109,7 +109,7 @@ export const API_ENDPOINTS = {
+       `${API_BASE_URL}/api/quizzes/${quizId}/permanent`,
+     GENERATE_AI: `${API_BASE_URL}/api/quizzes/generate-ai`,
+     ADMIN_LIST_PAST: (params?: string) =>
+-      `${API_BASE_URL}/api/quizzes/admin/past${params ? `?${params}` : ""}`,
++      `${API_BASE_URL}/api/quizzes/admin/past${params ? "?" + params : ""}`,
+     ADMIN_DETAILS: (quizId: string) =>
+       `${API_BASE_URL}/api/quizzes/admin/${quizId}`,
+     SESSIONS: (quizId: string) =>

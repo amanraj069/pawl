@@ -1,0 +1,33 @@
+diff --git a/src/app/dashboard/quizzes/practice/[quizId]/take/page.tsx b/src/app/dashboard/quizzes/practice/[quizId]/take/page.tsx
+index 8a31459..c9c3dbc 100644
+--- a/src/app/dashboard/quizzes/practice/[quizId]/take/page.tsx
++++ b/src/app/dashboard/quizzes/practice/[quizId]/take/page.tsx
+@@ -233,7 +233,8 @@ export default function TakePracticeQuizPage() {
+           const updated = current.includes(optionKey)
+             ? current.filter((k) => k !== optionKey)
+             : [...current, optionKey];
+-          return { ...prev, [questionId]: updated.sort().join(",") };
++          updated.sort();
++          return { ...prev, [questionId]: updated.join(",") };
+         });
+       } else {
+         setUserAnswers((prev) => ({ ...prev, [questionId]: optionKey }));
+diff --git a/src/app/dashboard/quizzes/practice/progress/page.tsx b/src/app/dashboard/quizzes/practice/progress/page.tsx
+index 4aeace7..f639895 100644
+--- a/src/app/dashboard/quizzes/practice/progress/page.tsx
++++ b/src/app/dashboard/quizzes/practice/progress/page.tsx
+@@ -308,11 +308,12 @@ export default function PracticeProgressPage() {
+       .filter((t) => t.score < 70)
+       .map((t) => t.topic)
+       .join(", ");
++    const byScore = [...scores];
++    byScore.sort((a, b) => a.score - b.score);
+     const prompt = weak
+       ? `I want to strengthen my understanding of ${weak} from the ${selectedCategory} category.`
+       : `I want to achieve complete expert mastery in ${selectedCategory}. Give me advanced challenges, focusing especially on ${
+-          scores
+-            .sort((a, b) => a.score - b.score)
++          byScore
+             .slice(0, 2)
+             .map((t) => t.topic)
+             .join(" and ") || selectedCategory

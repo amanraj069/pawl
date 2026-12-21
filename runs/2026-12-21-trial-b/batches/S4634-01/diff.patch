@@ -1,0 +1,15 @@
+diff --git a/src/app/dashboard/notes/extensions/ResizableImageComponent.tsx b/src/app/dashboard/notes/extensions/ResizableImageComponent.tsx
+index 93f1027..34ac89f 100644
+--- a/src/app/dashboard/notes/extensions/ResizableImageComponent.tsx
++++ b/src/app/dashboard/notes/extensions/ResizableImageComponent.tsx
+@@ -333,8 +333,6 @@ function getCroppedImg(
+     pixelCrop.height * scaleY
+   );
+ 
+-  return new Promise((resolve) => {
+-    // Export as lossless PNG to maintain 100% original crispness and transparency
+-    resolve(canvas.toDataURL("image/png"));
+-  });
++  // Export as lossless PNG to maintain 100% original crispness and transparency
++  return Promise.resolve(canvas.toDataURL("image/png"));
+ }

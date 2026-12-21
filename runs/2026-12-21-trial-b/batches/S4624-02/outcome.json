@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S4624",
+  "batchId": "S4624-02",
+  "idempotencyKey": "typescript:S4624:7b1bcdd5b0d6",
+  "runId": "night-2026-12-21T05-58-02-278Z",
+  "tirionSessionId": "sess_b24b2794bc7c4287",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.115902,
+  "subscriptionCoveredUsd": 0.115902,
+  "vortex": {
+    "phase": "unavailable",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/leaderboard/[quizId]/page.tsx",
+      "src/app/login/page.tsx",
+      "src/components/goals/Goals.tsx"
+    ],
+    "added": 5,
+    "removed": 3,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/var/folders/4w/fh473f7j62q7ds5px6kxdvfr0000gn/T/pawl-worktrees/S4624-02-944bff6e",
+    "branch": "pawl/night-2026-12-21T05-58-02-278Z/S4624-02-944bff6e",
+    "baseSha": "9da015bd46aba43487f6f54921955ea9aee7a0c3",
+    "kept": true
+  },
+  "finalText": "I removed all three nested template literals. Behaviour stays the same. `npx --no-install tsc --noEmit` and ESLint on the three files both ran offline and reported nothing. I couldn't find a Vortex Guide or Vortex Verify tool in this session, so that analysis did not run.\n\n`src/app/leaderboard/[quizId]/page.tsx`: moved the inner `?code=…` template into its own `codeQuery` variable, so `hostHref` no longer has a template inside a template.\n`src/app/login/page.tsx`: the ternary now picks between `` `/signup?${searchParams.toString()}` `` and `\"/signup\"` instead of building one template around a nested one; both cases give the same URLs as before.\n`src/components/goals/Goals.tsx`: moved the inner milestone ternary and its template into a `milestonePhrase` variable, so `detail` is now just `` `Its ${milestonePhrase} with it.` ``."
+}

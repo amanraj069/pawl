@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S3358",
+  "batchId": "S3358-14",
+  "idempotencyKey": "typescript:S3358:0544bcb2364d",
+  "runId": "night-2026-12-21T05-58-02-278Z",
+  "tirionSessionId": "sess_c2c14e7b235cf8a4",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.221045,
+  "subscriptionCoveredUsd": 0.221045,
+  "vortex": {
+    "phase": "unavailable",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/components/goals/GoalPlannerModal.tsx",
+      "src/components/goals/Goals.tsx",
+      "src/components/goals/StudyPlannerModal.tsx"
+    ],
+    "added": 35,
+    "removed": 22,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/var/folders/4w/fh473f7j62q7ds5px6kxdvfr0000gn/T/pawl-worktrees/S3358-14-d3113e45",
+    "branch": "pawl/night-2026-12-21T05-58-02-278Z/S3358-14-d3113e45",
+    "baseSha": "9da015bd46aba43487f6f54921955ea9aee7a0c3",
+    "kept": true
+  },
+  "finalText": "I fixed all 10 nested ternaries, and the button labels, card classes and checkbox states come out the same as before. The type check (`npx --no-install tsc --noEmit`) reports no errors in these three files, and ESLint passes on them. Vortex Guide and Vortex Verify weren't available in this session, so neither ran.\n\nsrc/components/goals/GoalPlannerModal.tsx: moved the triple-nested button label ternary (line 379, both violations) into a `generateLabel` variable set with `if`/`else if` next to `busy`, and the JSX now renders `{generateLabel}`.\nsrc/components/goals/Goals.tsx: put the inner milestone ternary (line 235) into its own `milestonesNote` variable, and replaced the four-level card class ternary (lines 435–439) with a `goalCardClass(goal, mounted)` helper that returns each class string through `if` checks in the same order.\nsrc/components/goals/StudyPlannerModal.tsx: `dayState` (line 651) is now set with `let` plus `if`/`else if`; `aria-checked` (line 664) uses a single ternary, `dayChecked` (`\"mixed\"` for some selected, otherwise whether `dayState` is `\"on\"`); the Generate button label (lines 758–760) moved into a `generateLabel` variable set with `if`/`else if`."
+}

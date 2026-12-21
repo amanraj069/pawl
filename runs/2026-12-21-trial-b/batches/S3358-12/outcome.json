@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S3358",
+  "batchId": "S3358-12",
+  "idempotencyKey": "typescript:S3358:e2f6a1cd8313",
+  "runId": "night-2026-12-21T05-58-02-278Z",
+  "tirionSessionId": "sess_04c08ae2c56dec6c",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.175464,
+  "subscriptionCoveredUsd": 0.175464,
+  "vortex": {
+    "phase": "unavailable",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/components/credits/CreditsPill.tsx",
+      "src/components/goals/AddDailyTaskModal.tsx",
+      "src/components/goals/AddGoalForm.tsx"
+    ],
+    "added": 11,
+    "removed": 7,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/var/folders/4w/fh473f7j62q7ds5px6kxdvfr0000gn/T/pawl-worktrees/S3358-12-d35e8cdf",
+    "branch": "pawl/night-2026-12-21T05-58-02-278Z/S3358-12-d35e8cdf",
+    "baseSha": "9da015bd46aba43487f6f54921955ea9aee7a0c3",
+    "kept": true
+  },
+  "finalText": "I removed all three nested ternaries. The type check (`npx --no-install tsc --noEmit`) and ESLint on the three files both passed with no output. I couldn't run Vortex Guide or Vortex Verify because they aren't available in this session, so the change has not had that analysis.\n\n- `src/components/credits/CreditsPill.tsx`: the bank message is now worked out before `return` in a `let bankHint` with an `if`/`else if`, and the JSX shows `{bankHint}`. The conditions are checked in the same order, so the text shown is the same.\n- `src/components/goals/AddDailyTaskModal.tsx`: the inner ternary `editingTask ? \"Save changes\" : \"Add task\"` moved into a new `const idleSubmitLabel`, so the button now uses a single ternary `isSubmitting ? \"Saving...\" : idleSubmitLabel`.\n- `src/components/goals/AddGoalForm.tsx`: the heading is now worked out before `return` in a `let formTitle` with an `if`/`else if` (editing first, then draft, otherwise \"Create Goal\"), and the JSX shows `{formTitle}`."
+}

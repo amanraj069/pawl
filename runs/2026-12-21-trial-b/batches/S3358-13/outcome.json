@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S3358",
+  "batchId": "S3358-13",
+  "idempotencyKey": "typescript:S3358:fb0a6d3424d1",
+  "runId": "night-2026-12-21T05-58-02-278Z",
+  "tirionSessionId": "sess_cc40b949cb9d1c07",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.257138,
+  "subscriptionCoveredUsd": 0.257138,
+  "vortex": {
+    "phase": "unavailable",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/components/goals/AddTaskForm.tsx",
+      "src/components/goals/DailyTaskItem.tsx",
+      "src/components/goals/DailyTasks.tsx"
+    ],
+    "added": 49,
+    "removed": 32,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/var/folders/4w/fh473f7j62q7ds5px6kxdvfr0000gn/T/pawl-worktrees/S3358-13-d91a903a",
+    "branch": "pawl/night-2026-12-21T05-58-02-278Z/S3358-13-d91a903a",
+    "baseSha": "9da015bd46aba43487f6f54921955ea9aee7a0c3",
+    "kept": true
+  },
+  "finalText": "I fixed all 9 nested ternaries in the three files. `npx --no-install tsc --noEmit` and `eslint` on those files both ran offline and reported nothing. Vortex Guide and Vortex Verify weren't available in this session, so neither the rule guidance nor the post-change analysis was run.\n\nIn every case the values and the order of the checks are the same as before.\n\nsrc/components/goals/AddTaskForm.tsx: replaced the nested `isSubmitting ? … : editingTask ? …` button text with a `submitLabel` set by an `if`/`else if` before the `return`, so the ternary is no longer nested.\nsrc/components/goals/DailyTaskItem.tsx: moved the three-level completed/high/medium/default class ternary (lines 28, 30) into a `toneClass` variable set by an `if`/`else if` chain, so the template no longer has a nested ternary.\nsrc/components/goals/DailyTasks.tsx: changed `setDayLabelSize` (line 230) to an `if`/`else if`/`else`; turned `quizDisabledReason` (lines 429, 431) into a `let` set by an `if`/`else if` chain that starts at `null`; built the day tab `label` (lines 726, 728) with an `if`/`else if` chain typed as `React.ReactNode`; and split the loading/empty/list JSX (line 815) into `isLoading ? … : null` plus two `!isLoading && …` blocks, so it shows the same thing in each state without nesting."
+}

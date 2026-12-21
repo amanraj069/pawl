@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S4624",
+  "batchId": "S4624-01",
+  "idempotencyKey": "typescript:S4624:f7baac71e225",
+  "runId": "night-2026-12-21T05-58-02-278Z",
+  "tirionSessionId": "sess_a00c878648d3f2dc",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-haiku-5-5",
+  "costUsd": 0.099165,
+  "subscriptionCoveredUsd": 0.099165,
+  "vortex": {
+    "phase": "unavailable",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/academia/page.tsx",
+      "src/app/dashboard/notes/NotesApp.tsx",
+      "src/app/dashboard/quizzes/page.tsx"
+    ],
+    "added": 5,
+    "removed": 5,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/var/folders/4w/fh473f7j62q7ds5px6kxdvfr0000gn/T/pawl-worktrees/S4624-01-73425e04",
+    "branch": "pawl/night-2026-12-21T05-58-02-278Z/S4624-01-73425e04",
+    "baseSha": "9da015bd46aba43487f6f54921955ea9aee7a0c3",
+    "kept": true
+  },
+  "finalText": "All five nested template literals are fixed. The type check and lint printed no errors, but the pipeline's exit status came from `tail`, so treat that as a likely pass rather than a confirmed one. I did not run Vortex Verify because I have no such tool here.\n\nsrc/app/dashboard/academia/page.tsx: Replaced the nested template in the semester-delete detail with string concatenation (`courses + \" courses are\"`), so the outer template holds no inner template. Output is unchanged.\n\nsrc/app/dashboard/notes/NotesApp.tsx: Replaced the nested templates at lines 379 and 452 with concatenation (`\"All \" + count + \" notes\"` and `inIt + \" notes stay\"`). Output is unchanged.\n\nsrc/app/dashboard/quizzes/page.tsx: Replaced the nested `?code=${quiz.joinCode}` template at lines 117 and 454 with `\"?code=\" + quiz.joinCode`. Output is unchanged."
+}

@@ -1,0 +1,156 @@
+diff --git a/src/components/goals/AddTaskForm.tsx b/src/components/goals/AddTaskForm.tsx
+index 775f573..d50f268 100644
+--- a/src/components/goals/AddTaskForm.tsx
++++ b/src/components/goals/AddTaskForm.tsx
+@@ -159,6 +159,13 @@ const AddTaskForm: React.FC<AddTaskFormProps> = ({
+     }
+   };
+ 
++  let submitLabel = "Add Task";
++  if (isSubmitting) {
++    submitLabel = "Saving...";
++  } else if (editingTask) {
++    submitLabel = "Update Task";
++  }
++
+   return (
+     <div
+       className="bg-white dark:bg-[#1a1a1a] p-4 sm:p-5 shadow-sm border border-gray-200 dark:border-white/15 rounded-xl mt-4"
+@@ -368,11 +375,7 @@ const AddTaskForm: React.FC<AddTaskFormProps> = ({
+             className="h-9 px-3.5 text-sm font-medium bg-black dark:bg-white text-white dark:text-black hover:bg-gray-800 dark:hover:bg-gray-200 transition-colors disabled:opacity-50 rounded-lg"
+             disabled={isSubmitting}
+           >
+-            {isSubmitting
+-              ? "Saving..."
+-              : editingTask
+-              ? "Update Task"
+-              : "Add Task"}
++            {submitLabel}
+           </button>
+         </div>
+       </form>
+diff --git a/src/components/goals/DailyTaskItem.tsx b/src/components/goals/DailyTaskItem.tsx
+index a3dc5ee..b940aa0 100644
+--- a/src/components/goals/DailyTaskItem.tsx
++++ b/src/components/goals/DailyTaskItem.tsx
+@@ -20,17 +20,22 @@ const DailyTaskItem: React.FC<DailyTaskItemProps> = ({
+   onEdit,
+   onDelete,
+ }) => {
++  let toneClass =
++    "bg-emerald-50/30 dark:bg-emerald-950/20 border-emerald-100 dark:border-emerald-900/50 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/30 hover:shadow-md";
++  if (task.isCompletedToday) {
++    toneClass =
++      "ring-1 ring-green-200 dark:ring-green-800 bg-green-50/30 dark:bg-green-950/20 border-green-200 dark:border-green-800";
++  } else if (task.priority === "high") {
++    toneClass =
++      "bg-red-50/30 dark:bg-red-950/20 border-red-100 dark:border-red-900/50 hover:bg-red-50/40 dark:hover:bg-red-950/30 hover:shadow-md";
++  } else if (task.priority === "medium") {
++    toneClass =
++      "bg-amber-50/30 dark:bg-amber-950/20 border-amber-100 dark:border-amber-900/50 hover:bg-amber-50/40 dark:hover:bg-amber-950/30 hover:shadow-md";
++  }
++
+   return (
+     <div
+-      className={`rounded-xl shadow-sm border p-4 transition-all duration-200 relative ${
+-        task.isCompletedToday
+-          ? "ring-1 ring-green-200 dark:ring-green-800 bg-green-50/30 dark:bg-green-950/20 border-green-200 dark:border-green-800"
+-          : task.priority === "high"
+-            ? "bg-red-50/30 dark:bg-red-950/20 border-red-100 dark:border-red-900/50 hover:bg-red-50/40 dark:hover:bg-red-950/30 hover:shadow-md"
+-            : task.priority === "medium"
+-              ? "bg-amber-50/30 dark:bg-amber-950/20 border-amber-100 dark:border-amber-900/50 hover:bg-amber-50/40 dark:hover:bg-amber-950/30 hover:shadow-md"
+-              : "bg-emerald-50/30 dark:bg-emerald-950/20 border-emerald-100 dark:border-emerald-900/50 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/30 hover:shadow-md"
+-      }`}
++      className={`rounded-xl shadow-sm border p-4 transition-all duration-200 relative ${toneClass}`}
+     >
+       <div className="flex items-stretch gap-3">
+         <div className="flex flex-col justify-between items-center shrink-0">
+diff --git a/src/components/goals/DailyTasks.tsx b/src/components/goals/DailyTasks.tsx
+index 970f53c..71c9bc2 100644
+--- a/src/components/goals/DailyTasks.tsx
++++ b/src/components/goals/DailyTasks.tsx
+@@ -227,7 +227,13 @@ const DailyTasks: React.FC<DailyTasksProps> = ({ renderHeaderActions }) => {
+   // Wide screens get longer day labels in the 7-day switcher
+   useEffect(() => {
+     const checkMobile = () => {
+-      setDayLabelSize(window.innerWidth < 640 ? "phone" : window.innerWidth >= 1400 ? "wide" : "short");
++      if (window.innerWidth < 640) {
++        setDayLabelSize("phone");
++      } else if (window.innerWidth >= 1400) {
++        setDayLabelSize("wide");
++      } else {
++        setDayLabelSize("short");
++      }
+     };
+     checkMobile();
+     window.addEventListener("resize", checkMobile);
+@@ -424,13 +430,14 @@ const DailyTasks: React.FC<DailyTasksProps> = ({ renderHeaderActions }) => {
+   // Give Quiz needs today's tasks; the topic picker needs at least two to choose from
+   const quizTopicCount = selectedQuizTasks === null ? tasks.length : selectedQuizTasks.length;
+   const showQuizTopicPicker = !isLoading && tasks.length > 1;
+-  const quizDisabledReason = isLoading
+-    ? "Loading today's tasks…"
+-    : tasks.length === 0
+-      ? "Add a task for today to unlock quizzes"
+-      : quizTopicCount === 0
+-        ? "Pick at least one topic to quiz on"
+-        : null;
++  let quizDisabledReason: string | null = null;
++  if (isLoading) {
++    quizDisabledReason = "Loading today's tasks…";
++  } else if (tasks.length === 0) {
++    quizDisabledReason = "Add a task for today to unlock quizzes";
++  } else if (quizTopicCount === 0) {
++    quizDisabledReason = "Pick at least one topic to quiz on";
++  }
+ 
+   // `labelled`: always show the button names (phone row beside the date picker)
+   const aiActions = (labelled: boolean) => (
+@@ -717,19 +724,19 @@ const DailyTasks: React.FC<DailyTasksProps> = ({ renderHeaderActions }) => {
+                     const dateObj = new Date(day.date + "T00:00:00");
+                     const month = dateObj.toLocaleString("default", { month: "short" });
+                     const highlightToday = day.isToday && selectedDate !== day.date;
+-                    const label =
+-                      dayLabelSize === "phone" ? (
++                    let label: React.ReactNode = `${day.dayName} ${day.dayNumber}`;
++                    if (dayLabelSize === "phone") {
++                      label = (
+                         <span className="flex flex-col items-center leading-none">
+                           <span className="text-[10px] font-normal opacity-70">{day.dayName}</span>
+                           <span className="mt-0.5 text-[13px] font-semibold tabular-nums">{day.dayNumber}</span>
+                         </span>
+-                      ) : day.isToday ? (
+-                        "Today"
+-                      ) : dayLabelSize === "wide" ? (
+-                        `${day.dayName}, ${day.dayNumber} ${month}`
+-                      ) : (
+-                        `${day.dayName} ${day.dayNumber}`
+                       );
++                    } else if (day.isToday) {
++                      label = "Today";
++                    } else if (dayLabelSize === "wide") {
++                      label = `${day.dayName}, ${day.dayNumber} ${month}`;
++                    }
+                     return {
+                       id: day.date,
+                       // Today keeps its green tint while another day is selected
+@@ -812,7 +819,8 @@ const DailyTasks: React.FC<DailyTasksProps> = ({ renderHeaderActions }) => {
+               </div>
+             ))}
+           </div>
+-        ) : tasks.length === 0 ? (
++        ) : null}
++        {!isLoading && tasks.length === 0 && (
+           <div className="bg-white dark:bg-[#1a1a1a] p-6 text-center shadow-sm flex flex-col justify-center items-center min-h-[calc(100dvh-320px)] rounded-xl">
+             {/* eslint-disable-next-line @next/next/no-img-element */}
+             <img
+@@ -830,7 +838,8 @@ const DailyTasks: React.FC<DailyTasksProps> = ({ renderHeaderActions }) => {
+               Create Task
+             </button>
+           </div>
+-        ) : (
++        )}
++        {!isLoading && tasks.length > 0 && (
+           tasks.map((task) => (
+             <DailyTaskItem
+               key={task._id}

@@ -1,0 +1,81 @@
+{
+  "rule": "typescript:S4634",
+  "batch": "S4634-01",
+  "files": [
+    "src/app/dashboard/notes/extensions/ResizableImageComponent.tsx"
+  ],
+  "idempotencyKey": "typescript:S4634:fa33b3512707",
+  "verdict": "accepted",
+  "reason": null,
+  "checks": [
+    {
+      "name": "anti-gaming",
+      "status": "passed",
+      "evidence": "no suppressions, no any types, no test changes, 223 Playwright tests before and after"
+    },
+    {
+      "name": "scope",
+      "status": "passed",
+      "evidence": "1 file from the batch, 6 of 200 lines"
+    },
+    {
+      "name": "build",
+      "status": "passed",
+      "evidence": "typecheck and lint on 1 file pass"
+    },
+    {
+      "name": "tests",
+      "status": "passed",
+      "evidence": "36 of 36 tests in 2 specs pass, 1 test passed only on a retry: notes-editor.spec.ts › links › typed and pasted addresses become links"
+    },
+    {
+      "name": "sonarqube",
+      "status": "passed",
+      "evidence": "typescript:S4634 went from 1 to 0 in a fresh analysis, with no new issues"
+    },
+    {
+      "name": "trajectory",
+      "status": "skipped",
+      "evidence": "score 1: 0 files outside the batch, 6 diff lines per removed violation, 0 retries, 0 Vortex rounds, 0 denied calls"
+    }
+  ],
+  "sonarAnalysisId": "cf310124-360e-4bd5-9205-37fbe924d912",
+  "sonarTaskIds": {
+    "before": "40260795-353d-462e-9108-567bae00dc0e",
+    "after": "ce87b929-adc6-4aa5-8498-1a21f3521050"
+  },
+  "violations": {
+    "before": 1,
+    "after": 0
+  },
+  "prGate": "pending",
+  "prNumber": 76,
+  "omegaRunId": "night-2026-12-21T05-58-02-278Z",
+  "verifiedTreeRunId": "night-2026-12-21T05-58-02-278Z:S4634-01",
+  "observeTraceId": null,
+  "tirionSessionId": "sess_af658674f22f6348",
+  "model": "claude-haiku-5-5",
+  "vortex": {
+    "phase": "unavailable",
+    "introduced": null,
+    "solvedByVortex": null,
+    "leftAfterFreshAnalysis": 0
+  },
+  "tests": {
+    "specsRun": 2,
+    "testsRun": 36,
+    "passed": 36
+  },
+  "trajectoryScore": 1,
+  "costUsd": 0.078353,
+  "diff": {
+    "added": 2,
+    "removed": 4
+  },
+  "pending": [
+    "prGate",
+    "vortex",
+    "observeTraceId"
+  ],
+  "createdAt": "2026-12-21T06:33:25.469Z"
+}

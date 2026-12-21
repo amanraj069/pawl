@@ -1,0 +1,33 @@
+diff --git a/src/components/AnimatedSection.tsx b/src/components/AnimatedSection.tsx
+index 1fa9592..c2a572e 100644
+--- a/src/components/AnimatedSection.tsx
++++ b/src/components/AnimatedSection.tsx
+@@ -157,9 +157,7 @@ export function AnimatedFeatureItem({
+   className?: string;
+ }) {
+   return (
+-    <motion.div className={className} variants={fadeInUp}>
+-      {children}
+-    </motion.div>
++    <AnimatedHeroElement className={className}>{children}</AnimatedHeroElement>
+   );
+ }
+ 
+diff --git a/src/services/quizzesService.ts b/src/services/quizzesService.ts
+index fb8220c..fe60d6c 100644
+--- a/src/services/quizzesService.ts
++++ b/src/services/quizzesService.ts
+@@ -152,12 +152,7 @@ export const listParticipantsPublic = async (quizId: string, me?: string) =>
+     return apiCall(`${API_ENDPOINTS.QUIZZES.PARTICIPANTS_PUBLIC(quizId)}?${qs}`);
+   });
+ 
+-export const hostQuiz = async (quizId: string) => {
+-  const res = await apiCallWithAuth(API_ENDPOINTS.QUIZZES.PUBLISH(quizId), {
+-    method: "POST",
+-  });
+-  return res.json();
+-};
++export const hostQuiz = async (quizId: string) => publishQuiz(quizId);
+ 
+ export const startQuiz = async (quizId: string) => {
+   const res = await apiCallWithAuth(API_ENDPOINTS.QUIZZES.START(quizId), {
