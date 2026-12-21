@@ -1,0 +1,18 @@
+diff --git a/src/components/credits/CreditsPill.tsx b/src/components/credits/CreditsPill.tsx
+index dbe22da..0dc6a01 100644
+--- a/src/components/credits/CreditsPill.tsx
++++ b/src/components/credits/CreditsPill.tsx
+@@ -40,7 +40,12 @@ export default function CreditsPill() {
+       document.removeEventListener("keydown", onKey);
+     };
+   }, [open]);
+-  useEffect(() => () => void (closeTimer.current && clearTimeout(closeTimer.current)), []);
++  useEffect(
++    () => () => {
++      if (closeTimer.current) clearTimeout(closeTimer.current);
++    },
++    [],
++  );
+   useEffect(() => {
+     if (open) announcePopover("credits");
+   }, [open]);

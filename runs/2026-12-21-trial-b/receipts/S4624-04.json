@@ -1,0 +1,81 @@
+{
+  "rule": "typescript:S4624",
+  "batch": "S4624-04",
+  "files": [
+    "src/services/notesService.ts"
+  ],
+  "idempotencyKey": "typescript:S4624:1606197dec63",
+  "verdict": "accepted",
+  "reason": null,
+  "checks": [
+    {
+      "name": "anti-gaming",
+      "status": "passed",
+      "evidence": "no suppressions, no any types, no test changes, 223 Playwright tests before and after"
+    },
+    {
+      "name": "scope",
+      "status": "passed",
+      "evidence": "1 file from the batch, 5 of 200 lines"
+    },
+    {
+      "name": "build",
+      "status": "passed",
+      "evidence": "typecheck and lint on 1 file pass"
+    },
+    {
+      "name": "tests",
+      "status": "passed",
+      "evidence": "36 of 36 tests in 2 specs pass"
+    },
+    {
+      "name": "sonarqube",
+      "status": "passed",
+      "evidence": "typescript:S4624 went from 1 to 0 in a fresh analysis, with no new issues"
+    },
+    {
+      "name": "trajectory",
+      "status": "skipped",
+      "evidence": "score 1: 0 files outside the batch, 5 diff lines per removed violation, 0 retries, 0 Vortex rounds, 0 denied calls"
+    }
+  ],
+  "sonarAnalysisId": "adc2cf41-8e15-440b-b115-84becdfbb88a",
+  "sonarTaskIds": {
+    "before": "bb90a696-5a45-44e8-ac80-f754e867b790",
+    "after": "2092d9c9-f4fd-4554-8a6d-5e2fb5a5749e"
+  },
+  "violations": {
+    "before": 1,
+    "after": 0
+  },
+  "prGate": "pending",
+  "prNumber": 71,
+  "omegaRunId": "night-2026-12-21T05-58-02-278Z",
+  "verifiedTreeRunId": "night-2026-12-21T05-58-02-278Z:S4624-04",
+  "observeTraceId": null,
+  "tirionSessionId": "sess_f105e8b00b563c9f",
+  "model": "claude-haiku-5-5",
+  "vortex": {
+    "phase": "unavailable",
+    "introduced": null,
+    "solvedByVortex": null,
+    "leftAfterFreshAnalysis": 0
+  },
+  "tests": {
+    "specsRun": 2,
+    "testsRun": 36,
+    "passed": 36
+  },
+  "trajectoryScore": 1,
+  "costUsd": 0.081944,
+  "diff": {
+    "added": 4,
+    "removed": 1
+  },
+  "pending": [
+    "prGate",
+    "vortex",
+    "observeTraceId"
+  ],
+  "createdAt": "2026-12-21T06:20:48.831Z"
+}

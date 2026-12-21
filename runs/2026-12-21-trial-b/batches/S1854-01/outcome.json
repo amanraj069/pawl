@@ -1,0 +1,37 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S1854",
+  "batchId": "S1854-01",
+  "idempotencyKey": "typescript:S1854:fa33b3512707",
+  "runId": "night-2026-12-21T05-58-02-278Z",
+  "tirionSessionId": "sess_b15cb1ba0e9e2a02",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-haiku-5-5",
+  "costUsd": 0.085049,
+  "subscriptionCoveredUsd": 0.085049,
+  "vortex": {
+    "phase": "unavailable",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/notes/extensions/ResizableImageComponent.tsx"
+    ],
+    "added": 1,
+    "removed": 1,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/var/folders/4w/fh473f7j62q7ds5px6kxdvfr0000gn/T/pawl-worktrees/S1854-01-1628014a",
+    "branch": "pawl/night-2026-12-21T05-58-02-278Z/S1854-01-1628014a",
+    "baseSha": "9da015bd46aba43487f6f54921955ea9aee7a0c3",
+    "kept": true
+  },
+  "finalText": "`src/app/dashboard/notes/extensions/ResizableImageComponent.tsx: changed `let newWidth = startWidth;` to `let newWidth: number;` (line 84). The initial value was never read because both the `if` and `else` branches assign `newWidth` before it is used in `Math.min`, so the dead assignment is removed and behaviour is unchanged.`\n\nVerification: `npx --no-install tsc --noEmit -p .` exited 0 with zero `error TS` lines. Vortex Guide and Vortex Verify are not among my available tools, so I could not run them."
+}

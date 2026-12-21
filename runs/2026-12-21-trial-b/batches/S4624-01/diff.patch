@@ -1,0 +1,57 @@
+diff --git a/src/app/dashboard/academia/page.tsx b/src/app/dashboard/academia/page.tsx
+index d7d1ac3..03f4c71 100644
+--- a/src/app/dashboard/academia/page.tsx
++++ b/src/app/dashboard/academia/page.tsx
+@@ -166,7 +166,7 @@ export default function AcademiaPage() {
+       name: target?.name,
+       detail:
+         courses > 0
+-          ? `Its ${courses === 1 ? "course is" : `${courses} courses are`} deleted with it, and your CGPA is worked out again without them.`
++          ? `Its ${courses === 1 ? "course is" : courses + " courses are"} deleted with it, and your CGPA is worked out again without them.`
+           : undefined,
+     });
+     if (!confirmed) return;
+diff --git a/src/app/dashboard/notes/NotesApp.tsx b/src/app/dashboard/notes/NotesApp.tsx
+index a329e15..947974e 100644
+--- a/src/app/dashboard/notes/NotesApp.tsx
++++ b/src/app/dashboard/notes/NotesApp.tsx
+@@ -376,7 +376,7 @@ export default function NotesApp({ initialDocId }: NotesAppProps = {}) {
+     const confirmed = await confirmDelete({
+       what: "notes",
+       title: "Empty Trash?",
+-      detail: `${count === 1 ? "The note" : `All ${count} notes`} in Trash will be deleted.`,
++      detail: `${count === 1 ? "The note" : "All " + count + " notes"} in Trash will be deleted.`,
+       confirmLabel: "Empty Trash",
+     });
+     if (!confirmed) return;
+@@ -449,7 +449,7 @@ export default function NotesApp({ initialDocId }: NotesAppProps = {}) {
+         name,
+         detail:
+           inIt > 0
+-            ? `Its ${inIt === 1 ? "note stays" : `${inIt} notes stay`}, without a category.`
++            ? `Its ${inIt === 1 ? "note stays" : inIt + " notes stay"}, without a category.`
+             : undefined,
+       });
+       if (!confirmed) return;
+diff --git a/src/app/dashboard/quizzes/page.tsx b/src/app/dashboard/quizzes/page.tsx
+index 4e102e0..ff3ea9a 100644
+--- a/src/app/dashboard/quizzes/page.tsx
++++ b/src/app/dashboard/quizzes/page.tsx
+@@ -114,7 +114,7 @@ function QuizzesContent() {
+     if (quiz.status === "active") {
+       path = `/hosted/${quiz.quizId}`;
+     } else if (quiz.status === "published") {
+-      path = `/dashboard/quizzes/host/${quiz.quizId}${quiz.joinCode ? `?code=${quiz.joinCode}` : ""}`;
++      path = `/dashboard/quizzes/host/${quiz.quizId}${quiz.joinCode ? "?code=" + quiz.joinCode : ""}`;
+     } else {
+       path = `/dashboard/quizzes/create?quizId=${quiz.quizId}&edit=true`;
+     }
+@@ -451,7 +451,7 @@ function QuizzesContent() {
+                         const path = quiz.status === "active"
+                           ? `/hosted/${quiz.quizId}`
+                           : quiz.status === "published"
+-                          ? `/dashboard/quizzes/host/${quiz.quizId}${quiz.joinCode ? `?code=${quiz.joinCode}` : ""}`
++                          ? `/dashboard/quizzes/host/${quiz.quizId}${quiz.joinCode ? "?code=" + quiz.joinCode : ""}`
+                           : `/dashboard/quizzes/create?quizId=${quiz.quizId}&edit=true`;
+                         return navigatingTo === path ? (
+                           <div className="absolute inset-0 bg-white/50 dark:bg-[#151515]/50 backdrop-blur-[1px] flex items-center justify-center rounded-xl z-10 transition-all">

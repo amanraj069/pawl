@@ -1,0 +1,72 @@
+diff --git a/src/components/credits/CreditsPill.tsx b/src/components/credits/CreditsPill.tsx
+index dbe22da..3564788 100644
+--- a/src/components/credits/CreditsPill.tsx
++++ b/src/components/credits/CreditsPill.tsx
+@@ -69,6 +69,9 @@ export default function CreditsPill() {
+     if (open && Date.now() - hoverOpenedAt.current < 600) return;
+     setOpen((v) => !v);
+   };
++  let bankHint = "Fills from rewards you claim";
++  if (!data.settings.useBank && bank.balance > 0) bankHint = "Bank spending is off";
++  else if (bank.balance >= bank.cap) bankHint = "Full: new rewards past the cap are lost";
+ 
+   return (
+     <div className="relative" ref={ref} onPointerEnter={show} onPointerLeave={hide}>
+@@ -130,11 +133,7 @@ export default function CreditsPill() {
+                 />
+               </div>
+               <p className="mt-1 text-[11px] text-gray-400 dark:text-gray-500">
+-                {!data.settings.useBank && bank.balance > 0
+-                  ? "Bank spending is off"
+-                  : bank.balance >= bank.cap
+-                    ? "Full: new rewards past the cap are lost"
+-                    : "Fills from rewards you claim"}
++                {bankHint}
+               </p>
+             </div>
+           </dl>
+diff --git a/src/components/goals/AddDailyTaskModal.tsx b/src/components/goals/AddDailyTaskModal.tsx
+index e820fe5..dd3924a 100644
+--- a/src/components/goals/AddDailyTaskModal.tsx
++++ b/src/components/goals/AddDailyTaskModal.tsx
+@@ -193,6 +193,7 @@ const AddDailyTaskModal: React.FC<AddDailyTaskModalProps> = ({
+   const fieldClass = (name: Field) => `${modalField} ${errors[name] ? modalFieldError : ""}`;
+   const errorText = (name: Field) =>
+     errors[name] ? <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors[name]}</p> : null;
++  const idleSubmitLabel = editingTask ? "Save changes" : "Add task";
+ 
+   return (
+     <Modal title={editingTask ? "Edit daily task" : "New daily task"} onClose={onClose} busy={isSubmitting}>
+@@ -328,7 +329,7 @@ const AddDailyTaskModal: React.FC<AddDailyTaskModalProps> = ({
+             Cancel
+           </button>
+           <button type="submit" className={modalButtonPrimary} disabled={isSubmitting}>
+-            {isSubmitting ? "Saving..." : editingTask ? "Save changes" : "Add task"}
++            {isSubmitting ? "Saving..." : idleSubmitLabel}
+           </button>
+         </div>
+       </form>
+diff --git a/src/components/goals/AddGoalForm.tsx b/src/components/goals/AddGoalForm.tsx
+index 83421db..82785fd 100644
+--- a/src/components/goals/AddGoalForm.tsx
++++ b/src/components/goals/AddGoalForm.tsx
+@@ -296,6 +296,10 @@ const AddGoalForm: React.FC<AddGoalFormProps> = ({
+     return prevMilestone.targetDate || undefined;
+   };
+ 
++  let formTitle = "Create Goal";
++  if (isEditing) formTitle = "Edit Goal";
++  else if (draft) formTitle = "Review AI goal";
++
+   return (
+     <div
+       className="bg-white dark:bg-[#1a1a1a] p-4 sm:p-5 shadow-sm border border-gray-200 dark:border-white/15 rounded-xl mt-4"
+@@ -303,7 +307,7 @@ const AddGoalForm: React.FC<AddGoalFormProps> = ({
+     >
+       <div className="mb-4 flex justify-between items-center">
+         <h3 className="text-[15px] sm:text-base font-medium leading-snug text-gray-900 dark:text-white">
+-          {isEditing ? "Edit Goal" : draft ? "Review AI goal" : "Create Goal"}
++          {formTitle}
+         </h3>
+         <button
+           type="button"

@@ -1,0 +1,38 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S4144",
+  "batchId": "S4144-01",
+  "idempotencyKey": "typescript:S4144:9f6362db2c0a",
+  "runId": "night-2026-12-21T05-58-02-278Z",
+  "tirionSessionId": "sess_46376fb986457c9c",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.134948,
+  "subscriptionCoveredUsd": 0.134948,
+  "vortex": {
+    "phase": "unavailable",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/components/AnimatedSection.tsx",
+      "src/services/quizzesService.ts"
+    ],
+    "added": 2,
+    "removed": 9,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/var/folders/4w/fh473f7j62q7ds5px6kxdvfr0000gn/T/pawl-worktrees/S4144-01-227b79f6",
+    "branch": "pawl/night-2026-12-21T05-58-02-278Z/S4144-01-227b79f6",
+    "baseSha": "9da015bd46aba43487f6f54921955ea9aee7a0c3",
+    "kept": true
+  },
+  "finalText": "I fixed both duplicates by having the second function call the first one instead of repeating its code. `tsc --noEmit` and `eslint` on the two files both passed with no output. Vortex Guide and Vortex Verify weren't available in this session, so neither one has checked the change.\n\nsrc/components/AnimatedSection.tsx: `AnimatedFeatureItem` now renders `<AnimatedHeroElement className={className}>{children}</AnimatedHeroElement>` instead of repeating the same `motion.div` markup, so the two functions are no longer identical. The page renders the same as before; the only difference is one extra wrapper component in the React tree.\nsrc/services/quizzesService.ts: `hostQuiz` now returns `publishQuiz(quizId)` instead of repeating its code, so the two functions are no longer identical. It still sends the same POST to the publish endpoint and returns the same parsed JSON."
+}

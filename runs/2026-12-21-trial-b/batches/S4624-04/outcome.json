@@ -1,0 +1,37 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S4624",
+  "batchId": "S4624-04",
+  "idempotencyKey": "typescript:S4624:1606197dec63",
+  "runId": "night-2026-12-21T05-58-02-278Z",
+  "tirionSessionId": "sess_f105e8b00b563c9f",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-haiku-5-5",
+  "costUsd": 0.081944,
+  "subscriptionCoveredUsd": 0.081944,
+  "vortex": {
+    "phase": "unavailable",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/services/notesService.ts"
+    ],
+    "added": 4,
+    "removed": 1,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/var/folders/4w/fh473f7j62q7ds5px6kxdvfr0000gn/T/pawl-worktrees/S4624-04-02e94727",
+    "branch": "pawl/night-2026-12-21T05-58-02-278Z/S4624-04-02e94727",
+    "baseSha": "9da015bd46aba43487f6f54921955ea9aee7a0c3",
+    "kept": true
+  },
+  "finalText": "The nested template literal on line 54 is fixed. The type check and ESLint on the file both ran with no output, and the tool reported exit 0.\n\n`src/services/notesService.ts: Replaced the nested template literal in fetchNotes with a queryString variable and a conditional that builds the URL, so the query string is no longer nested inside the template. The URL is the same as before: the \"?\" is added only when the query string is non-empty.`\n\nI did not run Vortex Guide or Vortex Verify because neither is in my available tools."
+}

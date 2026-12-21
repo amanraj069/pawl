@@ -1,0 +1,189 @@
+diff --git a/src/components/inbox/NotificationRow.tsx b/src/components/inbox/NotificationRow.tsx
+index f2a2b39..bb30a60 100644
+--- a/src/components/inbox/NotificationRow.tsx
++++ b/src/components/inbox/NotificationRow.tsx
+@@ -53,7 +53,7 @@ export default function NotificationRow({ n, time, claiming = false, onRead, onC
+   const claimed = hasReward && n.isClaimed;
+ 
+   // The action on the right: claim a reward, or mark a plain notification read
+-  const action = canClaim ? (
++  const claimButton = canClaim ? (
+     <button
+       type="button"
+       onClick={(e) => {
+@@ -69,7 +69,8 @@ export default function NotificationRow({ n, time, claiming = false, onRead, onC
+       Claim
+       <RewardAmounts points={n.points} credits={credits} inverted />
+     </button>
+-  ) : !hasReward && !n.isRead ? (
++  ) : null;
++  const markReadButton = !hasReward && !n.isRead ? (
+     <button
+       type="button"
+       onClick={(e) => {
+@@ -83,6 +84,7 @@ export default function NotificationRow({ n, time, claiming = false, onRead, onC
+       Mark as read
+     </button>
+   ) : null;
++  const action = claimButton ?? markReadButton;
+ 
+   // A reward still to claim shows its deadline in brackets after the title
+   const deadline =
+@@ -96,15 +98,17 @@ export default function NotificationRow({ n, time, claiming = false, onRead, onC
+     ) : null;
+ 
+   // Where the button would be once there is none: claimed or expired
+-  const status = claimed ? (
++  const claimedStatus = claimed ? (
+     <span className="inline-flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
+       <Check size={13} strokeWidth={2.5} /> Claimed <RewardAmounts points={n.points} credits={credits} />
+     </span>
+-  ) : expired ? (
++  ) : null;
++  const expiredStatus = expired ? (
+     <span className="inline-flex items-center gap-1 text-xs text-gray-400 dark:text-gray-500">
+       <Clock size={12} /> Expired
+     </span>
+   ) : null;
++  const status = claimedStatus ?? expiredStatus;
+ 
+   return (
+     <motion.li
+diff --git a/src/components/landing/FeatureMocks.tsx b/src/components/landing/FeatureMocks.tsx
+index 9f37da6..58a0af1 100644
+--- a/src/components/landing/FeatureMocks.tsx
++++ b/src/components/landing/FeatureMocks.tsx
+@@ -1028,14 +1028,27 @@ export function QuizMock() {
+   const skipped = answers.filter((a) => a === null).length;
+   const wrong = answers.length - correct - skipped;
+   const pct = total ? Math.round((correct / total) * 100) : 0;
+-  const toneRing = pct >= 70 ? "stroke-emerald-500" : pct >= 40 ? "stroke-amber-500" : "stroke-red-500";
+-  const verdict = pct >= 70 ? "Nicely done" : pct >= 40 ? "Getting there" : "Worth another go";
++  let toneRing = "stroke-red-500";
++  let verdict = "Worth another go";
++  if (pct >= 70) {
++    toneRing = "stroke-emerald-500";
++    verdict = "Nicely done";
++  } else if (pct >= 40) {
++    toneRing = "stroke-amber-500";
++    verdict = "Getting there";
++  }
++  // The progress bar under the timer: answered, skipped, current, still to come
++  const barTone = (i: number) => {
++    if (i < step) return answers[i] === null ? "bg-[var(--pv-faint)]" : "bg-[var(--pv-text)]";
++    if (i === step) return "bg-[var(--pv-faint)]/60";
++    return "bg-[var(--pv-fill)]";
++  };
+   const R = 32;
+   const C = 2 * Math.PI * R;
+ 
+   return (
+     <AnimatePresence mode="wait" initial={false}>
+-      {!open ? (
++      {!open && (
+         <motion.div key="list" {...slide} className="flex h-full flex-col">
+           <div className="flex items-center justify-between">
+             <p className={`text-[12px] ${muted}`}>4 quizzes</p>
+@@ -1058,7 +1071,8 @@ export function QuizMock() {
+             ))}
+           </ul>
+         </motion.div>
+-      ) : finished ? (
++      )}
++      {open && finished && (
+         <motion.div key={`score-${open}`} {...slide} className="flex h-full flex-col">
+           <div className="flex items-center gap-2.5">
+             <BackButton onClick={() => setOpen(null)} />
+@@ -1120,7 +1134,8 @@ export function QuizMock() {
+             </div>
+           </div>
+         </motion.div>
+-      ) : (
++      )}
++      {open && !finished && (
+         <motion.div key={`take-${open}`} {...slide} className="flex h-full flex-col">
+           <div className="flex items-center gap-2.5">
+             <BackButton onClick={() => setOpen(null)} />
+@@ -1157,15 +1172,7 @@ export function QuizMock() {
+             {questions.map((_, i) => (
+               <span
+                 key={i}
+-                className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
+-                  i < step
+-                    ? answers[i] === null
+-                      ? "bg-[var(--pv-faint)]"
+-                      : "bg-[var(--pv-text)]"
+-                    : i === step
+-                      ? "bg-[var(--pv-faint)]/60"
+-                      : "bg-[var(--pv-fill)]"
+-                }`}
++                className={`h-1 flex-1 rounded-full transition-colors duration-300 ${barTone(i)}`}
+               />
+             ))}
+           </div>
+@@ -1533,7 +1540,11 @@ const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
+ const heat = (w: number, d: number) => {
+   const v = (Math.sin(w * 12.9898 + d * 78.233) * 43758.5453) % 1;
+   const x = Math.abs(v) * 0.6 + (w / 30) * 0.5;
+-  return x < 0.35 ? 0 : x < 0.55 ? 1 : x < 0.75 ? 2 : x < 0.9 ? 3 : 4;
++  if (x < 0.35) return 0;
++  if (x < 0.55) return 1;
++  if (x < 0.75) return 2;
++  if (x < 0.9) return 3;
++  return 4;
+ };
+ const HEAT = ["bg-[var(--pv-fill)]", "bg-emerald-500/25", "bg-emerald-500/45", "bg-emerald-500/70", "bg-emerald-500"];
+ 
+@@ -1677,7 +1688,8 @@ export function StreaksMock() {
+           {Array.from({ length: weeks }, (_, w) =>
+             Array.from({ length: 7 }, (_, d) => {
+               const last = w === weeks - 1 && d === 6;
+-              const lvl = last ? (today ? 4 : 0) : heat(w, d);
++              const todayLvl = today ? 4 : 0;
++              const lvl = last ? todayLvl : heat(w, d);
+               return (
+                 <span
+                   key={`${w}-${d}`}
+diff --git a/src/components/landing/FeaturesSection.tsx b/src/components/landing/FeaturesSection.tsx
+index f59f47a..36bb457 100644
+--- a/src/components/landing/FeaturesSection.tsx
++++ b/src/components/landing/FeaturesSection.tsx
+@@ -288,7 +288,9 @@ function Pinned({ theme, onToggleTheme }: { theme: PreviewTheme; onToggleTheme:
+       const a = Math.round(pos);
+       const d = pos - a; // -0.5 .. 0.5 from the nearest step
+       const cur = R[a];
+-      const toward = d > 0 ? R[a + 1] : d < 0 ? R[a - 1] : undefined;
++      let toward: (typeof R)[number] | undefined;
++      if (d > 0) toward = R[a + 1];
++      else if (d < 0) toward = R[a - 1];
+       let l = cur.l;
+       let r = cur.r;
+       if (toward && !reduce) {
+@@ -974,15 +976,19 @@ export default function FeaturesSection() {
+     };
+   }, []);
+ 
++  let padding: string | undefined;
++  let layout = <Tabbed theme={theme} onToggleTheme={onToggleTheme} />;
++  if (pinned) {
++    padding = "pb-16";
++    layout = <Pinned theme={theme} onToggleTheme={onToggleTheme} />;
++  } else if (phonePinned) {
++    padding = "pb-10";
++    layout = <PhonePinned theme={theme} onToggleTheme={onToggleTheme} />;
++  }
++
+   return (
+-    <section id="features" className={pinned ? "pb-16" : phonePinned ? "pb-10" : undefined}>
+-      {pinned ? (
+-        <Pinned theme={theme} onToggleTheme={onToggleTheme} />
+-      ) : phonePinned ? (
+-        <PhonePinned theme={theme} onToggleTheme={onToggleTheme} />
+-      ) : (
+-        <Tabbed theme={theme} onToggleTheme={onToggleTheme} />
+-      )}
++    <section id="features" className={padding}>
++      {layout}
+     </section>
+   );
+ }

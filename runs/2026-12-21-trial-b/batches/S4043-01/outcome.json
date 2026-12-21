@@ -1,0 +1,38 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S4043",
+  "batchId": "S4043-01",
+  "idempotencyKey": "typescript:S4043:95b0f6be5fe8",
+  "runId": "night-2026-12-21T05-58-02-278Z",
+  "tirionSessionId": "sess_6e2ed73d37f3d808",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-haiku-5-5",
+  "costUsd": 0.08893,
+  "subscriptionCoveredUsd": 0.08893,
+  "vortex": {
+    "phase": "unavailable",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/quizzes/practice/[quizId]/take/page.tsx",
+      "src/app/dashboard/quizzes/practice/progress/page.tsx"
+    ],
+    "added": 5,
+    "removed": 3,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/var/folders/4w/fh473f7j62q7ds5px6kxdvfr0000gn/T/pawl-worktrees/S4043-01-74f9d519",
+    "branch": "pawl/night-2026-12-21T05-58-02-278Z/S4043-01-74f9d519",
+    "baseSha": "9da015bd46aba43487f6f54921955ea9aee7a0c3",
+    "kept": true
+  },
+  "finalText": "Both S4043 violations are fixed, with no change in behaviour. The type check printed no errors, but its exit status was masked by `tail`, so treat it as a weak pass. I did not run Vortex Guide or Vortex Verify, since neither is in my tool set.\n\n- `src/app/dashboard/quizzes/practice/[quizId]/take/page.tsx`: moved `updated.sort()` out of the `return` into its own statement, then returned `updated.join(\",\")`. `updated` is already a fresh array from `filter` or spread, so sorting it in place changes nothing.\n- `src/app/dashboard/quizzes/practice/progress/page.tsx`: the inline `scores.sort(...)` inside the template literal now sorts a copy, `byScore`, declared before `prompt`. The `weak` branch still uses `scores` in its original order, and the sorted copy feeds only the fallback prompt."
+}

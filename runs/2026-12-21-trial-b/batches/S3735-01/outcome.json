@@ -1,0 +1,37 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S3735",
+  "batchId": "S3735-01",
+  "idempotencyKey": "typescript:S3735:c86a931c2b7a",
+  "runId": "night-2026-12-21T05-58-02-278Z",
+  "tirionSessionId": "sess_9c4ae28e6c8636af",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-haiku-5-5",
+  "costUsd": 0.100352,
+  "subscriptionCoveredUsd": 0.100352,
+  "vortex": {
+    "phase": "unavailable",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/components/credits/CreditsPill.tsx"
+    ],
+    "added": 6,
+    "removed": 1,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/var/folders/4w/fh473f7j62q7ds5px6kxdvfr0000gn/T/pawl-worktrees/S3735-01-c4d20634",
+    "branch": "pawl/night-2026-12-21T05-58-02-278Z/S3735-01-c4d20634",
+    "baseSha": "9da015bd46aba43487f6f54921955ea9aee7a0c3",
+    "kept": true
+  },
+  "finalText": "Fixed the `void` operator violation in `CreditsPill.tsx`. `tsc --noEmit` and `eslint` on that file both exited 0 with no output. Vortex Guide and Vortex Verify were not available in this session, so I could not run their checks.\n\n`src/components/credits/CreditsPill.tsx`: replaced the `() => void (closeTimer.current && clearTimeout(closeTimer.current))` cleanup arrow with a block body that calls `clearTimeout` under an `if`, so the `void` operator is gone. Behaviour is unchanged: the same timer is cleared on unmount."
+}

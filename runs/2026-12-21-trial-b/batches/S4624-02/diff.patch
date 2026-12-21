@@ -1,0 +1,44 @@
+diff --git a/src/app/leaderboard/[quizId]/page.tsx b/src/app/leaderboard/[quizId]/page.tsx
+index 2a25064..b6eb5b1 100644
+--- a/src/app/leaderboard/[quizId]/page.tsx
++++ b/src/app/leaderboard/[quizId]/page.tsx
+@@ -125,7 +125,8 @@ export default function LeaderboardPage() {
+     router.push(`/dashboard/quizzes/host/${quizId}`);
+   };
+ 
+-  const hostHref = `/dashboard/quizzes/host/${quizId}${quiz?.joinCode ? `?code=${quiz.joinCode}` : ""}`;
++  const codeQuery = quiz?.joinCode ? `?code=${quiz.joinCode}` : "";
++  const hostHref = `/dashboard/quizzes/host/${quizId}${codeQuery}`;
+   const isOwner = !!user && quiz?.ownerUserId === user.userId;
+   const questions = quiz?.questions ?? [];
+   const live = quiz?.status === "active";
+diff --git a/src/app/login/page.tsx b/src/app/login/page.tsx
+index 1e3c9ca..a430656 100644
+--- a/src/app/login/page.tsx
++++ b/src/app/login/page.tsx
+@@ -205,7 +205,7 @@ function LoginForm() {
+       <p className="mt-8 text-center text-sm text-gray-500 dark:text-gray-400">
+         Don&apos;t have an account?{" "}
+         <Link
+-          href={`/signup${searchParams?.toString() ? `?${searchParams.toString()}` : ""}`}
++          href={searchParams?.toString() ? `/signup?${searchParams.toString()}` : "/signup"}
+           className="font-medium text-gray-900 dark:text-white hover:underline underline-offset-4"
+         >
+           Sign up
+diff --git a/src/components/goals/Goals.tsx b/src/components/goals/Goals.tsx
+index 6d0e97e..8b7fe45 100644
+--- a/src/components/goals/Goals.tsx
++++ b/src/components/goals/Goals.tsx
+@@ -229,10 +229,11 @@ const Goals: React.FC = () => {
+ 
+   const handleDeleteGoal = async (goal: Goal) => {
+     const milestones = goal.milestones?.length ?? 0;
++    const milestonePhrase = milestones === 1 ? "milestone goes" : `${milestones} milestones go`;
+     const confirmed = await confirmDelete({
+       what: "goal",
+       name: goal.title,
+-      detail: milestones > 0 ? `Its ${milestones === 1 ? "milestone goes" : `${milestones} milestones go`} with it.` : undefined,
++      detail: milestones > 0 ? `Its ${milestonePhrase} with it.` : undefined,
+     });
+     if (!confirmed) return;
+     await deleteGoalMutation.mutateAsync(goal._id);

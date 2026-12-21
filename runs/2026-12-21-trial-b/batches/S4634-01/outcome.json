@@ -1,0 +1,37 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S4634",
+  "batchId": "S4634-01",
+  "idempotencyKey": "typescript:S4634:fa33b3512707",
+  "runId": "night-2026-12-21T05-58-02-278Z",
+  "tirionSessionId": "sess_af658674f22f6348",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-haiku-5-5",
+  "costUsd": 0.078353,
+  "subscriptionCoveredUsd": 0.078353,
+  "vortex": {
+    "phase": "unavailable",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/notes/extensions/ResizableImageComponent.tsx"
+    ],
+    "added": 2,
+    "removed": 4,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/var/folders/4w/fh473f7j62q7ds5px6kxdvfr0000gn/T/pawl-worktrees/S4634-01-76656331",
+    "branch": "pawl/night-2026-12-21T05-58-02-278Z/S4634-01-76656331",
+    "baseSha": "9da015bd46aba43487f6f54921955ea9aee7a0c3",
+    "kept": true
+  },
+  "finalText": "src/app/dashboard/notes/extensions/ResizableImageComponent.tsx: replaced the trivial `new Promise((resolve) => { resolve(canvas.toDataURL(\"image/png\")); })` in `getCroppedImg` with `Promise.resolve(canvas.toDataURL(\"image/png\"))`, keeping the comment above it. This fixes S4634 at line 336.\n\nAssumption: if `toDataURL` throws (for example a tainted canvas), the old code turned that into a rejected promise, while the new code throws synchronously from `getCroppedImg`. I did not check callers for this; it is a narrow edge case, but it is a behaviour difference.\n\n`npx --no-install tsc --noEmit` exited 0. I did not run Vortex Guide or Vortex Verify, since they are not among the tools available in this session."
+}

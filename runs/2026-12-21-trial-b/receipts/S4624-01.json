@@ -1,0 +1,83 @@
+{
+  "rule": "typescript:S4624",
+  "batch": "S4624-01",
+  "files": [
+    "src/app/dashboard/academia/page.tsx",
+    "src/app/dashboard/notes/NotesApp.tsx",
+    "src/app/dashboard/quizzes/page.tsx"
+  ],
+  "idempotencyKey": "typescript:S4624:f7baac71e225",
+  "verdict": "accepted",
+  "reason": null,
+  "checks": [
+    {
+      "name": "anti-gaming",
+      "status": "passed",
+      "evidence": "no suppressions, no any types, no test changes, 223 Playwright tests before and after"
+    },
+    {
+      "name": "scope",
+      "status": "passed",
+      "evidence": "3 files from the batch, 10 of 200 lines"
+    },
+    {
+      "name": "build",
+      "status": "passed",
+      "evidence": "typecheck and lint on 3 files pass"
+    },
+    {
+      "name": "tests",
+      "status": "passed",
+      "evidence": "58 of 58 tests in 4 specs pass, 1 already failed on the base, 3 tests passed only on a retry: notes-editor.spec.ts › links › ⌘K on selected text links it; on nothing inserts a new link, notes-editor.spec.ts › links › typed and pasted addresses become links, quizzes.spec.ts › practice progress without attempts says there is nothing yet"
+    },
+    {
+      "name": "sonarqube",
+      "status": "passed",
+      "evidence": "typescript:S4624 went from 5 to 0 in a fresh analysis, with no new issues"
+    },
+    {
+      "name": "trajectory",
+      "status": "skipped",
+      "evidence": "score 1: 0 files outside the batch, 2 diff lines per removed violation, 0 retries, 0 Vortex rounds, 0 denied calls"
+    }
+  ],
+  "sonarAnalysisId": "77d481f9-5602-40d7-bf54-49cf123bfd54",
+  "sonarTaskIds": {
+    "before": "ef045b6e-55b0-4ecf-8c73-4063084543cf",
+    "after": "55e88c51-e0cf-4ff9-8373-a0d37f146143"
+  },
+  "violations": {
+    "before": 5,
+    "after": 0
+  },
+  "prGate": "pending",
+  "prNumber": 68,
+  "omegaRunId": "night-2026-12-21T05-58-02-278Z",
+  "verifiedTreeRunId": "night-2026-12-21T05-58-02-278Z:S4624-01",
+  "observeTraceId": null,
+  "tirionSessionId": "sess_a00c878648d3f2dc",
+  "model": "claude-haiku-5-5",
+  "vortex": {
+    "phase": "unavailable",
+    "introduced": null,
+    "solvedByVortex": null,
+    "leftAfterFreshAnalysis": 0
+  },
+  "tests": {
+    "specsRun": 4,
+    "testsRun": 58,
+    "passed": 58
+  },
+  "trajectoryScore": 1,
+  "costUsd": 0.099165,
+  "diff": {
+    "added": 5,
+    "removed": 5
+  },
+  "pending": [
+    "prGate",
+    "vortex",
+    "observeTraceId"
+  ],
+  "createdAt": "2026-12-21T06:13:47.079Z"
+}

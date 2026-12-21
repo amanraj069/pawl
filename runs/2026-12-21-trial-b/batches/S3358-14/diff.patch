@@ -1,0 +1,135 @@
+diff --git a/src/components/goals/GoalPlannerModal.tsx b/src/components/goals/GoalPlannerModal.tsx
+index 911af58..fe89522 100644
+--- a/src/components/goals/GoalPlannerModal.tsx
++++ b/src/components/goals/GoalPlannerModal.tsx
+@@ -115,6 +115,10 @@ export default function GoalPlannerModal({ isOpen, onClose, initialCategory, onA
+   const cost = credits?.costs.goalPlan ?? 5;
+   const cantAfford = !!(credits && credits.spendable < cost);
+   const busy = generating || saving;
++  let generateLabel = "Plan my goal";
++  if (cantAfford) generateLabel = "Not enough credits";
++  else if (generating) generateLabel = "Planning…";
++  else if (draft) generateLabel = "Plan again";
+ 
+   // Fade in and out; start each opening on the tab's period
+   useEffect(() => {
+@@ -376,7 +380,7 @@ export default function GoalPlannerModal({ isOpen, onClose, initialCategory, onA
+                 disabled={busy || goal.trim().length < 3 || cantAfford}
+               >
+                 {generating ? spinner : <Sparkles className="h-4 w-4" />}
+-                {cantAfford ? "Not enough credits" : generating ? "Planning…" : draft ? "Plan again" : "Plan my goal"}
++                {generateLabel}
+                 {!cantAfford && !generating && (
+                   <span className="ml-0.5 inline-flex items-center gap-0.5 text-xs font-medium tabular-nums opacity-70">
+                     · <CreditIcon size={12} className="ml-0.5" inverted />
+diff --git a/src/components/goals/Goals.tsx b/src/components/goals/Goals.tsx
+index 6d0e97e..07caab0 100644
+--- a/src/components/goals/Goals.tsx
++++ b/src/components/goals/Goals.tsx
+@@ -48,6 +48,23 @@ const isGoalOverdue = (goal: Goal): boolean => {
+   return targetDate < today;
+ };
+ 
++// Card background and border for a goal, by completion, overdue state and priority
++const goalCardClass = (goal: Goal, mounted: boolean): string => {
++  if (goal.completed) {
++    return "bg-gray-50/50 dark:bg-[#1a1a1a]/50 border border-gray-200 dark:border-white/15";
++  }
++  if (mounted && isGoalOverdue(goal)) {
++    return "bg-red-50/40 dark:bg-red-950/30 border-2 border-dashed border-red-400 dark:border-red-600";
++  }
++  if (goal.priority === "high") {
++    return "bg-red-50/30 dark:bg-red-950/20 border border-red-100 dark:border-red-900/50";
++  }
++  if (goal.priority === "medium") {
++    return "bg-amber-50/30 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/50";
++  }
++  return "bg-emerald-50/30 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/50";
++};
++
+ // Helper function to check if a goal is current (within the current period)
+ const isGoalCurrent = (goal: Goal): boolean => {
+   const today = new Date();
+@@ -229,10 +246,11 @@ const Goals: React.FC = () => {
+ 
+   const handleDeleteGoal = async (goal: Goal) => {
+     const milestones = goal.milestones?.length ?? 0;
++    const milestonesNote = milestones === 1 ? "milestone goes" : `${milestones} milestones go`;
+     const confirmed = await confirmDelete({
+       what: "goal",
+       name: goal.title,
+-      detail: milestones > 0 ? `Its ${milestones === 1 ? "milestone goes" : `${milestones} milestones go`} with it.` : undefined,
++      detail: milestones > 0 ? `Its ${milestonesNote} with it.` : undefined,
+     });
+     if (!confirmed) return;
+     await deleteGoalMutation.mutateAsync(goal._id);
+@@ -430,16 +448,7 @@ const Goals: React.FC = () => {
+             filteredGoals.map((goal) => (
+               <div
+                 key={goal._id}
+-                className={`rounded-xl shadow-sm overflow-hidden ${goal.completed
+-                  ? "bg-gray-50/50 dark:bg-[#1a1a1a]/50 border border-gray-200 dark:border-white/15"
+-                  : mounted && isGoalOverdue(goal)
+-                    ? "bg-red-50/40 dark:bg-red-950/30 border-2 border-dashed border-red-400 dark:border-red-600"
+-                    : goal.priority === "high"
+-                      ? "bg-red-50/30 dark:bg-red-950/20 border border-red-100 dark:border-red-900/50"
+-                      : goal.priority === "medium"
+-                        ? "bg-amber-50/30 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/50"
+-                        : "bg-emerald-50/30 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/50"
+-                  }`}
++                className={`rounded-xl shadow-sm overflow-hidden ${goalCardClass(goal, mounted)}`}
+               >
+                 {/* Goal Header - Mobile optimized */}
+                 <div className="p-4">
+diff --git a/src/components/goals/StudyPlannerModal.tsx b/src/components/goals/StudyPlannerModal.tsx
+index 1f0b542..89c42a1 100644
+--- a/src/components/goals/StudyPlannerModal.tsx
++++ b/src/components/goals/StudyPlannerModal.tsx
+@@ -251,6 +251,10 @@ export default function StudyPlannerModal({
+ 
+   const outOfPlans = !!(credits && credits.spendable < planCost);
+   const busy = spIsGenerating || spIsSaving;
++  let generateLabel = "Generate plan";
++  if (outOfPlans) generateLabel = "Not enough credits";
++  else if (spIsGenerating) generateLabel = "Generating…";
++  else if (spPlan.length > 0) generateLabel = "Generate new plan";
+ 
+   // Generate and Regenerate are the same request; only the wording of a
+   // failure differs. The plan on screen is kept until a new one has arrived,
+@@ -647,8 +651,10 @@ export default function StudyPlannerModal({
+                       (sum, r) => sum + (r.task.estimatedMinutes || 0),
+                       0,
+                     );
+-                    const dayState =
+-                      picked.length === 0 ? "off" : picked.length === rows.length ? "on" : "some";
++                    let dayState: "on" | "off" | "some" = "some";
++                    if (picked.length === 0) dayState = "off";
++                    else if (picked.length === rows.length) dayState = "on";
++                    const dayChecked = dayState === "some" ? "mixed" : dayState === "on";
+                     const dayLabel = parseLocalDate(date).toLocaleDateString("en-US", {
+                       weekday: "short",
+                       month: "short",
+@@ -661,7 +667,7 @@ export default function StudyPlannerModal({
+                           <button
+                             type="button"
+                             role="checkbox"
+-                            aria-checked={dayState === "on" ? true : dayState === "off" ? false : "mixed"}
++                            aria-checked={dayChecked}
+                             aria-label={`All tasks on ${dayLabel}`}
+                             onClick={() => setSelected((t) => t.date === date, dayState !== "on")}
+                             className="flex min-w-0 items-center gap-3 pl-[13px] text-left"
+@@ -753,13 +759,7 @@ export default function StudyPlannerModal({
+                 disabled={busy || !spTopic.trim() || !!range.error || outOfPlans}
+               >
+                 {spIsGenerating ? spinner : <Sparkles className="h-4 w-4" />}
+-                {outOfPlans
+-                  ? "Not enough credits"
+-                  : spIsGenerating
+-                    ? "Generating…"
+-                    : spPlan.length > 0
+-                      ? "Generate new plan"
+-                      : "Generate plan"}
++                {generateLabel}
+                 {!outOfPlans && !spIsGenerating && (
+                   <span className="ml-0.5 inline-flex items-center gap-0.5 text-xs font-medium tabular-nums opacity-70">
+                     · <CreditIcon size={12} className="ml-0.5" inverted />
