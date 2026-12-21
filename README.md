@@ -40,17 +40,17 @@ Pawl takes that backlog at night. It picks one rule, fixes its violations in sma
 ## How a night runs
 
 ```mermaid
-flowchart LR
-    A[Plan: rank rules,<br/>cut batches] --> B[Solve: Tirion fixes<br/>one batch in a worktree]
-    B --> C{Verify: fresh SonarQube<br/>analysis, tests, gate}
+flowchart TD
+    A[Plan] --> B[Solve<br/>with Tirion]
+    B --> C{Verify with<br/>SonarQube}
     C -->|Proven| D[Receipt and<br/>draft PR]
-    C -->|Not proven| E[Refused,<br/>reason recorded]
-    D --> F[Morning report<br/>at 07:00]
+    C -->|Not proven| E[Refused<br/>with reason]
+    D --> F[Morning<br/>report]
     E --> F
     F --> G{You decide}
-    G -->|Accept| H[Rule gains trust]
-    G -->|Reject| I[Rule loses trust]
-    H -->|No violations<br/>left on main| J[Activation PR:<br/>rule enforced in CI]
+    G -->|Accept| H[Rule gains<br/>trust]
+    G -->|Reject| I[Rule loses<br/>trust]
+    H -->|Rule clear| J[Enforced<br/>in CI]
 ```
 
 | Who | What they do in Pawl |
@@ -59,7 +59,10 @@ flowchart LR
 | **Solver** | Runs Tirion headless on one batch, in its own git worktree, under Omega's subagent supervisor. Tirion gets the task, the file list and the skill in [`skills/pawl-fix/SKILL.md`](skills/pawl-fix/SKILL.md). It gets no tokens. |
 | **Verifier** | Trusts nothing Tirion says. Sends a fresh SonarQube analysis of the changed code, runs the app's type check and tests, checks the quality gate and looks for gaming. Scores the run against thresholds written down in [`pawl.config.yaml`](pawl.config.yaml). |
 | **Reporter** | Writes a receipt for every batch, opens a draft pull request for each proven fix, then posts the morning report and a five line summary to your phone once the quiet hours end. |
+| **Keeper** | Proves a rule has no violations left on main, opens the activation PR and keeps the enforced rule profile in step with what you merged. |
 | **You** | Tick a box in the report, or merge or close the draft PR. Only your merge switches a rule on. |
+
+Each of the five agents acts under its own Omega identity and may use only the tools its job needs. The run log shows which agent made every tool call.
 
 **The receipt.** Every batch ends with one. It holds the diff size, the analysis that counted the removed violations, the cost and the verdict. A refusal gets a receipt too, with its reason.
 
