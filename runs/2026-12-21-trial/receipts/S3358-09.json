@@ -1,0 +1,83 @@
+{
+  "rule": "typescript:S3358",
+  "batch": "S3358-09",
+  "files": [
+    "src/app/studentsHub/[category]/page.tsx",
+    "src/app/studentsHub/page.tsx",
+    "src/components/ActivityGraph.tsx"
+  ],
+  "idempotencyKey": "typescript:S3358:f5472141480e",
+  "verdict": "accepted",
+  "reason": null,
+  "checks": [
+    {
+      "name": "anti-gaming",
+      "status": "passed",
+      "evidence": "no suppressions, no any types, no test changes, 223 Playwright tests before and after"
+    },
+    {
+      "name": "scope",
+      "status": "passed",
+      "evidence": "3 files from the batch, 65 of 200 lines"
+    },
+    {
+      "name": "build",
+      "status": "passed",
+      "evidence": "typecheck and lint on 3 files pass"
+    },
+    {
+      "name": "tests",
+      "status": "passed",
+      "evidence": "222 of 223 tests in 13 specs pass, 1 already failed on the base, 2 tests passed only on a retry: notes-editor.spec.ts › links › ⌘K on selected text links it; on nothing inserts a new link, quizzes.spec.ts › practice progress without attempts says there is nothing yet"
+    },
+    {
+      "name": "sonarqube",
+      "status": "passed",
+      "evidence": "typescript:S3358 went from 4 to 0 in a fresh analysis, with no new issues"
+    },
+    {
+      "name": "trajectory",
+      "status": "skipped",
+      "evidence": "score 0.9: 0 files outside the batch, 16.25 diff lines per removed violation, 0 retries, 0 Vortex rounds, 0 denied calls"
+    }
+  ],
+  "sonarAnalysisId": "ad004336-99fa-40e8-bd07-087e4c4852ef",
+  "sonarTaskIds": {
+    "before": "40c854de-5094-438a-a385-91fe0bd30998",
+    "after": "1da67a82-11ca-4a77-9f72-24bc22125b9d"
+  },
+  "violations": {
+    "before": 4,
+    "after": 0
+  },
+  "prGate": "pending",
+  "prNumber": 61,
+  "omegaRunId": "night-2026-12-21T04-52-44-599Z",
+  "verifiedTreeRunId": "night-2026-12-21T04-52-44-599Z:S3358-09",
+  "observeTraceId": null,
+  "tirionSessionId": "sess_8e53600d3676d698",
+  "model": "claude-opus-5-5",
+  "vortex": {
+    "phase": "unavailable",
+    "introduced": null,
+    "solvedByVortex": null,
+    "leftAfterFreshAnalysis": 0
+  },
+  "tests": {
+    "specsRun": 13,
+    "testsRun": 223,
+    "passed": 222
+  },
+  "trajectoryScore": 0.9,
+  "costUsd": 0.295541,
+  "diff": {
+    "added": 38,
+    "removed": 27
+  },
+  "pending": [
+    "prGate",
+    "vortex",
+    "observeTraceId"
+  ],
+  "createdAt": "2026-12-21T05:04:39.582Z"
+}

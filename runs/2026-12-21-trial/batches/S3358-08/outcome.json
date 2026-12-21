@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S3358",
+  "batchId": "S3358-08",
+  "idempotencyKey": "typescript:S3358:3d66d9aa3d70",
+  "runId": "night-2026-12-21T04-52-44-599Z",
+  "tirionSessionId": "sess_27d8856211263e90",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.491877,
+  "subscriptionCoveredUsd": 0.491877,
+  "vortex": {
+    "phase": "unavailable",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/profile/page.tsx",
+      "src/app/settings/page.tsx",
+      "src/app/shop/page.tsx"
+    ],
+    "added": 59,
+    "removed": 34,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/var/folders/4w/fh473f7j62q7ds5px6kxdvfr0000gn/T/pawl-worktrees/S3358-08-7b190a6d",
+    "branch": "pawl/night-2026-12-21T04-52-44-599Z/S3358-08-7b190a6d",
+    "baseSha": "9da015bd46aba43487f6f54921955ea9aee7a0c3",
+    "kept": true
+  },
+  "finalText": "I fixed all 19 nested-ternary violations across the three files. `npx --no-install tsc --noEmit` and `eslint` on the three files both passed with no output. I couldn't run the Vortex Guide or Vortex Verify steps because neither tool is available in this session, so Sonar hasn't re-analysed the change.\n\nsrc/app/profile/page.tsx: split `shownBadge` so the picked badge goes into its own `pickedBadge` variable first (line 357), and replaced the `isCurrentSlot ? … : isEquippedElsewhere ? … : null` JSX with two `&&` blocks (line 754). Neither has a ternary inside another ternary any more, and the same badge and label are shown in every case.\n\nsrc/app/settings/page.tsx: replaced the nested `Icon`/`title` ternaries with one `if`/`else if` (lines 250, 252). Moved the \"(200 with Pro)\" ternary out of the template into a `proNote` constant (392). Split the history empty/loading/list JSX into three `&&` blocks (513). Rewrote the privacy `message` (890, 893) and `badgeChoice` (923) as `if`/`else`. Split the username-change help text into three `&&` blocks (1087). Each branch still matches the same cases as before.\n\nsrc/app/shop/page.tsx: built the ticket `detail` text with `if`/`else if` before `setTicketResult` (233–234). Moved the Buy button labels into a `buyLabel(type, item)` helper with early returns (378, 428). Moved the equipped/equip border action into `ownedBorderAction(border)` (471) and the purchase button label into `purchaseLabel(border)` (473). The conditions and the text shown are unchanged, so each branch gives the same result."
+}

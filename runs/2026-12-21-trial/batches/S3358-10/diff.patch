@@ -1,0 +1,75 @@
+diff --git a/src/components/app-shell/AppShell.tsx b/src/components/app-shell/AppShell.tsx
+index 5aecb18..b1ce72e 100644
+--- a/src/components/app-shell/AppShell.tsx
++++ b/src/components/app-shell/AppShell.tsx
+@@ -506,6 +506,17 @@ export default function AppShell({ children, fullScreen = false }: { children: R
+   const onDashboard = section?.label === "Dashboard";
+   const sidebarWidth = collapsed ? "lg:w-[68px]" : "lg:w-60";
+   const contentOffset = collapsed ? "lg:pl-[68px]" : "lg:pl-60";
++  const memberActions = isLoggedIn ? (
++    <>
++      <StreakIcon />
++      <CreditsPill />
++      <NotificationBell />
++      <ThemeToggle />
++    </>
++  ) : (
++    // Still checking who you are: nothing that needs an account yet
++    <ThemeToggle />
++  );
+ 
+   return (
+     // Three tones: canvas (frame + sidebar) -> page panel (floats, a step lighter) -> cards (another step)
+@@ -611,16 +622,8 @@ export default function AppShell({ children, fullScreen = false }: { children: R
+                   Sign up
+                 </Link>
+               </>
+-            ) : isLoggedIn ? (
+-              <>
+-                <StreakIcon />
+-                <CreditsPill />
+-                <NotificationBell />
+-                <ThemeToggle />
+-              </>
+             ) : (
+-              // Still checking who you are: nothing that needs an account yet
+-              <ThemeToggle />
++              memberActions
+             )}
+           </div>
+ 
+diff --git a/src/components/app-shell/LockedPage.tsx b/src/components/app-shell/LockedPage.tsx
+index f649e40..bc1353d 100644
+--- a/src/components/app-shell/LockedPage.tsx
++++ b/src/components/app-shell/LockedPage.tsx
+@@ -591,7 +591,8 @@ function ProfileArt() {
+   const weeks = 44;
+   const cells = Array.from({ length: 7 * weeks }, (_, i) => {
+     const v = (i * 37 + (i % 7) * 11) % 23;
+-    return i > 7 * (weeks - 9) ? (v < 4 ? v + 1 : 0) : 0;
++    if (i <= 7 * (weeks - 9)) return 0;
++    return v < 4 ? v + 1 : 0;
+   });
+   const shade = [
+     "bg-gray-100 dark:bg-white/[0.06]",
+diff --git a/src/components/badges/BadgeDetailModal.tsx b/src/components/badges/BadgeDetailModal.tsx
+index bb47c34..79d59f4 100644
+--- a/src/components/badges/BadgeDetailModal.tsx
++++ b/src/components/badges/BadgeDetailModal.tsx
+@@ -119,6 +119,7 @@ function Content({
+   const pct = Math.round((badge.progress ?? 0) * 100);
+   const slotIndex = userSlots.indexOf(badge.id);
+   const shownCurrent = badge.category === "start" ? Math.min(badge.current, badge.requirement) : badge.current;
++  const glowAlpha = badge.unlocked ? 0.32 : 0.16;
+ 
+   return (
+     <motion.div
+@@ -148,7 +149,7 @@ function Content({
+           style={{
+             background: hidden
+               ? "radial-gradient(circle at 50% 42%, rgba(129,140,248,0.2) 0%, rgba(129,140,248,0) 60%)"
+-              : `radial-gradient(circle at 50% 42%, ${tint(badge.unlocked ? 0.32 : 0.16)} 0%, ${tint(0)} 62%)`,
++              : `radial-gradient(circle at 50% 42%, ${tint(glowAlpha)} 0%, ${tint(0)} 62%)`,
+           }}
+         />
+         {/* Soft floor shadow under the medal */}
