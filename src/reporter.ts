@@ -65,7 +65,7 @@ export function duration(ms: number): string {
 
 interface Numbers {
   readonly accepted: readonly Receipt[];
-  readonly refused: readonly Receipt[];
+  readonly refused: readonly Refusal[];
   readonly removed: number;
   readonly rules: number;
   readonly cost: number;
@@ -74,11 +74,35 @@ interface Numbers {
   readonly demoted: number;
 }
 
+interface Refusal {
+  readonly batch: string;
+  readonly rule: string;
+  readonly reason: string | null;
+}
+
+function metaText(entry: OmegaAuditLogEntry, key: string): string | null {
+  const value = entry.authorization.metadata?.[key];
+  return typeof value === "string" ? value : null;
+}
+
+/** Refused receipts, plus refusals the log holds for a batch that stopped before it had a receipt. */
+export function refusalsOf(receipts: readonly Receipt[], ledger: readonly OmegaAuditLogEntry[]): Refusal[] {
+  const out: Refusal[] = receipts.filter((r) => r.verdict === "refused").map((r) => ({ batch: r.batch, rule: r.rule, reason: r.reason }));
+  const seen = new Set(receipts.map((r) => r.batch));
+  for (const entry of ledger.filter((e) => e.authorization.action === "refusal")) {
+    const batch = metaText(entry, "batch");
+    if (batch === null || seen.has(batch)) continue;
+    seen.add(batch);
+    out.push({ batch, rule: metaText(entry, "rule") ?? "no rule recorded", reason: metaText(entry, "reason") });
+  }
+  return out;
+}
+
 function numbers(input: ReportInput): Numbers {
   const accepted = input.receipts.filter((r) => r.verdict === "accepted");
   return {
     accepted,
-    refused: input.receipts.filter((r) => r.verdict === "refused"),
+    refused: refusalsOf(input.receipts, input.ledger),
     removed: accepted.reduce((sum, r) => sum + Math.max(0, (r.violations.before ?? 0) - (r.violations.after ?? 0)), 0),
     rules: new Set(accepted.map((r) => r.rule)).size,
     cost: input.receipts.reduce((sum, r) => sum + (r.costUsd ?? 0), 0),

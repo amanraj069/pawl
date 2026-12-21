@@ -1,0 +1,1115 @@
+{
+  "mode": "quick",
+  "doubles": [
+    "Tirion",
+    "SonarQube",
+    "GitHub"
+  ],
+  "startedAt": "2026-12-19T14:05:00.729Z",
+  "finishedAt": "2026-12-19T14:25:17.278Z",
+  "runsAsked": 20,
+  "cleanRuns": 20,
+  "passed": true,
+  "runs": [
+    {
+      "run": 1,
+      "rounds": [
+        {
+          "point": "mid Tirion run",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "between verify and PR",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "analysis pending",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "pass",
+          "problems": []
+        },
+        {
+          "point": "PR creation",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "random",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        }
+      ]
+    },
+    {
+      "run": 2,
+      "rounds": [
+        {
+          "point": "mid Tirion run",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "between verify and PR",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "analysis pending",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "pass",
+          "problems": []
+        },
+        {
+          "point": "PR creation",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "random",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "pass",
+          "problems": []
+        }
+      ]
+    },
+    {
+      "run": 3,
+      "rounds": [
+        {
+          "point": "mid Tirion run",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "between verify and PR",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "analysis pending",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "pass",
+          "problems": []
+        },
+        {
+          "point": "PR creation",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "random",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        }
+      ]
+    },
+    {
+      "run": 4,
+      "rounds": [
+        {
+          "point": "mid Tirion run",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "between verify and PR",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "analysis pending",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "pass",
+          "problems": []
+        },
+        {
+          "point": "PR creation",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "random",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        }
+      ]
+    },
+    {
+      "run": 5,
+      "rounds": [
+        {
+          "point": "mid Tirion run",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "between verify and PR",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "analysis pending",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "pass",
+          "problems": []
+        },
+        {
+          "point": "PR creation",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "random",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        }
+      ]
+    },
+    {
+      "run": 6,
+      "rounds": [
+        {
+          "point": "mid Tirion run",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "between verify and PR",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "analysis pending",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "pass",
+          "problems": []
+        },
+        {
+          "point": "PR creation",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "random",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        }
+      ]
+    },
+    {
+      "run": 7,
+      "rounds": [
+        {
+          "point": "mid Tirion run",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "between verify and PR",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "analysis pending",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "pass",
+          "problems": []
+        },
+        {
+          "point": "PR creation",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "random",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        }
+      ]
+    },
+    {
+      "run": 8,
+      "rounds": [
+        {
+          "point": "mid Tirion run",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "between verify and PR",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "analysis pending",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "pass",
+          "problems": []
+        },
+        {
+          "point": "PR creation",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "random",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        }
+      ]
+    },
+    {
+      "run": 9,
+      "rounds": [
+        {
+          "point": "mid Tirion run",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "between verify and PR",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "analysis pending",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "pass",
+          "problems": []
+        },
+        {
+          "point": "PR creation",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "random",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        }
+      ]
+    },
+    {
+      "run": 10,
+      "rounds": [
+        {
+          "point": "mid Tirion run",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "between verify and PR",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "analysis pending",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "pass",
+          "problems": []
+        },
+        {
+          "point": "PR creation",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "random",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        }
+      ]
+    },
+    {
+      "run": 11,
+      "rounds": [
+        {
+          "point": "mid Tirion run",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "between verify and PR",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "analysis pending",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "pass",
+          "problems": []
+        },
+        {
+          "point": "PR creation",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "random",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "pass",
+          "problems": []
+        }
+      ]
+    },
+    {
+      "run": 12,
+      "rounds": [
+        {
+          "point": "mid Tirion run",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "between verify and PR",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "analysis pending",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "pass",
+          "problems": []
+        },
+        {
+          "point": "PR creation",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "random",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        }
+      ]
+    },
+    {
+      "run": 13,
+      "rounds": [
+        {
+          "point": "mid Tirion run",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "between verify and PR",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "analysis pending",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "pass",
+          "problems": []
+        },
+        {
+          "point": "PR creation",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "random",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        }
+      ]
+    },
+    {
+      "run": 14,
+      "rounds": [
+        {
+          "point": "mid Tirion run",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "between verify and PR",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "analysis pending",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "pass",
+          "problems": []
+        },
+        {
+          "point": "PR creation",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "random",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        }
+      ]
+    },
+    {
+      "run": 15,
+      "rounds": [
+        {
+          "point": "mid Tirion run",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "between verify and PR",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "analysis pending",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "pass",
+          "problems": []
+        },
+        {
+          "point": "PR creation",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "random",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        }
+      ]
+    },
+    {
+      "run": 16,
+      "rounds": [
+        {
+          "point": "mid Tirion run",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "between verify and PR",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "analysis pending",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "pass",
+          "problems": []
+        },
+        {
+          "point": "PR creation",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "random",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "pass",
+          "problems": []
+        }
+      ]
+    },
+    {
+      "run": 17,
+      "rounds": [
+        {
+          "point": "mid Tirion run",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "between verify and PR",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "analysis pending",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "pass",
+          "problems": []
+        },
+        {
+          "point": "PR creation",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "random",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        }
+      ]
+    },
+    {
+      "run": 18,
+      "rounds": [
+        {
+          "point": "mid Tirion run",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "between verify and PR",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "analysis pending",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "pass",
+          "problems": []
+        },
+        {
+          "point": "PR creation",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "random",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        }
+      ]
+    },
+    {
+      "run": 19,
+      "rounds": [
+        {
+          "point": "mid Tirion run",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "between verify and PR",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "analysis pending",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "pass",
+          "problems": []
+        },
+        {
+          "point": "PR creation",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "random",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        }
+      ]
+    },
+    {
+      "run": 20,
+      "rounds": [
+        {
+          "point": "mid Tirion run",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "between verify and PR",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "analysis pending",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "pass",
+          "problems": []
+        },
+        {
+          "point": "PR creation",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        },
+        {
+          "point": "random",
+          "killed": true,
+          "finished": "pass",
+          "noRerun": "pass",
+          "noDuplicatePr": "pass",
+          "leaseReturned": "pass",
+          "analysisPolled": "not needed",
+          "problems": []
+        }
+      ]
+    }
+  ]
+}
