@@ -1,11 +1,16 @@
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sonarjs from "eslint-plugin-sonarjs";
 import { describe, expect, it, vi } from "vitest";
 import { main } from "../scripts/plan.ts";
 import { parseConfig, type PawlConfig } from "../src/config.ts";
+import { idempotencyKey } from "../src/queue.ts";
+import { buildReceipt, writeReceipt } from "../src/receipts.ts";
+import { solveOutcome, verification } from "./fixtures.ts";
 import {
+  averageBatchUsd,
+  batchesPerRule,
   buildPlan,
   DEFAULT_EFFORT_MINUTES,
   formatPlan,
@@ -196,6 +201,44 @@ describe("buildPlan", () => {
     expect(plan.totals).toEqual({ violations: 10, batches: 6, queuedBatches: 4 });
   });
 
+  it("leaves batches already in review out of the queue", async () => {
+    const inReview = new Set([idempotencyKey("typescript:S3358", ["src/a.tsx"]), idempotencyKey("typescript:S3358", ["src/b.tsx"])]);
+    const plan = await buildPlan({ candidates: CANDIDATES, config: CONFIG, local: fakeSource("local", localIssues, localRules), project: "cand", batchSize: 1, inReview });
+    const top = plan.rules[0];
+    expect(top?.inReview).toBe(2);
+    expect(top?.queued).toEqual(["S3358-03", "S3358-04"]);
+    expect(plan.totals).toEqual({ violations: 10, batches: 4, queuedBatches: 4 });
+  });
+
+  it("gives no rule more batches than its budget fits, and puts rules tonight can clear first", async () => {
+    const many = [
+      ...issues("typescript:S3358", Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`src/t${i}.tsx`, 3]))),
+      ...issues("typescript:S3776", { "src/a.tsx": 2, "src/b.tsx": 1 }),
+      ...issues("typescript:S1854", { "src/e.ts": 1 }),
+    ];
+    // $2 a rule at $0.6 a batch fits 3 batches.
+    const plan = await buildPlan({
+      candidates: CANDIDATES, config: { ...CONFIG, maxPrsPerNight: 6 }, local: fakeSource("local", many, localRules), project: "cand", batchSize: 1, batchUsd: 0.6,
+    });
+    expect(plan.maxBatchesPerRule).toBe(3);
+    expect(plan.rules.map((r) => [r.key, r.queued])).toEqual([
+      ["typescript:S3358", ["S3358-01", "S3358-02", "S3358-03"]],
+      ["typescript:S3776", ["S3776-01", "S3776-02"]],
+      ["typescript:S1854", ["S1854-01"]],
+    ]);
+    expect(formatPlan(plan)).toContain("6 of 12 batches queued (cap 6, 3 per rule to fit its budget)");
+
+    // With fewer slots, the two rules tonight can clear come before the top ranked rule.
+    const tight = await buildPlan({
+      candidates: CANDIDATES, config: { ...CONFIG, maxPrsPerNight: 4 }, local: fakeSource("local", many, localRules), project: "cand", batchSize: 1, batchUsd: 0.6,
+    });
+    expect(tight.rules.map((r) => [r.key, r.queuedBatches])).toEqual([
+      ["typescript:S3358", 1],
+      ["typescript:S3776", 2],
+      ["typescript:S1854", 1],
+    ]);
+  });
+
   it("skips denylisted rules, pure style, unknown rules and rules outside the allowed paths", async () => {
     const all = [
       ...issues("typescript:S3358", { "src/a.tsx": 1 }),
@@ -262,6 +305,20 @@ describe("buildPlan", () => {
   });
 });
 
+describe("budget per rule", () => {
+  it("fits whole batches in a rule's budget, at least one, and none without an estimate", () => {
+    expect(batchesPerRule(CONFIG, 0.33)).toBe(6);
+    expect(batchesPerRule(CONFIG, 5)).toBe(1);
+    expect(batchesPerRule(CONFIG, null)).toBeNull();
+    expect(batchesPerRule(CONFIG, 0)).toBeNull();
+  });
+
+  it("averages the known costs of earlier batches", () => {
+    expect(averageBatchUsd([0.2, null, 0.4, 0])).toBeCloseTo(0.3, 4);
+    expect(averageBatchUsd([null])).toBeNull();
+  });
+});
+
 describe("writePlan and formatPlan", () => {
   async function samplePlan(): Promise<NightPlan> {
     return buildPlan({
@@ -300,7 +357,7 @@ describe("writePlan and formatPlan", () => {
 
   it("says when there is nothing to queue", () => {
     const text = formatPlan({
-      createdAt: "t", project: "cand", backlogProject: null, maxBatches: 15, rules: [], skipped: [], cleanCandidates: ["typescript:S1"],
+      createdAt: "t", project: "cand", backlogProject: null, maxBatches: 15, maxBatchesPerRule: null, rules: [], skipped: [], cleanCandidates: ["typescript:S1"],
       totals: { violations: 0, batches: 0, queuedBatches: 0 },
     });
     expect(text).toContain("No rule has violations to fix. Nothing to queue tonight.");
@@ -325,7 +382,8 @@ describe("plan script", () => {
     const local = { ...fakeSource("local", issues("typescript:S3358", { "src/a.tsx": 2 }), { "typescript:S3358": { impacts: [M("MEDIUM")] } }), close: closeLocal };
     const cloud = fakeSource("cloud", []);
     const sources = vi.fn(() => ({ local, cloud }));
-    return { done: main(argv, { out: (l) => lines.push(l), env, sources }), lines, sources, closeLocal };
+    const io = { out: (l: string) => lines.push(l), env, sources, inReview: () => Promise.resolve([]), pastCosts: () => Promise.resolve([0.5]) };
+    return { done: main(argv, io), lines, sources, closeLocal };
   }
 
   it("names every missing setting", async () => {
@@ -359,6 +417,34 @@ describe("plan script", () => {
     const plan = { night: "n", backlogProject: "owner_MoonBase" } as unknown as Parameters<typeof writePlan>[0];
     await writePlan(plan, dir, (text) => text.replaceAll("MoonBase", "target-app"));
     expect(await readFile(join(dir, "plan.json"), "utf8")).toContain('"backlogProject": "owner_target-app"');
+  });
+
+  it("reads earlier costs from runs/, and goes on without open PRs when GitHub cannot be read", async () => {
+    const runs = await mkdtemp(join(tmpdir(), "pawl-runs-"));
+    const cost = (usd: number | null) => buildReceipt({ solve: solveOutcome({ costUsd: usd }), verification: verification(), omegaRunId: "night-1" });
+    await writeReceipt(join(runs, "2026-12-21-trial"), { ...cost(0.25), batch: "S3358-01" });
+    await writeReceipt(join(runs, "2026-12-21-trial"), { ...cost(null), batch: "S3358-02" });
+    await writeFile(join(runs, "notes.txt"), "not a night folder");
+    const lines: string[] = [];
+    const local = fakeSource("local", issues("typescript:S3358", { "src/a.tsx": 2 }), { "typescript:S3358": { impacts: [M("MEDIUM")] } });
+    const code = await main(["--write", join(runs, "2026-12-22")], {
+      out: (l) => lines.push(l),
+      env: ENV,
+      sources: () => ({ local, cloud: fakeSource("cloud", []) }),
+      inReview: () => Promise.reject(new Error("HTTP 503")),
+    });
+    expect(code).toBe(0);
+    expect(lines).toContain("Could not read open PRs, so batches in review are not left out of the plan: HTTP 503");
+    expect(lines.join("\n")).toContain("8 per rule to fit its budget");
+  });
+
+  it("plans with no open PRs and no cost estimate when GitHub is not set up and runs/ is missing", async () => {
+    const lines: string[] = [];
+    const local = fakeSource("local", issues("typescript:S3358", { "src/a.tsx": 2 }), { "typescript:S3358": { impacts: [M("MEDIUM")] } });
+    const empty = await mkdtemp(join(tmpdir(), "pawl-runs-"));
+    const code = await main(["--write", join(empty, "missing", "2026-12-22")], { out: (l) => lines.push(l), env: ENV, sources: () => ({ local, cloud: fakeSource("cloud", []) }) });
+    expect(code).toBe(0);
+    expect(lines.join("\n")).toContain("1 of 1 batch queued (cap 15), 2 violations");
   });
 
   it("needs a folder after --write", async () => {
