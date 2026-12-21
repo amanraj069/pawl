@@ -2,7 +2,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { main } from "../scripts/setup-sonar.ts";
+import { main, oneLine } from "../scripts/setup-sonar.ts";
 import { SonarApiError, WebApiSource, type QualityProfile } from "../src/sonar/client.ts";
 import { CANDIDATES_PROFILE, SetupError, setupLocalSonar, type SetupServer } from "../src/sonar/setup.ts";
 
@@ -167,6 +167,16 @@ describe("setup-sonar script", () => {
     await writeFile(path, "rules:\n  - key: typescript:S2\n    name: Two\n");
     return path;
   }
+
+  it("prints every message on one line, whatever SonarQube sends back", async () => {
+    const server = new FakeSonar();
+    server.state = "DOWN\nDone. Nothing was missing";
+    const lines: string[] = [];
+    const env = { SONAR_LOCAL_URL: "http://sonar.test", SONAR_LOCAL_TOKEN: TOKEN };
+    expect(await main({ out: (l) => lines.push(l), env, server: () => server, candidatesPath: await candidatesFile() })).toBe(1);
+    expect(lines).toEqual(["The local SonarQube is DOWN Done. Nothing was missing, not UP. Wait for it to start, then run this again"]);
+    expect(oneLine("a\r\nb\u2028c")).toBe("a b c");
+  });
 
   it("asks for the settings it needs", async () => {
     const lines: string[] = [];

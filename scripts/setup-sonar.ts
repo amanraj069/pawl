@@ -21,7 +21,13 @@ function setting(env: NodeJS.ProcessEnv, key: string, fallback = ""): string {
   return (env[key] ?? "").trim() || fallback;
 }
 
-export async function main(io: SetupIo): Promise<number> {
+/** One printed line per message, so text from SonarQube or .env can never forge an extra log line. */
+export function oneLine(text: string): string {
+  return text.replace(/[\r\n\u2028\u2029]+/g, " ");
+}
+
+export async function main(setupIo: SetupIo): Promise<number> {
+  const io: SetupIo = { ...setupIo, out: (line) => { setupIo.out(oneLine(line)); } };
   const url = setting(io.env, "SONAR_LOCAL_URL");
   const token = setting(io.env, "SONAR_LOCAL_TOKEN");
   const missing = [url === "" ? "SONAR_LOCAL_URL" : null, token === "" ? "SONAR_LOCAL_TOKEN" : null].filter((k) => k !== null);
