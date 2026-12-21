@@ -65,10 +65,10 @@ Trajectory scores, recorded only until the thresholds are written down:
 
 ## Timeline
 
-* Started 2026-12-21T04:52:44.628Z
-* 0 crashes, 0 resumes
-* Ended 2026-12-21T05:09:27.851Z, because no batch was left in the queue
-* 0h 17m unattended, 16 batches
+* Started 2026-12-21T05:32:08.469Z
+* 0 crashes, 1 resume
+* Ended 2026-12-21T05:32:10.663Z, because no batch was left in the queue
+* 0h 0m unattended, 1 batch
 * [Hash chained log](https://github.com/amanraj069/pawl/blob/main/runs/2026-12-21-trial/ledger.json), check it with `npm run verify-log`
 
 </details>
