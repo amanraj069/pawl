@@ -131,6 +131,9 @@ export interface LogEntryView {
   readonly action: string;
   readonly decision: string;
   readonly details: string;
+  /** This entry's hash and the hash it links back to, so the chain can be shown. */
+  readonly hash: string;
+  readonly previousHash: string | null;
 }
 
 export interface NightNumbers {
@@ -213,6 +216,9 @@ export interface Site {
     readonly configUrl: string;
     readonly evals: { readonly setOn: string; readonly thresholds: Readonly<Record<string, number>> } | null;
     readonly maxPrsPerNight: number;
+    /** The tool firewall: every other tool is denied. */
+    readonly firewall: { readonly allow: readonly string[]; readonly morningOnly: readonly string[] };
+    readonly budget: { readonly maxRunUsdPerNight: number; readonly maxRunUsdPerRule: number };
   };
   /** Files that could not be read, shown as the error state instead of being skipped quietly. */
   readonly problems: readonly string[];

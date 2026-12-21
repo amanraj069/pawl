@@ -67,5 +67,5 @@ test("keyboard reaches every navigation link and the theme switch", async ({ pag
     reached.push(await page.evaluate(() => document.activeElement?.textContent?.trim() ?? ""));
   }
   expect(reached[0]).toBe("Skip to content");
-  for (const label of ["Overview", "Morning", "Night", "Rules", "Plug test", "Log", "Safety file", "Source on GitHub", "System", "Light", "Dark"]) expect(reached).toContain(label);
+  for (const label of ["Overview", "Morning", "Night", "Rules", "Plug test", "Log", "Safety file", "System", "Light", "Dark"]) expect(reached).toContain(label);
 });

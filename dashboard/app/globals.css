@@ -199,14 +199,6 @@ pre,
 
 /* Numbered steps: a table, so it reads as one ledger */
 
-.step-no {
-  width: 32px;
-  color: var(--ink-3);
-  font-family: var(--font-condensed), sans-serif;
-  font-size: 20px;
-  font-weight: 600;
-}
-
 td.what {
   min-width: 260px;
   white-space: normal;
@@ -802,4 +794,267 @@ td.right {
 
 td a {
   white-space: nowrap;
+}
+
+/* Overview hero: the words beside the ratchet wheel */
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+  gap: 40px;
+  align-items: center;
+}
+
+.wheel svg {
+  display: block;
+  width: 100%;
+  max-width: 240px;
+  height: auto;
+}
+
+.wheel .tooth {
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+}
+
+.wheel .tooth-probation {
+  fill: var(--wait-bg);
+  stroke: var(--wait);
+}
+
+.wheel .tooth-promoted {
+  fill: var(--pass-bg);
+  stroke: var(--pass);
+}
+
+.wheel .tooth-enforced {
+  fill: var(--ink);
+  stroke: var(--ink);
+}
+
+.wheel .tooth-demoted {
+  fill: var(--fail-bg);
+  stroke: var(--fail);
+}
+
+.wheel .tooth-empty {
+  fill: var(--surface);
+  stroke: var(--rule-strong);
+}
+
+.wheel .wheel-body {
+  fill: var(--surface);
+  stroke: var(--rule-strong);
+  stroke-width: 1;
+}
+
+.wheel .wheel-hub {
+  fill: var(--surface-sunk);
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.wheel .wheel-count {
+  fill: var(--ink);
+  font-family: var(--font-condensed), sans-serif;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.wheel .wheel-label {
+  fill: var(--ink-2);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.wheel .wheel-pawl {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.wheel .wheel-pivot {
+  fill: var(--surface);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.wheel .wheel-pivot-dot {
+  fill: var(--ink);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 12px;
+}
+
+/* Small charts */
+
+.bars .bar {
+  fill: var(--rule-strong);
+}
+
+.bars .bar-now {
+  fill: var(--ink);
+}
+
+.split-bar .split-track,
+.meter .meter-track {
+  fill: var(--surface-sunk);
+}
+
+.split-bar .split-pass,
+.meter .meter-pass {
+  fill: var(--pass);
+}
+
+.split-bar .split-fail,
+.meter .meter-fail {
+  fill: var(--fail);
+}
+
+.meter .meter-mark {
+  fill: var(--ink);
+}
+
+.cell-chart {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.icon-tile {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink-2);
+}
+
+.foot {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.foot a {
+  color: var(--ink-2);
+}
+
+@media (max-width: 900px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+td.step-icon {
+  width: 44px;
+  padding-top: 12px;
+  vertical-align: top;
+}
+
+/* Hash chain strip on the log */
+
+.chain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chain-item {
+  display: flex;
+  align-items: center;
+}
+
+.chain-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 132px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--surface);
+  font-size: 12px;
+}
+
+.chain-gap {
+  padding: 0 8px;
+}
+
+.chain-link {
+  margin: 0 4px;
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-width: 1.5;
+}
+
+.chain-link.broken {
+  stroke: var(--fail);
+}
+
+/* Plug test kill points */
+
+.kills svg {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  overflow: visible;
+}
+
+.kills .kill-stage {
+  fill: var(--surface);
+  stroke: var(--rule-strong);
+}
+
+.kills .kill-stage-text,
+.kills .kill-text {
+  fill: var(--ink);
+  font-size: 13px;
+}
+
+.kills .kill-text {
+  fill: var(--fail);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.kills .kill-arrow {
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-width: 1.5;
+}
+
+.kills .kill-mark,
+.kills .kill-tick {
+  fill: none;
+  stroke: var(--fail);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.kills .kill-tick {
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+
+.kills .kill-random {
+  fill: none;
+  stroke: var(--fail);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
 }

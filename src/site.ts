@@ -107,7 +107,7 @@ function details(entry: Entry): string {
 }
 
 export function logEntries(entries: readonly Entry[]): LogEntryView[] {
-  return entries.map((e, index) => ({ index, at: e.recordedAt, action: e.authorization.action, decision: e.authorization.decision, details: details(e) }));
+  return entries.map((e, index) => ({ index, at: e.recordedAt, action: e.authorization.action, decision: e.authorization.decision, details: details(e), hash: e.hash ?? "", previousHash: e.previousHash ?? null }));
 }
 
 /** A run that stopped without finishing and the run that picked it up. */
@@ -413,7 +413,11 @@ export async function buildSite(input: SiteInput): Promise<Site> {
     ladderUrl: blobUrl(input.repo, "ladder.json"),
     plugTest,
     plugTestUrl: blobUrl(input.repo, PLUG_TEST_FILE),
-    settings: { safetyFile: configText, configUrl: blobUrl(input.repo, "pawl.config.yaml"), evals: config.evals ?? null, maxPrsPerNight: config.maxPrsPerNight },
+    settings: { safetyFile: configText, configUrl: blobUrl(input.repo, "pawl.config.yaml"), evals: config.evals ?? null,
+      maxPrsPerNight: config.maxPrsPerNight,
+      firewall: { allow: config.toolFirewall.allow, morningOnly: config.toolFirewall.morningOnly },
+      budget: { maxRunUsdPerNight: config.budget.maxRunUsdPerNight, maxRunUsdPerRule: config.budget.maxRunUsdPerRule },
+    },
     problems,
   };
 }

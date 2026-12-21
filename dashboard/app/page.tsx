@@ -1,8 +1,12 @@
 import Link from "next/link";
+import { Bars, SplitBar } from "@/components/Charts";
 import { Empty, LoadError, Problems } from "@/components/Empty";
+import { GitHubButton } from "@/components/GitHubButton";
 import { StateWord } from "@/components/Glyph";
+import { RatchetWheel } from "@/components/RatchetWheel";
 import { Stat } from "@/components/Stat";
-import { clock, date, hoursMinutes, num, plural, usd, ZONE_LABEL } from "@/lib/format";
+import { StepIcon, type StepIconName } from "@/components/StepIcon";
+import { clock, date, hoursMinutes, num, plural, usd, verdictBody, ZONE_LABEL } from "@/lib/format";
 import { allBatches, latestNight, loadSite, nightLabel, totals, type Site, type Totals } from "@/lib/site";
 
 function runsUrl(site: Site): string {
@@ -15,39 +19,45 @@ function Steps({ site, t }: { readonly site: Site; readonly t: Totals }) {
   const example = allBatches(site).find((x) => x.batch.verdict === "accepted");
   const enforced = site.rules.filter((r) => r.state === "enforced").length;
   const promoted = site.rules.filter((r) => r.state === "promoted").length;
-  const steps = [
+  const steps: readonly { name: string; icon: StepIconName; what: string; count: string; proof: React.ReactNode }[] = [
     {
       name: "Plan",
+      icon: "plan",
       what: "A fresh SonarQube analysis of main ranks the rules by impact and by how much each fix would touch.",
       count: plural(site.rules.length, "rule") + " picked so far",
       proof: <Link href="/rules/">Rules</Link>,
     },
     {
       name: "Fix",
+      icon: "fix",
       what: "Tirion fixes one small batch of files for one rule in its own worktree. It never sees a token.",
       count: plural(t.batches, "batch", "batches") + " run",
       proof: night === null ? <span className="quiet">none yet</span> : <Link href={`/night/${night.name}/`}>Latest night</Link>,
     },
     {
       name: "Prove",
+      icon: "prove",
       what: "Six checks before any pull request: anti gaming, scope, build, tests, a fresh SonarQube analysis and the trajectory eval.",
       count: `${num(t.accepted)} passed, ${num(t.refused)} refused with a reason`,
       proof: example === undefined ? <span className="quiet">none yet</span> : <Link href={`/receipts/${example.night.name}/${example.batch.batch}/`}>{`Receipt ${example.batch.batch}`}</Link>,
     },
     {
       name: "Open a draft PR",
+      icon: "pr",
       what: "One draft PR per proved fix, carrying its idempotency key. The crew never pushes to main and never merges.",
       count: plural(t.prsOpened, "draft PR") + " opened",
       proof: <Link href="/settings/">Tool firewall</Link>,
     },
     {
       name: "You decide",
+      icon: "decide",
       what: "Merging a PR accepts the fix and closing it rejects it. A workflow writes each decision to ladder.json.",
       count: `${num(t.merged)} accepted, ${num(t.rejected)} rejected`,
       proof: <a href={site.ladderUrl}>ladder.json</a>,
     },
     {
       name: "Switch the rule on",
+      icon: "lock",
       what: "Once a rule has no violation left on main and the tests pass, Pawl opens an activation PR after 07:00. Only your merge enforces it.",
       count: `${num(promoted)} promoted, ${num(enforced)} enforced`,
       proof: <Link href="/rules/">Ratchet tracks</Link>,
@@ -58,7 +68,7 @@ function Steps({ site, t }: { readonly site: Site; readonly t: Totals }) {
       <table>
         <thead>
           <tr>
-            <th scope="col"><span className="visually-hidden">Step number</span></th>
+            <th scope="col"><span className="visually-hidden">Step</span></th>
             <th scope="col">Step</th>
             <th scope="col">So far</th>
             <th scope="col">See it</th>
@@ -67,9 +77,9 @@ function Steps({ site, t }: { readonly site: Site; readonly t: Totals }) {
         <tbody>
           {steps.map((s, i) => (
             <tr key={s.name}>
-              <td className="step-no num">{i + 1}</td>
+              <td className="step-icon"><StepIcon name={s.icon} /></td>
               <td className="what">
-                <strong>{s.name}</strong>
+                <strong>{`${String(i + 1)}. ${s.name}`}</strong>
                 <span className="sub">{s.what}</span>
               </td>
               <td>{s.count}</td>
@@ -90,9 +100,7 @@ function Runs({ site }: { readonly site: Site }) {
           <tr>
             <th scope="col">Run</th>
             <th scope="col">Window</th>
-            <th scope="col" className="right">Batches</th>
-            <th scope="col" className="right">Accepted</th>
-            <th scope="col" className="right">Refused</th>
+            <th scope="col">Proved of batches</th>
             <th scope="col" className="right">Cost</th>
             <th scope="col" className="right">Unattended</th>
             <th scope="col">Log chain</th>
@@ -103,9 +111,12 @@ function Runs({ site }: { readonly site: Site }) {
             <tr key={n.name}>
               <td><Link href={`/night/${n.name}/`}>{nightLabel(n)}</Link></td>
               <td className="num">{`${date(n.openedAt)}, ${clock(n.openedAt)} to ${clock(n.closedAt)}`}</td>
-              <td className="right num">{num(n.batches.length)}</td>
-              <td className="right num">{num(n.numbers.accepted)}</td>
-              <td className="right num">{num(n.numbers.refused)}</td>
+              <td>
+                <span className="cell-chart num">
+                  <SplitBar pass={n.numbers.accepted} fail={n.numbers.refused} />
+                  {`${num(n.numbers.accepted)} of ${num(n.batches.length)}`}
+                </span>
+              </td>
               <td className="right num">{usd(n.numbers.costUsd)}</td>
               <td className="right num">{hoursMinutes(n.unattendedMs)}</td>
               <td>{n.chain.ok ? <StateWord kind="accepted">Verified</StateWord> : <StateWord kind="refused">Broken</StateWord>}</td>
@@ -211,12 +222,25 @@ export default function Overview() {
       : `${plural(t.accepted, "fix", "fixes")} proved across ${plural(t.runs, "run")}, ${num(t.merged)} merged by a person, ${plural(enforced, "rule")} switched on for good`;
   return (
     <>
-      <header className="page-head">
-        <span className="label">{t.firstNight === null ? "Overview" : `Overview since ${date(t.firstNight.openedAt)}`}</span>
-        <h1 className="page-title">{title}</h1>
-        <p className="lede">
-          Pawl is an overnight crew of agents on Omega that makes the target app stricter one SonarQube rule at a time. Tirion writes each fix, Pawl proves it before anyone sees it, and a person decides every morning. A rule is switched on for good only when a person merges its activation PR, so code quality only moves forward.
-        </p>
+      <header className="hero">
+        <div className="page-head">
+          <span className="label">{t.firstNight === null ? "Overview" : `Overview since ${date(t.firstNight.openedAt)}`}</span>
+          <h1 className="page-title">{title}</h1>
+          <p className="lede">
+            Pawl is an overnight crew of agents on Omega that makes the target app stricter one SonarQube rule at a time. Tirion writes each fix, Pawl proves it before anyone sees it, and a person decides every morning. A rule is switched on for good only when a person merges its activation PR, so code quality only moves forward.
+          </p>
+        </div>
+        {site.rules.length === 0 ? null : (
+          <div>
+            <RatchetWheel rules={site.rules} />
+            <div className="legend label">
+              <StateWord kind="probation">Probation</StateWord>
+              <StateWord kind="promoted">Promoted</StateWord>
+              <StateWord kind="enforced">Enforced</StateWord>
+            </div>
+            <p className="label" style={{ marginTop: 4 }}>Each coloured tooth is a rule. The pawl stops the wheel turning back.</p>
+          </div>
+        )}
       </header>
       <Problems problems={site.problems} />
       {night === null ? (
@@ -226,10 +250,13 @@ export default function Overview() {
           <div className="stack-lg">
             <section className="stack" aria-labelledby="latest">
               <h2 className="section-title" id="latest">The latest morning</h2>
-              <p>{night.verdict}</p>
+              <p>
+                <span className="label">{`${nightLabel(night)}. `}</span>
+                {verdictBody(night.verdict)}
+              </p>
               <div className="row">
-                <a className="button primary" href={night.reportUrl}>Open morning report</a>
-                <Link className="button" href="/morning/">Review on the dashboard</Link>
+                <GitHubButton href={night.reportUrl} primary>Open the morning report on GitHub</GitHubButton>
+                <Link className="button" href="/morning/">See every fix here</Link>
               </div>
             </section>
             <section className="stack" aria-labelledby="how">
@@ -238,7 +265,9 @@ export default function Overview() {
             </section>
           </div>
           <aside className="stats" aria-label="Every run in numbers">
-            <Stat value={num(t.accepted)} label={`fixes proved, ${num(t.refused)} refused with a reason`} source="Receipts in runs/" href={runsUrl(site)} />
+            <Stat value={num(t.accepted)} label={`fixes proved, ${num(t.refused)} refused with a reason`} source="Receipts in runs/" href={runsUrl(site)}>
+              <Bars values={[...site.nights].reverse().map((n) => n.numbers.accepted)} label={`Fixes proved per run, oldest first: ${[...site.nights].reverse().map((n) => String(n.numbers.accepted)).join(", ")}`} />
+            </Stat>
             <Stat value={num(t.merged)} label={`accepted by a person, ${num(t.rejected)} rejected`} source="Decisions in ladder.json" href={site.ladderUrl} />
             <Stat value={usd(t.costUsd)} label={`in total, ${usd(t.accepted === 0 ? null : t.costUsd / t.accepted)} per proved fix`} source="Cost in each receipt" href={runsUrl(site)} />
             <Stat value={hoursMinutes(t.unattendedMs)} label={`unattended, ${plural(t.humanInputs, "human input event")}`} source="Hash chained logs" href="/log/" />
@@ -253,7 +282,6 @@ export default function Overview() {
       )}
       <section className="stack ruled" aria-labelledby="claims">
         <h2 className="section-title" id="claims">Check each claim yourself</h2>
-        <p className="quiet">Every number on this dashboard is read from runs/, ladder.json and the safety file in the repo, and the dashboard is rebuilt after every night.</p>
         <Claims site={site} t={t} />
       </section>
     </>

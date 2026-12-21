@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ChainStrip } from "@/components/ChainStrip";
 import { Empty, LoadError } from "@/components/Empty";
 import { StateWord } from "@/components/Glyph";
 import { LogSearch, type LogNight } from "@/components/LogSearch";
@@ -29,7 +30,12 @@ export default function Log() {
         <Empty>The hash chained log of each night appears here once its morning report is written.</Empty>
       ) : (
         <>
-          <section className="stack" aria-labelledby="stretches">
+          <section className="stack" aria-labelledby="chain">
+            <h2 className="section-title" id="chain">How the chain holds</h2>
+            <p className="quiet">Each entry stores the hash of the one before it. Change any entry and every hash after it stops matching, which npm run verify-log reports.</p>
+            <ChainStrip entries={latest.log} />
+          </section>
+          <section className="stack ruled" aria-labelledby="stretches">
             <h2 className="section-title" id="stretches">Unattended stretches</h2>
             <div className="table-wrap">
               <table>

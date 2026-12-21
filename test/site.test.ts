@@ -120,6 +120,8 @@ describe("buildSite", () => {
     expect(site.rules[0]?.moves[0]?.to).toBe("probation");
     expect(site.settings).toMatchObject({ evals: { setOn: "2026-12-20", thresholds: { steps: 0.7 } }, maxPrsPerNight: 2 });
     expect(site.settings.safetyFile).toBe(CONFIG);
+    expect(site.settings.firewall).toEqual({ allow: ["sonar.read"], morningOnly: [] });
+    expect(site.settings.budget).toEqual({ maxRunUsdPerNight: 8, maxRunUsdPerRule: 2 });
     expect(site.plugTest?.passed).toBe(true);
   });
 
@@ -234,6 +236,26 @@ describe("helpers", () => {
     await ledger.log("refusal", "run-a", { batch: "S3358-01", count: 2 });
     const [entry] = logEntries(await ledger.entries());
     expect(entry).toMatchObject({ index: 0, action: "refusal", decision: "allow", details: "batch S3358-01, count 2" });
+    expect(entry?.hash).toMatch(/^[0-9a-f]{16,}$/);
+  });
+
+  it("links each entry to the hash of the one before it", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "pawl-site-chain-"));
+    const ledger = new Ledger(join(dir, "ledger.json"), { now: clock(OPENED) });
+    await ledger.log("run.started", "run-a", {});
+    await ledger.log("run.completed", "run-a", {});
+    const [first, second] = logEntries(await ledger.entries());
+    expect(second?.previousHash).toBe(first?.hash);
+  });
+
+  it("shows an entry without hashes as unlinked instead of failing", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "pawl-site-nohash-"));
+    const ledger = new Ledger(join(dir, "ledger.json"), { now: clock(OPENED) });
+    await ledger.log("run.started", "run-a", {});
+    const [entry] = await ledger.entries();
+    if (entry === undefined) throw new Error("no entry");
+    const [view] = logEntries([{ entryId: entry.entryId, recordedAt: entry.recordedAt, authorization: entry.authorization }]);
+    expect(view).toMatchObject({ hash: "", previousHash: null });
   });
 });
 

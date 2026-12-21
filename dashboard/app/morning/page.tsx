@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ScoreMeter } from "@/components/Charts";
 import { Empty, LoadError, Problems } from "@/components/Empty";
+import { GitHubButton } from "@/components/GitHubButton";
 import { StateWord } from "@/components/Glyph";
 import { Stat } from "@/components/Stat";
 import { Timeline } from "@/components/Timeline";
-import { date, hoursMinutes, num, plural, usd } from "@/lib/format";
+import { clock, date, hoursMinutes, limitLine, num, plural, usd, verdictBody, ZONE_LABEL } from "@/lib/format";
 import { decisionFor, latestNight, loadSite, nightLabel, rulePath, type ActivationView, type BatchView, type DecisionView, type NightView, type Site } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Morning" };
@@ -117,17 +119,39 @@ function Refusals({ night }: { readonly night: NightView }) {
   );
 }
 
-function Quality({ night }: { readonly night: NightView }) {
+function Quality({ night, minScore }: { readonly night: NightView; readonly minScore: number | null }) {
   return (
     <section className="stack ruled" aria-labelledby="quality">
       <h2 className="section-title" id="quality">Agent quality</h2>
-      <p>Vortex: {night.vortex}</p>
+      <p className="quiet">{`Vortex: ${night.vortex}`}</p>
       {night.trajectory.length === 0 ? (
         <Empty>Trajectory scores: none recorded this night. They start once the eval thresholds are written down.</Empty>
       ) : (
-        <ul style={{ margin: 0, paddingLeft: 16 }}>
-          {night.trajectory.map((t) => <li key={t.rule}><span className="mono">{t.rule}</span>: average trajectory score {t.mean} over {plural(t.runs, "run")}</li>)}
-        </ul>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Rule</th>
+                <th scope="col">{minScore === null ? "Average trajectory score" : `Average trajectory score, the mark is the ${String(minScore)} threshold`}</th>
+                <th scope="col" className="right">Runs</th>
+              </tr>
+            </thead>
+            <tbody>
+              {night.trajectory.map((t) => (
+                <tr key={t.rule}>
+                  <td className="mono">{t.rule}</td>
+                  <td>
+                    <span className="cell-chart num">
+                      <ScoreMeter score={t.mean} threshold={minScore} />
+                      {t.mean.toFixed(2)}
+                    </span>
+                  </td>
+                  <td className="right num">{num(t.runs)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
@@ -157,7 +181,7 @@ function Rail({ site, night, ladderUrl }: { readonly site: Site; readonly night:
       <Stat value={hoursMinutes(night.unattendedMs)} label={`unattended, ${plural(night.humanInputs, "human input event")}`} source="Hash chained log" href={night.ledgerUrl} />
       <div className="stack" style={{ gap: 8 }}>
         <span className="label">{`Limits hit (${String(night.limits.length)})`}</span>
-        {night.limits.length === 0 ? <span className="quiet">None</span> : night.limits.map((l) => <span key={l}>{l}</span>)}
+        {night.limits.length === 0 ? <span className="quiet">None</span> : night.limits.map((l) => <span key={l}>{limitLine(l)}</span>)}
       </div>
     </aside>
   );
@@ -180,15 +204,25 @@ export default function Morning() {
   }
   const fixes = night.batches.filter((b) => b.verdict === "accepted");
   const waiting = fixes.filter((b) => decisionFor(site, night.name, b.batch) === null).length;
+  const refusedCount = night.batches.filter((b) => b.verdict === "refused").length;
+  const decided = fixes.length - waiting;
+  const headline =
+    fixes.length === 0
+      ? `No fix proved, ${plural(refusedCount, "batch", "batches")} refused with a reason`
+      : `${plural(fixes.length, "fix", "fixes")} proved, ${waiting === 0 ? `all ${String(fixes.length)} decided by you` : `${String(waiting)} waiting for you, ${String(decided)} decided`}, ${plural(refusedCount, "refusal")} with a reason`;
   const decideTitle =
     waiting === 0 && fixes.length > 0
-      ? `Decided, all ${plural(fixes.length, "fix", "fixes")} reviewed`
+      ? "Fixes from this run"
       : `Decide, ${plural(waiting, "fix", "fixes")} waiting, about ${plural(night.numbers.reviewMinutes, "minute")}`;
   return (
     <>
       <header className="page-head">
-        <span className="label">{`${nightLabel(night)}, the morning report as written at close`}</span>
-        <h1 className="page-title">{night.verdict}</h1>
+        <span className="label">{`${nightLabel(night)}, closed at ${clock(night.closedAt)} ${ZONE_LABEL}`}</span>
+        <h1 className="page-title">{headline}</h1>
+        <p className="quiet">{`The report at close said: ${verdictBody(night.verdict)}`}</p>
+        <div className="row" style={{ marginTop: 8 }}>
+          <GitHubButton href={night.reportUrl} primary>Open the morning report on GitHub</GitHubButton>
+        </div>
       </header>
       <Problems problems={loaded.site.problems} />
       <div className="split">
@@ -199,7 +233,7 @@ export default function Morning() {
               <Empty>Nothing to review from this night.</Empty>
             ) : (
               <>
-                <p className="quiet">Tick the fixes you accept in the morning report. Merging or closing a draft PR counts the same way.</p>
+                {waiting === 0 ? null : <p className="quiet">Tick the fixes you accept in the morning report. Merging or closing a draft PR counts the same way.</p>}
                 <DecideTable site={site} night={night} fixes={fixes} />
               </>
             )}
@@ -207,15 +241,12 @@ export default function Morning() {
           <section className="stack" aria-labelledby="activation">
             <h2 className="section-title" id="activation">Switch a rule on</h2>
             <Activation items={night.activations} />
-            <div>
-              <a className="button primary" href={night.reportUrl}>Open morning report</a>
-            </div>
           </section>
         </div>
         <Rail site={site} night={night} ladderUrl={site.ladderUrl} />
       </div>
       <Refusals night={night} />
-      <Quality night={night} />
+      <Quality night={night} minScore={site.settings.evals?.thresholds["minScore"] ?? null} />
       <section className="stack ruled" aria-labelledby="timeline">
         <h2 className="section-title" id="timeline">Timeline</h2>
         <Timeline night={night} />
