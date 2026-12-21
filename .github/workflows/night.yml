@@ -1,0 +1,179 @@
+name: Night
+
+# The crew's night on GitHub's machines, so no laptop has to stay awake. A job may run six hours at
+# most, so a night runs in two parts. The first works from 00:00 IST and hands the night over before
+# its limit. The second goes on from the saved state on a fresh machine, posts the report at 07:00 IST
+# and opens a PR with what the crew wrote. A manual run with trial minutes is a supervised trial.
+on:
+  schedule:
+    # 22:30 IST, before the quiet hours, so the changes between nights still run.
+    - cron: "0 17 * * *"
+  workflow_dispatch:
+    inputs:
+      trial_minutes:
+        description: Minutes for a supervised trial that starts now. Leave empty for the real night.
+        required: false
+        default: ""
+      label:
+        description: Trial label, 1 to 12 lowercase letters or digits
+        required: false
+        default: gh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: night
+  cancel-in-progress: false
+
+env:
+  # Work hours inside the quiet hours of 23:00 to 07:00 IST.
+  NIGHT_START: "00:00"
+  NIGHT_END: "06:00"
+  TZ: Asia/Kolkata
+  PW_CHROME: /usr/bin/google-chrome
+  REPORT_REPO: ${{ github.repository }}
+  SONAR_LOCAL_PROJECT_KEY: target-app-candidates
+  SONAR_LOCAL_VERIFY_PROJECT_KEY: target-app-verify
+  TRIAL_MINUTES: ${{ inputs.trial_minutes }}
+  TRIAL_LABEL: ${{ inputs.label }}
+  # Secrets, so their values and the target's name stay masked in the public log.
+  TARGET_REPO: ${{ secrets.TARGET_REPO }}
+  GITHUB_TOKEN: ${{ secrets.PAWL_GITHUB_TOKEN }}
+  SONAR_CLOUD_URL: ${{ secrets.SONAR_CLOUD_URL }}
+  SONAR_CLOUD_TOKEN: ${{ secrets.SONAR_CLOUD_TOKEN }}
+  SONAR_CLOUD_ORG: ${{ secrets.SONAR_CLOUD_ORG }}
+  SONAR_CLOUD_PROJECT_KEY: ${{ secrets.SONAR_CLOUD_PROJECT_KEY }}
+  FI_API_KEY: ${{ secrets.FI_API_KEY }}
+  FI_SECRET_KEY: ${{ secrets.FI_SECRET_KEY }}
+  TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+  TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+
+jobs:
+  first:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    outputs:
+      night: ${{ steps.name.outputs.night }}
+      ends: ${{ steps.when.outputs.ends }}
+      reported: ${{ steps.pack.outputs.reported }}
+    steps:
+      - name: Plan the hand off
+        id: when
+        run: |
+          now=$(date -u +%s)
+          # Five hours and a quarter leaves this job half an hour for its last batch and the hand off.
+          echo "HAND_OFF_AT=$(date -u -d "@$((now + 315 * 60))" +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+          if [ -n "$TRIAL_MINUTES" ]; then
+            echo "HAND_OFF_AT=$(date -u -d "@$((now + TRIAL_MINUTES * 30))" +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+            echo "ends=$((now + TRIAL_MINUTES * 60))" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Name the night
+        id: name
+        run: echo "night=$(node --disable-warning=ExperimentalWarning scripts/actions-night-name.ts)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up the runner
+        run: bash scripts/actions-setup.sh
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          CLAUDE_ACCOUNT: ${{ secrets.CLAUDE_ACCOUNT }}
+
+      - name: Run the first part of the night
+        timeout-minutes: 335
+        run: |
+          if [ -n "$TRIAL_MINUTES" ]; then
+            npm run night -- --trial "$TRIAL_MINUTES" --label "$TRIAL_LABEL" --hand-off-at "$HAND_OFF_AT"
+          else
+            npm run night -- --scheduled --hand-off-at "$HAND_OFF_AT"
+          fi
+
+      - name: Save the night for the second part
+        id: pack
+        if: ${{ !cancelled() }}
+        env:
+          NIGHT: ${{ steps.name.outputs.night }}
+          PAWL_STATE_KEY: ${{ secrets.PAWL_STATE_KEY }}
+        run: bash scripts/actions-state.sh pack
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: night-state
+          path: ${{ runner.temp }}/night-state.enc
+          retention-days: 1
+          if-no-files-found: error
+
+      # A short trial can finish inside the first part. Then this part publishes it.
+      - name: Open a PR with what the crew wrote
+        if: ${{ !cancelled() && steps.pack.outputs.reported == 'true' }}
+        env:
+          NIGHT: ${{ steps.name.outputs.night }}
+        run: bash scripts/actions-state.sh publish
+
+  second:
+    needs: first
+    # Runs after a hand off and after a crash. Not when the first part already wrote the report.
+    if: ${{ !cancelled() && needs.first.outputs.reported != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    permissions:
+      contents: read
+    env:
+      NIGHT: ${{ needs.first.outputs.night }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: night-state
+          path: ${{ runner.temp }}
+
+      - name: Restore the night
+        env:
+          PAWL_STATE_KEY: ${{ secrets.PAWL_STATE_KEY }}
+        run: bash scripts/actions-state.sh unpack
+
+      - name: Set up the runner
+        run: bash scripts/actions-setup.sh
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          CLAUDE_ACCOUNT: ${{ secrets.CLAUDE_ACCOUNT }}
+
+      - name: Run the rest of the night
+        timeout-minutes: 335
+        env:
+          ENDS: ${{ needs.first.outputs.ends }}
+        run: |
+          if [ -n "$TRIAL_MINUTES" ]; then
+            left=$(( (ENDS - $(date -u +%s) + 59) / 60 ))
+            npm run night -- --trial "$(( left > 1 ? left : 1 ))" --label "$TRIAL_LABEL"
+          else
+            npm run night -- --scheduled
+          fi
+
+      - name: Open a PR with what the crew wrote
+        if: ${{ !cancelled() }}
+        run: bash scripts/actions-state.sh publish

@@ -1,12 +1,15 @@
 // Runs the crew: solve, verify, receipt and PR for each batch, then the morning report.
-//   --scheduled                the real night, 23:00 to 07:00 IST, in runs/<morning date>
+//   --scheduled                the real night in runs/<morning date>, working NIGHT_START to NIGHT_END IST
+//                              (23:00 to 07:00 when unset), with the report at 07:00
 //   --trial <minutes>          a supervised trial window that starts now
 //   --label <name>             with --trial, a second trial on the same day gets its own folder
+//   --hand-off-at <time>       with --scheduled or --trial, stop starting batches at this ISO time and
+//                              leave the night for the next start, on this machine or another one
 //   --night <dir> --plan <p>   a few batches by hand, with --batches N
 //   --night <dir> --prs-only   reruns only the PR step
 import { realpathSync } from "node:fs";
 import { access, mkdir, mkdtemp, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
@@ -38,8 +41,8 @@ import { PLAN_FILE, plural } from "../src/planner.ts";
 import { GitHubClient, openActivationPr, openBatchPr, repoSlug, type FileChange, type OpenPrResult } from "../src/prs.ts";
 import { BatchQueue, jobsFromPlan, type BatchJob } from "../src/queue.ts";
 import { buildReceipt, readReceipts, receiptPath, writeReceipt, type Receipt } from "../src/receipts.ts";
-import { buildReport, publishReport, writeReportFile, type ActivationSummary } from "../src/reporter.ts";
-import { nightWindowFor, realSleep, runWindow, trialWindow, type NightWindow, type StepResult, type WindowSummary } from "../src/scheduler.ts";
+import { buildReport, publishReport, wholeNight, writeReportFile, type ActivationSummary } from "../src/reporter.ts";
+import { inNightWindow, nightWindowFor, quietHoursEnd, realSleep, runWindow, trialWindow, waitUntil, workHoursFromEnv, type NightWindow, type StepResult, type WindowSummary } from "../src/scheduler.ts";
 import { scrubFromEnv, scrubJson, stateDir, type Scrub } from "../src/scrub.ts";
 import { pollAnalysis, startAnalysis, WebApiSource, type CommandRunner, type SonarSource } from "../src/sonar/client.ts";
 import { removeWorktree, SolverError, solveBatch, vortexSettingsFromEnv, type SolveOptions, type SolveOutcome } from "../src/solver.ts";
@@ -606,16 +609,20 @@ function alive(pid: number): boolean {
   }
 }
 
-/** One crew per night. A lock left by a crew that was killed is taken over. */
+/**
+ * One crew per night. A lock left by a crew that was killed is taken over, and so is a lock from
+ * another machine, whose process number means nothing here: the night folder was carried over.
+ */
 async function takeLock(state: string, runId: string): Promise<() => Promise<void>> {
   const file = join(state, LOCK_FILE);
   try {
-    const held = (JSON.parse(await readFile(file, "utf8")) as { pid?: number }).pid;
-    if (typeof held === "number" && held !== process.pid && alive(held)) throw new Error(`Another crew (process ${held}) is running this night`);
+    const held = JSON.parse(await readFile(file, "utf8")) as { pid?: number; host?: string };
+    const here = held.host === undefined || held.host === hostname();
+    if (here && typeof held.pid === "number" && held.pid !== process.pid && alive(held.pid)) throw new Error(`Another crew (process ${held.pid}) is running this night`);
   } catch (error) {
     if (error instanceof Error && error.message.startsWith("Another crew")) throw error;
   }
-  await writeFile(file, `${JSON.stringify({ pid: process.pid, runId })}\n`);
+  await writeFile(file, `${JSON.stringify({ pid: process.pid, host: hostname(), runId })}\n`);
   return () => rm(file, { force: true });
 }
 
@@ -684,16 +691,18 @@ async function solveByHand(ctx: Context, planPath: string, count: number): Promi
   });
 }
 
-async function report(ctx: Context, window: NightWindow, summary: WindowSummary): Promise<void> {
+async function report(ctx: Context, window: NightWindow, lastStart: WindowSummary): Promise<void> {
   const reportRepo = (ctx.io.env.REPORT_REPO ?? "").trim();
   const ladder = await loadLadder(ctx.ladderPath);
+  const ledger = await ctx.ledger.entries();
+  const summary = wholeNight(lastStart, ledger);
   const built = buildReport({
     window,
     summary,
     receipts: await readReceipts(ctx.nightDir),
     ladder,
     moves: movesBetween(ladder, new Date(summary.openedAt), new Date(summary.closedAt)),
-    ledger: await ctx.ledger.entries(),
+    ledger,
     reportRepo: repoSlug(reportRepo),
     prCap: ctx.config.maxPrsPerNight,
     activations: await activationSummaries(ctx),
@@ -810,7 +819,7 @@ async function waitForSonar(ctx: Context, window: NightWindow): Promise<string |
   return `the local SonarQube was down from ${since} until the window closed (${reason})`;
 }
 
-async function runScheduled(ctx: Context, window: NightWindow): Promise<void> {
+async function runScheduled(ctx: Context, window: NightWindow, handOffAt: Date | undefined): Promise<void> {
   // Set when the local SonarQube stayed down until the window closed, so the report says why nothing ran.
   let blocked: string | null = null;
   const sonarStep = async (queue: BatchQueue, spend: SpendGuard): Promise<StepResult> => {
@@ -824,10 +833,16 @@ async function runScheduled(ctx: Context, window: NightWindow): Promise<void> {
       // A real night never reports before 07:00, so nothing asks a human for input inside the window.
       holdUntilClose: !window.trial,
       ...(ctx.io.sleep === undefined ? {} : { sleep: ctx.io.sleep }),
+      ...(handOffAt === undefined ? {} : { handOffAt }),
       beforeWindow: async () => {
         // Someone is still at the machine before 23:00, so a down SonarQube stops the crew now, not at the window.
         const down = await sonarDown(ctx);
         if (down !== null) throw new SonarDownError(`The local SonarQube is not up (${down}). Start it, then start the night again`);
+        // Started after 23:00 but before the work hours: the changes between nights wait for tomorrow.
+        if (!window.trial && inNightWindow(ctx.now())) {
+          ctx.io.out("Started inside the quiet hours, so decisions and promotions wait until after 07:00");
+          return;
+        }
         await pullDecisions(ctx, reportClient(ctx));
         await enforcementStep(ctx);
         const result = reviewBetweenNights(await loadLadder(ctx.ladderPath), ctx.now());
@@ -849,8 +864,14 @@ async function runScheduled(ctx: Context, window: NightWindow): Promise<void> {
       step: () => sonarStep(queue, spend),
       close: async (summary) => {
         await prStep(ctx);
+        // Work may end before 07:00. The activation PR and the report ask a human, so they wait for the morning.
+        if (!window.trial) await waitUntil(quietHoursEnd(ctx.now()), ctx.now, ctx.io.sleep ?? realSleep);
         await activationPrStep(ctx);
         await report(ctx, window, blocked === null ? summary : { ...summary, reason: blocked });
+      },
+      handOff: async (summary) => {
+        await prStep(ctx);
+        ctx.io.out(`Handed the night over at ${summary.closedAt} after ${plural(summary.steps, "batch", "batches")}. Start it again with this night folder to go on`);
       },
       log: async (event, details) => {
         await ctx.ledger.log("step.completed", ctx.runId, { step: event, ...details });
@@ -859,10 +880,18 @@ async function runScheduled(ctx: Context, window: NightWindow): Promise<void> {
   });
 }
 
-function windowFromArgs(argv: readonly string[], now: Date): NightWindow | undefined {
+function windowFromArgs(argv: readonly string[], now: Date, env: NightIo["env"]): NightWindow | undefined {
   const trial = flag(argv, "--trial");
   if (trial !== undefined) return trialWindow(now, Number(trial), flag(argv, "--label"));
-  return argv.includes("--scheduled") ? nightWindowFor(now) : undefined;
+  return argv.includes("--scheduled") ? nightWindowFor(now, workHoursFromEnv(env)) : undefined;
+}
+
+function handOffFromArgs(argv: readonly string[]): Date | undefined {
+  const at = flag(argv, "--hand-off-at");
+  if (at === undefined) return undefined;
+  const date = new Date(at);
+  if (Number.isNaN(date.getTime())) throw new Error(`--hand-off-at needs an ISO time such as 2026-12-22T22:25:00Z, got "${at}"`);
+  return date;
 }
 
 /** The night folder, or undefined when the arguments do not make sense. */
@@ -874,7 +903,19 @@ function nightDirFrom(argv: readonly string[], window: NightWindow | undefined):
 
 export async function main(argv: readonly string[], io: NightIo): Promise<number> {
   const now = io.now ?? (() => new Date());
-  const window = windowFromArgs(argv, now());
+  let window: NightWindow | undefined;
+  let handOffAt: Date | undefined;
+  try {
+    window = windowFromArgs(argv, now(), io.env);
+    handOffAt = handOffFromArgs(argv);
+  } catch (error) {
+    io.out(error instanceof Error ? error.message : String(error));
+    return 1;
+  }
+  if (handOffAt !== undefined && window === undefined) {
+    io.out("--hand-off-at works only with --scheduled or --trial");
+    return 1;
+  }
   const needs = window === undefined ? REQUIRED : [...REQUIRED, "REPORT_REPO" as const];
   const missing = needs.filter((key) => (io.env[key] ?? "").trim() === "");
   if (missing.length > 0) {
@@ -886,7 +927,7 @@ export async function main(argv: readonly string[], io: NightIo): Promise<number
   const planPath = flag(argv, "--plan");
   const prsOnly = argv.includes("--prs-only");
   if (nightDir === undefined) {
-    io.out("Usage: npm run night -- (--scheduled | --trial <minutes> [--label <name>] | --night <dir> (--plan <plan> [--batches 3] | --prs-only))");
+    io.out("Usage: npm run night -- (--scheduled | --trial <minutes> [--label <name>]) [--hand-off-at <time>] | --night <dir> (--plan <plan> [--batches 3] | --prs-only)");
     return 1;
   }
   await mkdir(stateDir(nightDir), { recursive: true });
@@ -900,6 +941,7 @@ export async function main(argv: readonly string[], io: NightIo): Promise<number
       config: io.config ?? (await loadConfig()),
       nightDir,
       window,
+      handOffAt,
       planPath,
       prsOnly,
       batches: Number(flag(argv, "--batches") ?? 3),
@@ -916,6 +958,7 @@ interface NightArgs {
   readonly config: PawlConfig;
   readonly nightDir: string;
   readonly window: NightWindow | undefined;
+  readonly handOffAt: Date | undefined;
   readonly planPath: string | undefined;
   readonly prsOnly: boolean;
   readonly batches: number;
@@ -945,7 +988,7 @@ async function runNight(io: NightIo, args: NightArgs): Promise<number> {
   const mode = window === undefined ? { step: prsOnly ? "prs" : "all" } : { step: "window", night: window.name };
   await ctx.ledger.log(prsOnly ? "run.resumed" : "run.started", ctx.runId, mode);
   try {
-    if (window !== undefined) await runScheduled(ctx, window);
+    if (window !== undefined) await runScheduled(ctx, window, args.handOffAt);
     else {
       if (!prsOnly && planPath !== undefined) await solveByHand(ctx, planPath, args.batches);
       await prStep(ctx);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inNightWindow, istDate, MAX_SLEEP_MS, nightWindowFor, runWindow, trialWindow, waitUntil, type StepResult } from "../src/scheduler.ts";
+import { ALL_NIGHT, inNightWindow, istDate, MAX_SLEEP_MS, nightWindowFor, quietHoursEnd, runWindow, trialWindow, waitUntil, workHoursFromEnv, type StepResult } from "../src/scheduler.ts";
 
 // IST is UTC+05:30, so 23:00 IST is 17:30 UTC and 07:00 IST is 01:30 UTC.
 const at = (iso: string): Date => new Date(iso);
@@ -163,5 +163,137 @@ describe("runWindow", () => {
     const start = Date.now();
     await waitUntil(new Date(start + 20), () => new Date(), (ms) => new Promise((r) => setTimeout(r, ms)));
     expect(Date.now() - start).toBeGreaterThanOrEqual(19);
+  });
+});
+
+describe("work hours", () => {
+  const SIX_HOURS = { NIGHT_START: "00:00", NIGHT_END: "06:00" };
+
+  it("reads NIGHT_START and NIGHT_END as minutes after 23:00, all night when unset", () => {
+    expect(workHoursFromEnv({})).toEqual(ALL_NIGHT);
+    expect(workHoursFromEnv({ NIGHT_START: " ", NIGHT_END: "" })).toEqual({ from: 0, until: 480 });
+    expect(workHoursFromEnv(SIX_HOURS)).toEqual({ from: 60, until: 420 });
+    expect(workHoursFromEnv({ NIGHT_START: "23:30", NIGHT_END: "07:00" })).toEqual({ from: 30, until: 480 });
+  });
+
+  it("refuses hours outside the quiet hours, in the wrong order or badly written", () => {
+    expect(() => workHoursFromEnv({ NIGHT_START: "22:00" })).toThrow("must fall between 23:00 and 07:00 IST, start first, got 22:00 to 07:00");
+    expect(() => workHoursFromEnv({ NIGHT_END: "08:00" })).toThrow("got 23:00 to 08:00");
+    expect(() => workHoursFromEnv({ NIGHT_START: "06:00", NIGHT_END: "01:00" })).toThrow("start first");
+    expect(() => workHoursFromEnv({ NIGHT_START: "01:00", NIGHT_END: "01:00" })).toThrow("start first");
+    expect(() => workHoursFromEnv({ NIGHT_END: "23:00" })).toThrow("must fall between");
+    expect(() => workHoursFromEnv({ NIGHT_START: "6am" })).toThrow('NIGHT_START must look like HH:MM in IST, got "6am"');
+  });
+
+  it("puts the window inside tonight's quiet hours, named after the morning", () => {
+    const hours = workHoursFromEnv(SIX_HOURS);
+    // 22:30 IST on the 21st: work starts at 00:00 IST, 18:30 UTC.
+    expect(nightWindowFor(at("2026-12-21T17:00:00.000Z"), hours)).toEqual({
+      start: at("2026-12-21T18:30:00.000Z"),
+      end: at("2026-12-22T00:30:00.000Z"),
+      name: "2026-12-22",
+      trial: false,
+    });
+    // 03:00 IST is the same window. 06:30 IST is past tonight's work, so it is the next night.
+    expect(nightWindowFor(at("2026-12-21T21:30:00.000Z"), hours).name).toBe("2026-12-22");
+    expect(nightWindowFor(at("2026-12-22T01:00:00.000Z"), hours)).toMatchObject({ start: at("2026-12-22T18:30:00.000Z"), name: "2026-12-23" });
+  });
+
+  it("ends the quiet hours at 07:00 IST, and not at all in the daytime", () => {
+    expect(quietHoursEnd(at("2026-12-22T00:30:00.000Z"))).toEqual(at("2026-12-22T01:30:00.000Z"));
+    expect(quietHoursEnd(at("2026-12-21T17:40:20.000Z"))).toEqual(at("2026-12-22T01:30:00.000Z"));
+    expect(quietHoursEnd(at("2026-12-22T06:30:00.000Z"))).toEqual(at("2026-12-22T06:30:00.000Z"));
+    expect(quietHoursEnd(at("2026-12-22T01:30:00.000Z"))).toEqual(at("2026-12-22T01:30:00.000Z"));
+  });
+});
+
+describe("hand off", () => {
+  const events: string[] = [];
+  const record = (line: string): Promise<void> => {
+    events.push(line);
+    return Promise.resolve();
+  };
+
+  it("stops at the hand off and hands over instead of closing", async () => {
+    events.length = 0;
+    const clock = fakeClock("2026-12-19T17:30:00.000Z");
+    const window = nightWindowFor(clock.now());
+    const summary = await runWindow({
+      window,
+      now: clock.now,
+      sleep: clock.sleep,
+      handOffAt: at("2026-12-19T22:00:00.000Z"),
+      step: (): Promise<StepResult> => {
+        clock.advance(2 * 60 * 60 * 1000);
+        return Promise.resolve({ more: true });
+      },
+      close: () => record("close"),
+      handOff: (s) => record(`hand off ${s.steps} ${s.closedAt}`),
+      log: (event) => record(`log ${event}`),
+    });
+    // Steps at 23:00, 01:00 and 03:00 IST. The one ending 05:00 IST is past the 03:30 IST hand off.
+    expect(events).toEqual(["log window.opened", "log handoff", "hand off 3 2026-12-19T23:30:00.000Z"]);
+    expect(summary.reason).toBe("the night was handed over");
+  });
+
+  it("holds an idle night only until the hand off, then hands over", async () => {
+    events.length = 0;
+    const clock = fakeClock("2026-12-19T17:30:00.000Z");
+    await runWindow({
+      window: nightWindowFor(clock.now()),
+      now: clock.now,
+      sleep: clock.sleep,
+      holdUntilClose: true,
+      handOffAt: at("2026-12-19T22:00:00.000Z"),
+      step: () => Promise.resolve({ more: false, reason: "no work left" }),
+      close: () => record("close"),
+      handOff: () => record(`hand off at ${clock.now().toISOString()}`),
+    });
+    expect(events).toEqual(["hand off at 2026-12-19T22:00:00.000Z"]);
+  });
+
+  it("closes as usual when the hand off is after the window or work ends before it", async () => {
+    events.length = 0;
+    const late = fakeClock("2026-12-19T17:30:00.000Z");
+    await runWindow({
+      window: nightWindowFor(late.now()),
+      now: late.now,
+      sleep: late.sleep,
+      handOffAt: at("2026-12-20T03:00:00.000Z"),
+      step: (): Promise<StepResult> => {
+        late.advance(4 * 60 * 60 * 1000);
+        return Promise.resolve({ more: true });
+      },
+      close: (s) => record(`close ${s.steps}`),
+      handOff: () => record("hand off"),
+    });
+    const trial = fakeClock("2026-12-19T06:00:00.000Z");
+    await runWindow({
+      window: trialWindow(trial.now(), 60),
+      now: trial.now,
+      sleep: trial.sleep,
+      handOffAt: at("2026-12-19T06:30:00.000Z"),
+      step: () => Promise.resolve({ more: false, reason: "no work left" }),
+      close: (s) => record(`close ${s.reason}`),
+      handOff: () => record("hand off"),
+    });
+    expect(events).toEqual(["close 2", "close no work left"]);
+  });
+
+  it("closes through close when no hand off hook is given", async () => {
+    events.length = 0;
+    const clock = fakeClock("2026-12-19T17:30:00.000Z");
+    await runWindow({
+      window: nightWindowFor(clock.now()),
+      now: clock.now,
+      sleep: clock.sleep,
+      handOffAt: at("2026-12-19T18:00:00.000Z"),
+      step: (): Promise<StepResult> => {
+        clock.advance(60 * 60 * 1000);
+        return Promise.resolve({ more: true });
+      },
+      close: (s) => record(`close ${s.reason}`),
+    });
+    expect(events).toEqual(["close the night was handed over"]);
   });
 });
