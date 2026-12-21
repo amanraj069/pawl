@@ -1,0 +1,79 @@
+{
+  "rule": "typescript:S3358",
+  "batch": "S3358-02",
+  "files": [
+    "src/app/dashboard/notes/NoteEditor.tsx",
+    "src/app/dashboard/notes/extensions/CodeBlockComponent.tsx",
+    "src/app/dashboard/notes/extensions/ResizableImageComponent.tsx"
+  ],
+  "idempotencyKey": "typescript:S3358:a1707beaa664",
+  "verdict": "accepted",
+  "reason": null,
+  "checks": [
+    {
+      "name": "anti-gaming",
+      "status": "passed",
+      "evidence": "no suppressions, no any types, no test changes, 223 Playwright tests before and after"
+    },
+    {
+      "name": "scope",
+      "status": "passed",
+      "evidence": "3 files from the batch, 96 of 200 lines"
+    },
+    {
+      "name": "build",
+      "status": "passed",
+      "evidence": "typecheck and lint on 3 files pass"
+    },
+    {
+      "name": "tests",
+      "status": "passed",
+      "evidence": "36 of 36 tests in 2 specs pass, 1 test passed only on a retry: notes-editor.spec.ts › links › typed and pasted addresses become links"
+    },
+    {
+      "name": "sonarqube",
+      "status": "passed",
+      "evidence": "typescript:S3358 went from 10 to 0 in a fresh analysis, with no new issues"
+    }
+  ],
+  "sonarAnalysisId": "9078c09f-ef78-4cab-b3e6-4edc28f554b1",
+  "sonarTaskIds": {
+    "before": "4ff58c91-f7fb-49bc-97f9-8839ffc95cf1",
+    "after": "38491415-5bbf-431f-b892-f7f1ccdaee80"
+  },
+  "violations": {
+    "before": 10,
+    "after": 0
+  },
+  "prGate": "pending",
+  "prNumber": 55,
+  "omegaRunId": "night-2026-12-19T03-50-01-232Z",
+  "verifiedTreeRunId": "night-2026-12-19T03-50-01-232Z:S3358-02",
+  "observeTraceId": null,
+  "tirionSessionId": "sess_2e77c5f4efbd004b",
+  "model": "claude-opus-5-5",
+  "vortex": {
+    "phase": "unavailable",
+    "introduced": null,
+    "solvedByVortex": null,
+    "leftAfterFreshAnalysis": 0
+  },
+  "tests": {
+    "specsRun": 2,
+    "testsRun": 36,
+    "passed": 36
+  },
+  "trajectoryScore": null,
+  "costUsd": 0.255637,
+  "diff": {
+    "added": 57,
+    "removed": 39
+  },
+  "pending": [
+    "prGate",
+    "vortex",
+    "trajectoryScore",
+    "observeTraceId"
+  ],
+  "createdAt": "2026-12-19T03:56:24.175Z"
+}

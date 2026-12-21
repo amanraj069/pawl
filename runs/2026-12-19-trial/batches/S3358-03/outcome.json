@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S3358",
+  "batchId": "S3358-03",
+  "idempotencyKey": "typescript:S3358:9a29826b7383",
+  "runId": "night-2026-12-19T03-50-01-232Z",
+  "tirionSessionId": "sess_a6218d4e54c4ede8",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.420414,
+  "subscriptionCoveredUsd": 0.420414,
+  "vortex": {
+    "phase": "unavailable",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/notes/NotesApp.tsx",
+      "src/app/dashboard/notes/NotesGrid.tsx",
+      "src/app/dashboard/notes/NotesList.tsx"
+    ],
+    "added": 109,
+    "removed": 83,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/var/folders/4w/fh473f7j62q7ds5px6kxdvfr0000gn/T/pawl-worktrees/S3358-03-a6e24d6b",
+    "branch": "pawl/night-2026-12-19T03-50-01-232Z/S3358-03-a6e24d6b",
+    "baseSha": "9da015bd46aba43487f6f54921955ea9aee7a0c3",
+    "kept": true
+  },
+  "finalText": "I fixed all 14 nested ternaries in the three notes files, and what the screens render should stay the same. The type check (`npx --no-install tsc --noEmit`, filtered to these three files) and `eslint` on them both passed with no output. I didn't do Vortex Guide or Vortex Verify, because this session has no tools by those names.\n\nOne choice to check: in `NotesList.tsx` I picked the `??` operator so the long list markup could stay where it is. Moving it would have made a much bigger diff.\n\nsrc/app/dashboard/notes/NotesApp.tsx: moved the \"note stays / N notes stay\" choice into its own `staying` variable (line 452). Rewrote `backLabel` as a `let` with an `if / else if` chain (lines 619–622). No ternary sits inside another one now.\nsrc/app/dashboard/notes/NotesGrid.tsx: rewrote `viewTitle` and `sortLabel` as `let` + `if / else if` chains (lines 124–135). Replaced the sort-menu label ternary with a new module-level `sortOptionLabel(opt)` function that uses early returns (line 243). Moved the four-way empty-state choice into an `emptyState` variable set by an `if / else if` chain before `return`, so the JSX keeps only `filteredNotes.length === 0 ? emptyState : (...)` (lines 368–380).\nsrc/app/dashboard/notes/NotesList.tsx: built the empty text in an `emptyMessage` `if` chain (line 121). Built the loading spinner and the empty block in a `placeholder` `if` chain before `return`, and render `{placeholder ?? notes.map(...)}` instead of the nested `loading ? … : notes.length === 0 ? … : …` (line 116)."
+}

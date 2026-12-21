@@ -1,0 +1,189 @@
+diff --git a/src/app/dashboard/quizzes/create/page.tsx b/src/app/dashboard/quizzes/create/page.tsx
+index 37f84db..c85b68d 100644
+--- a/src/app/dashboard/quizzes/create/page.tsx
++++ b/src/app/dashboard/quizzes/create/page.tsx
+@@ -43,6 +43,17 @@ const emptyQuestion = (): QuizQuestion => ({
+   maxMarks: 100,
+ });
+ 
++function getQuestionButtonClass(isCurrent: boolean, isModified: boolean): string {
++  if (isCurrent) {
++    return isModified
++      ? "bg-black dark:bg-white text-white dark:text-black border-amber-400 dark:border-amber-500/70"
++      : "bg-black dark:bg-white text-white dark:text-black border-black dark:border-white";
++  }
++  return isModified
++    ? "bg-white dark:bg-white/[0.03] border-amber-400 dark:border-amber-500/70 text-gray-900 dark:text-gray-100 hover:border-amber-500"
++    : "bg-white dark:bg-white/[0.03] hover:border-gray-300 dark:hover:border-white/25 border-gray-200 dark:border-white/10 text-gray-900 dark:text-gray-100";
++}
++
+ function CreateQuizContent() {
+   const router = useRouter();
+   const searchParams = useSearchParams();
+@@ -87,6 +98,18 @@ function CreateQuizContent() {
+     credits?.costs.hostedQuizQuestionsPerCredit,
+   );
+   const cantAffordAi = !!credits && credits.spendable < aiCost;
++  let generateLabel = "Generate";
++  if (cantAffordAi) {
++    generateLabel = "Not enough credits";
++  } else if (isGenerating) {
++    generateLabel = "Generating...";
++  }
++  let titleBorderClass = "border-gray-200 dark:border-white/10";
++  if (titleError) {
++    titleBorderClass = "border-red-500 shake-animation";
++  } else if (title.trim()) {
++    titleBorderClass = "border-transparent";
++  }
+   const [aiError, setAiError] = useState<string | null>(null);
+   const aiPromptRef = useRef<HTMLTextAreaElement>(null);
+   const [quizLoadingMsgIdx, setQuizLoadingMsgIdx] = useState(0);
+@@ -543,12 +566,7 @@ function CreateQuizContent() {
+                 <div className="flex items-center gap-2">
+                   <input
+                     type="text"
+-                    className={`min-w-0 text-2xl sm:text-3xl font-light text-black dark:text-white !bg-transparent outline-none w-full placeholder-gray-300 dark:placeholder-gray-400 border-b-2 pb-1 transition-colors duration-300 ${titleError
+-                      ? "border-red-500 shake-animation"
+-                      : title.trim()
+-                        ? "border-transparent"
+-                        : "border-gray-200 dark:border-white/10"
+-                      }`}
++                    className={`min-w-0 text-2xl sm:text-3xl font-light text-black dark:text-white !bg-transparent outline-none w-full placeholder-gray-300 dark:placeholder-gray-400 border-b-2 pb-1 transition-colors duration-300 ${titleBorderClass}`}
+                     placeholder="Untitled"
+                     value={title}
+                     onChange={(e) => {
+@@ -629,13 +647,7 @@ function CreateQuizContent() {
+                   {questions.map((_, i) => (
+                     <button
+                       key={i}
+-                      className={`border-2 p-2 text-sm transition-all rounded-lg ${i === currentIndex
+-                        ? modifiedQuestions.has(i)
+-                          ? "bg-black dark:bg-white text-white dark:text-black border-amber-400 dark:border-amber-500/70"
+-                          : "bg-black dark:bg-white text-white dark:text-black border-black dark:border-white"
+-                        : modifiedQuestions.has(i)
+-                          ? "bg-white dark:bg-white/[0.03] border-amber-400 dark:border-amber-500/70 text-gray-900 dark:text-gray-100 hover:border-amber-500"
+-                          : "bg-white dark:bg-white/[0.03] hover:border-gray-300 dark:hover:border-white/25 border-gray-200 dark:border-white/10 text-gray-900 dark:text-gray-100"
++                      className={`border-2 p-2 text-sm transition-all rounded-lg ${getQuestionButtonClass(i === currentIndex, modifiedQuestions.has(i))
+                         }`}
+                       onClick={() => setCurrentIndex(i)}
+                       title={`Go to question ${i + 1}${modifiedQuestions.has(i) ? " (unsaved changes)" : ""}`}
+@@ -930,13 +942,7 @@ function CreateQuizContent() {
+                       {questions.map((_, i) => (
+                         <button
+                           key={i}
+-                          className={`border-2 p-2 text-sm transition-all rounded-lg ${i === currentIndex
+-                            ? modifiedQuestions.has(i)
+-                              ? "bg-black dark:bg-white text-white dark:text-black border-amber-400 dark:border-amber-500/70"
+-                              : "bg-black dark:bg-white text-white dark:text-black border-black dark:border-white"
+-                            : modifiedQuestions.has(i)
+-                              ? "bg-white dark:bg-white/[0.03] border-amber-400 dark:border-amber-500/70 text-gray-900 dark:text-gray-100 hover:border-amber-500"
+-                              : "bg-white dark:bg-white/[0.03] hover:border-gray-300 dark:hover:border-white/25 border-gray-200 dark:border-white/10 text-gray-900 dark:text-gray-100"
++                          className={`border-2 p-2 text-sm transition-all rounded-lg ${getQuestionButtonClass(i === currentIndex, modifiedQuestions.has(i))
+                             }`}
+                           onClick={() => {
+                             setCurrentIndex(i);
+@@ -1321,11 +1327,7 @@ Give me the final combined JSON array with the new questions added:`;
+                           }
+                         >
+                           <Sparkles className="w-4 h-4" />
+-                          {cantAffordAi
+-                            ? "Not enough credits"
+-                            : isGenerating
+-                              ? "Generating..."
+-                              : "Generate"}
++                          {generateLabel}
+                           {!cantAffordAi && !isGenerating && (
+                             <span className="inline-flex items-center gap-0.5 text-xs tabular-nums opacity-70">
+                               · <CreditIcon size={12} className="ml-0.5" inverted />
+diff --git a/src/app/dashboard/quizzes/host/[quizId]/page.tsx b/src/app/dashboard/quizzes/host/[quizId]/page.tsx
+index ee427d0..5d61f78 100644
+--- a/src/app/dashboard/quizzes/host/[quizId]/page.tsx
++++ b/src/app/dashboard/quizzes/host/[quizId]/page.tsx
+@@ -65,6 +65,16 @@ export default function HostQuizPage() {
+   const questions = useMemo(() => quiz?.questions || [], [quiz]);
+   const activeJoinCode = isHosted ? generatedJoinCode : "";
+ 
++  let statusChipClass = chipTone.neutral;
++  let statusLabel = "Not hosted";
++  if (isActive) {
++    statusChipClass = chipTone.green;
++    statusLabel = "Live";
++  } else if (isHosted) {
++    statusChipClass = chipTone.amber;
++    statusLabel = "Waiting to start";
++  }
++
+   // Function to generate consistent colors for avatars
+   const getAvatarColor = (name: string) => {
+     const colors = [
+@@ -688,10 +698,10 @@ export default function HostQuizPage() {
+                     <div className="flex flex-row items-center gap-2">
+                       <span
+                         className={`inline-flex h-8 items-center rounded-lg px-3 text-xs font-medium ${
+-                          isActive ? chipTone.green : isHosted ? chipTone.amber : chipTone.neutral
++                          statusChipClass
+                         }`}
+                       >
+-                        {isActive ? "Live" : isHosted ? "Waiting to start" : "Not hosted"}
++                        {statusLabel}
+                       </span>
+                       <span className="inline-flex h-8 min-w-0 items-center rounded-lg border border-gray-200 px-3 text-xs text-gray-600 dark:border-white/10 dark:text-gray-400">
+                         {participants.length} participant
+@@ -808,11 +818,12 @@ export default function HostQuizPage() {
+                                         minute: "2-digit",
+                                       })
+                                     : "";
+-                                  const durationStr = session.duration
+-                                    ? session.duration < 60
++                                  let durationStr = "—";
++                                  if (session.duration) {
++                                    durationStr = session.duration < 60
+                                       ? `${session.duration}s`
+-                                      : `${Math.floor(session.duration / 60)}m ${session.duration % 60}s`
+-                                    : "—";
++                                      : `${Math.floor(session.duration / 60)}m ${session.duration % 60}s`;
++                                  }
+ 
+                                   return (
+                                     <button
+diff --git a/src/app/dashboard/quizzes/page.tsx b/src/app/dashboard/quizzes/page.tsx
+index 4e102e0..8881c25 100644
+--- a/src/app/dashboard/quizzes/page.tsx
++++ b/src/app/dashboard/quizzes/page.tsx
+@@ -435,11 +435,12 @@ function QuizzesContent() {
+                     whileHover={{ y: -2 }}
+                     onClick={() => handleQuizClick(quiz)}
+                     onMouseEnter={() => {
+-                      const path = quiz.status === "active"
+-                        ? `/hosted/${quiz.quizId}`
+-                        : quiz.status === "published"
+-                        ? `/dashboard/quizzes/host/${quiz.quizId}`
+-                        : `/dashboard/quizzes/create?quizId=${quiz.quizId}&edit=true`;
++                      let path = `/dashboard/quizzes/create?quizId=${quiz.quizId}&edit=true`;
++                      if (quiz.status === "active") {
++                        path = `/hosted/${quiz.quizId}`;
++                      } else if (quiz.status === "published") {
++                        path = `/dashboard/quizzes/host/${quiz.quizId}`;
++                      }
+                       router.prefetch(path);
+                     }}
+                     className={`${cardPad} relative flex flex-col h-full bg-white dark:bg-[#151515] shadow-sm transition-all duration-300 ease-out cursor-pointer border border-gray-100 dark:border-white/10 hover:shadow-xl dark:hover:shadow-[0_16px_36px_rgba(0,0,0,0.8)] hover:border-gray-200 dark:hover:border-white/15 group rounded-xl`}
+@@ -448,11 +449,12 @@ function QuizzesContent() {
+                     {/* Loading overlay */}
+                     {navigatingTo !== null && (
+                       (() => {
+-                        const path = quiz.status === "active"
+-                          ? `/hosted/${quiz.quizId}`
+-                          : quiz.status === "published"
+-                          ? `/dashboard/quizzes/host/${quiz.quizId}${quiz.joinCode ? `?code=${quiz.joinCode}` : ""}`
+-                          : `/dashboard/quizzes/create?quizId=${quiz.quizId}&edit=true`;
++                        let path = `/dashboard/quizzes/create?quizId=${quiz.quizId}&edit=true`;
++                        if (quiz.status === "active") {
++                          path = `/hosted/${quiz.quizId}`;
++                        } else if (quiz.status === "published") {
++                          path = `/dashboard/quizzes/host/${quiz.quizId}${quiz.joinCode ? `?code=${quiz.joinCode}` : ""}`;
++                        }
+                         return navigatingTo === path ? (
+                           <div className="absolute inset-0 bg-white/50 dark:bg-[#151515]/50 backdrop-blur-[1px] flex items-center justify-center rounded-xl z-10 transition-all">
+                             <div className="h-5 w-5 animate-spin rounded-full border-2 border-black border-t-transparent dark:border-white" />

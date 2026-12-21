@@ -1,5 +1,24 @@
 {
   "version": 1,
-  "rules": {},
-  "moves": []
+  "rules": {
+    "typescript:S3358": {
+      "state": "probation",
+      "reviews": []
+    }
+  },
+  "moves": [
+    {
+      "rule": "typescript:S3358",
+      "from": null,
+      "to": "probation",
+      "at": "2026-12-19T03:50:01.750Z",
+      "reason": "a new rule starts on probation",
+      "evidence": {
+        "fixes": [],
+        "receipts": [],
+        "prNumbers": [],
+        "promotionDecisionId": null
+      }
+    }
+  ]
 }

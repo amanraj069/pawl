@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S3358",
+  "batchId": "S3358-01",
+  "idempotencyKey": "typescript:S3358:f9db7f55ca9c",
+  "runId": "night-2026-12-19T03-50-01-232Z",
+  "tirionSessionId": "sess_fb1ff72511e1bcd1",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.209293,
+  "subscriptionCoveredUsd": 0.209293,
+  "vortex": {
+    "phase": "unavailable",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/academia/page.tsx",
+      "src/app/dashboard/inbox/page.tsx",
+      "src/app/dashboard/notes/components/DocumentOutline.tsx"
+    ],
+    "added": 32,
+    "removed": 15,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/var/folders/4w/fh473f7j62q7ds5px6kxdvfr0000gn/T/pawl-worktrees/S3358-01-eda3e5fb",
+    "branch": "pawl/night-2026-12-19T03-50-01-232Z/S3358-01-eda3e5fb",
+    "baseSha": "9da015bd46aba43487f6f54921955ea9aee7a0c3",
+    "kept": true
+  },
+  "finalText": "I fixed all 5 nested ternaries without changing what the pages show. `tsc --noEmit` and `eslint` on the three files both pass with no output. I couldn't run Vortex Guide or Vortex Verify because neither tool is available in this session.\n\nThe trickiest one is the inbox list. Its four-way chain (loading skeleton / error / empty / list) is now four separate blocks, each guarded by a flag. The flags are built so that exactly one is true, in the same order the old ternary checked its conditions. `Boolean(...)` makes them real true/false values, so a falsy `nextCursor` or `error` can't end up rendered on the page.\n\nsrc/app/dashboard/academia/page.tsx: moved the inner `courses === 1 ? \"course is\" : ...` ternary into its own `coursesText` constant, which the template string now uses, so the ternaries are no longer nested.\nsrc/app/dashboard/inbox/page.tsx: replaced the nested subtitle ternary (line 275) with an `if/else` that sets `subtitle`, and replaced the list chain (lines 360 and 375) with the `showSkeleton`/`showError`/`showEmpty`/`showList` flags and four `{flag && (...)}` blocks.\nsrc/app/dashboard/notes/components/DocumentOutline.tsx: replaced the nested heading-level ternary with a `headingBadgeClass(level)` helper that uses `if` returns and gives back the same class strings."
+}

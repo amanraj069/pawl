@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S3358",
+  "batchId": "S3358-02",
+  "idempotencyKey": "typescript:S3358:a1707beaa664",
+  "runId": "night-2026-12-19T03-50-01-232Z",
+  "tirionSessionId": "sess_2e77c5f4efbd004b",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.255637,
+  "subscriptionCoveredUsd": 0.255637,
+  "vortex": {
+    "phase": "unavailable",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/notes/NoteEditor.tsx",
+      "src/app/dashboard/notes/extensions/CodeBlockComponent.tsx",
+      "src/app/dashboard/notes/extensions/ResizableImageComponent.tsx"
+    ],
+    "added": 57,
+    "removed": 39,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/var/folders/4w/fh473f7j62q7ds5px6kxdvfr0000gn/T/pawl-worktrees/S3358-02-590f327e",
+    "branch": "pawl/night-2026-12-19T03-50-01-232Z/S3358-02-590f327e",
+    "baseSha": "9da015bd46aba43487f6f54921955ea9aee7a0c3",
+    "kept": true
+  },
+  "finalText": "I fixed all 10 nested-ternary violations across the three files without changing behaviour. The type check (`npx --no-install tsc --noEmit`) and ESLint ran offline on the three files and reported nothing. Vortex Guide and Vortex Verify are not available in this session, so neither of them checked the change.\n\n- `src/app/dashboard/notes/NoteEditor.tsx`:\n  - **Line 333:** replaced the nested `itemType` ternary with a `let` typed `\"taskItem\" | \"listItem\" | null` and an `if`/`else if`.\n  - **Line 1189:** replaced the nested `current` font-size ternary with `let current: number` and an `if`/`else if`/`else`.\n  - **Line 1456:** moved the vertical-align button's three-way class choice into a `verticalAlignButtonClass` variable set by `if`/`else`. The template now uses that variable.\n  - **Line 1614:** moved the toolbar button's active/disabled/default class choice into a `buttonStateClass` variable set by `if`/`else` before `return`.\n- `src/app/dashboard/notes/extensions/CodeBlockComponent.tsx`:\n  - **Lines 423, 424, 426:** moved the dark-mode colour choices into three constants (`activeLangColor`, `inactiveLangColor`, `activeLangBackground`). The `color` and `background` styles are now single-level ternaries using them.\n- `src/app/dashboard/notes/extensions/ResizableImageComponent.tsx`:\n  - **Lines 123, 132, 133:** worked out `alignmentClass`, `marginLeft` and `marginRight` in one `if (isCentered)`/`else` block before `return`. The className and style now use those variables, so no ternary is nested."
+}

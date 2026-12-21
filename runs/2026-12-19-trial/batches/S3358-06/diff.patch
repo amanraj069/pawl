@@ -1,0 +1,141 @@
+diff --git a/src/app/dashboard/quizzes/PracticeQuizzesTab.tsx b/src/app/dashboard/quizzes/PracticeQuizzesTab.tsx
+index 20a4eba..68409f8 100644
+--- a/src/app/dashboard/quizzes/PracticeQuizzesTab.tsx
++++ b/src/app/dashboard/quizzes/PracticeQuizzesTab.tsx
+@@ -17,6 +17,14 @@ import { useNavigateTo } from "@/lib/useNavigateTo";
+  */
+ const PAGE_SIZE = 5;
+ 
++/** Chip colours for a quiz's difficulty */
++function difficultyClass(difficulty: PracticeQuiz["difficulty"]) {
++  if (difficulty === "god") return "bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800/40";
++  if (difficulty === "hard") return "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400";
++  if (difficulty === "medium") return "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400";
++  return "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400";
++}
++
+ export default function PracticeQuizzesTab({ searchTerm }: { searchTerm: string }) {
+   const [deletingQuizId, setDeletingQuizId] = useState<string | null>(null);
+   // Latest click wins: another button or link cancels this spinner (see useNavigateTo)
+@@ -218,12 +226,7 @@ export default function PracticeQuizzesTab({ searchTerm }: { searchTerm: string
+                     </div>
+                   </div>
+                   <div className="flex items-center gap-2 shrink-0">
+-                    <span className={`${chip} border border-transparent capitalize ${
+-                      quiz.difficulty === "god" ? "bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800/40" :
+-                      quiz.difficulty === "hard" ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400" :
+-                      quiz.difficulty === "medium" ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400" :
+-                      "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+-                    }`}>
++                    <span className={`${chip} border border-transparent capitalize ${difficultyClass(quiz.difficulty)}`}>
+                       {quiz.difficulty}
+                     </span>
+                   </div>
+diff --git a/src/app/dashboard/quizzes/practice/progress/page.tsx b/src/app/dashboard/quizzes/practice/progress/page.tsx
+index 4aeace7..36c5688 100644
+--- a/src/app/dashboard/quizzes/practice/progress/page.tsx
++++ b/src/app/dashboard/quizzes/practice/progress/page.tsx
+@@ -47,12 +47,25 @@ import { btnIcon, btnPrimary, card, cardPad, field, metaText, pageContainer, pag
+  */
+ 
+ /** The accuracy scale shared with the quiz page */
+-const tone = (pct: number) =>
+-  pct >= 70
+-    ? { bar: "bg-emerald-500", text: "text-emerald-600 dark:text-emerald-400" }
+-    : pct >= 40
+-      ? { bar: "bg-amber-500", text: "text-amber-600 dark:text-amber-400" }
+-      : { bar: "bg-red-500", text: "text-red-600 dark:text-red-400" };
++const tone = (pct: number) => {
++  if (pct >= 70) return { bar: "bg-emerald-500", text: "text-emerald-600 dark:text-emerald-400" };
++  if (pct >= 40) return { bar: "bg-amber-500", text: "text-amber-600 dark:text-amber-400" };
++  return { bar: "bg-red-500", text: "text-red-600 dark:text-red-400" };
++};
++
++/** Colour of the latest trial against the first: up, down or level */
++const trendText = (trend: number) => {
++  if (trend > 0) return "text-emerald-600 dark:text-emerald-400";
++  if (trend < 0) return "text-red-600 dark:text-red-400";
++  return "text-gray-700 dark:text-gray-300";
++};
++
++/** How the latest trial compares with the first, in words */
++const trendLabel = (trend: number) => {
++  if (trend > 0) return `${trend} points above`;
++  if (trend < 0) return `${-trend} points below`;
++  return "level with";
++};
+ 
+ const tooltipStyle = {
+   contentStyle: {
+@@ -414,9 +427,8 @@ export default function PracticeProgressPage() {
+                   </button>
+                 </div>
+ 
+-                {insightLoading ? (
+-                  <InsightSkeleton label={`Reading your ${selectedCategory} results`} />
+-                ) : insightData ? (
++                {insightLoading && <InsightSkeleton label={`Reading your ${selectedCategory} results`} />}
++                {!insightLoading && (insightData ? (
+                   // Laid out for what the server writes: five topics, and a summary sized to fill the
+                   // space beside them on a laptop. Phones get the short cut of the same summary.
+                   <div className="grid grid-cols-1 gap-7 xl:grid-cols-2 xl:gap-12">
+@@ -472,7 +484,7 @@ export default function PracticeProgressPage() {
+                   <p className="py-4 text-sm text-gray-500 dark:text-gray-400">
+                     Couldn&apos;t write insights for {selectedCategory} right now. Try the refresh button in a while.
+                   </p>
+-                )}
++                ))}
+               </section>
+ 
+               {/* Score per trial, with the numbers beside it */}
+@@ -637,15 +649,9 @@ export default function PracticeProgressPage() {
+                     <p className={`${metaText} mt-3`}>
+                       Your latest trial is{" "}
+                       <span
+-                        className={`font-medium ${
+-                          trend > 0
+-                            ? "text-emerald-600 dark:text-emerald-400"
+-                            : trend < 0
+-                              ? "text-red-600 dark:text-red-400"
+-                              : "text-gray-700 dark:text-gray-300"
+-                        }`}
++                        className={`font-medium ${trendText(trend)}`}
+                       >
+-                        {trend > 0 ? `${trend} points above` : trend < 0 ? `${-trend} points below` : "level with"}
++                        {trendLabel(trend)}
+                       </span>{" "}
+                       your first{selectedTopic === "All" ? " across these quizzes" : " on this quiz"}.
+                     </p>
+diff --git a/src/app/dashboard/quizzes/sessions/[quizId]/[sessionId]/page.tsx b/src/app/dashboard/quizzes/sessions/[quizId]/[sessionId]/page.tsx
+index dc8f11e..8f69d7e 100644
+--- a/src/app/dashboard/quizzes/sessions/[quizId]/[sessionId]/page.tsx
++++ b/src/app/dashboard/quizzes/sessions/[quizId]/[sessionId]/page.tsx
+@@ -118,11 +118,13 @@ export default function SessionDetailPage() {
+         minute: "2-digit",
+       })
+     : "";
+-  const durationStr = session.duration
+-    ? session.duration < 60
+-      ? `${session.duration}s`
+-      : `${Math.floor(session.duration / 60)}m ${session.duration % 60}s`
+-    : "—";
++  let durationStr = "—";
++  if (session.duration) {
++    durationStr =
++      session.duration < 60
++        ? `${session.duration}s`
++        : `${Math.floor(session.duration / 60)}m ${session.duration % 60}s`;
++  }
+   const when = endedDate ? `${formattedDate}, ${formattedTime}` : "";
+ 
+   // Each player as a row of the shared results list, in the server's order (best first)
+@@ -130,7 +132,8 @@ export default function SessionDetailPage() {
+     const total = session.totalQuestions || 1;
+     const marks: ResultMark[] = Array.from({ length: total }, (_, i) => {
+       const answer = entry.responses?.find((a) => a.questionId === session.questions[i]?.questionId);
+-      return answer ? (answer.isCorrect ? "right" : "wrong") : "none";
++      if (!answer) return "none";
++      return answer.isCorrect ? "right" : "wrong";
+     });
+     const answers = session.questions.map((q) => {
+       const a = entry.responses?.find((x) => x.questionId === q.questionId);
