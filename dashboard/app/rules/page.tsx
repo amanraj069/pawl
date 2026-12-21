@@ -1,92 +1,72 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Empty, LoadError } from "@/components/Empty";
-import { StateTag, type GlyphKind } from "@/components/Glyph";
-import { RatchetTrack } from "@/components/RatchetTrack";
-import { date, num } from "@/lib/format";
-import { loadSite, type RuleView } from "@/lib/site";
+import { StateTag } from "@/components/Glyph";
+import { LadderSummary } from "@/components/LadderSummary";
+import { num } from "@/lib/format";
+import { nextStep, PROMOTE_AFTER, stateKind, stateWord, violationsLine } from "@/lib/rules";
+import { loadSite, rulePath, type RuleView } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Rules" };
 
-const GROUPS: readonly { state: RuleView["state"]; title: string; kind: GlyphKind }[] = [
-  { state: "enforced", title: "Enforced", kind: "enforced" },
-  { state: "promoted", title: "Promoted", kind: "promoted" },
-  { state: "probation", title: "Probation", kind: "probation" },
-  { state: "demoted", title: "Demoted", kind: "demoted" },
-];
+const ORDER: Record<RuleView["state"], number> = { enforced: 0, promoted: 1, probation: 2, demoted: 3 };
 
-function Evidence({ rule }: { readonly rule: RuleView }) {
-  const last = rule.moves[0];
-  if (last === undefined) return <span className="quiet">No move recorded</span>;
-  const prs = last.evidence.prNumbers.map((p) => `#${String(p)}`).join(", ");
-  return (
-    <span>
-      {`Moved from ${last.from ?? "nothing"} to ${last.to} on ${date(last.at)} because ${last.reason}`}
-      {prs === "" ? null : <span className="quiet">{`. Target app PRs ${prs}`}</span>}
-      {last.evidence.promotionDecisionId === null ? null : <span className="quiet">{`. Omega decision ${last.evidence.promotionDecisionId}`}</span>}
-    </span>
-  );
-}
-
-function violationsLine(rule: RuleView): string {
-  const checked = rule.activation?.violationsOnMain;
-  if (rule.activation !== null && checked !== undefined && checked !== null) return `${num(checked)} when checked for switching on, ${rule.activation.night}`;
-  if (rule.planned === null) return "not counted yet";
-  return `${num(rule.planned.violations)} in ${num(rule.planned.files)} files when planned on ${date(rule.planned.at)}`;
-}
-
-function Rule({ rule, ladderUrl }: { readonly rule: RuleView; readonly ladderUrl: string }) {
-  return (
-    <article className="split ruled" aria-labelledby={`rule-${rule.rule}`}>
-      <div className="stack">
-        <div className="stack" style={{ gap: 4 }}>
-          <h3 className="section-title mono" id={`rule-${rule.rule}`}>{rule.rule}</h3>
-          {rule.name === null ? null : <span className="quiet">{rule.name}</span>}
-        </div>
-        <RatchetTrack rule={rule} />
-        <p>
-          <span className="label">Last move </span>
-          <Evidence rule={rule} />
-        </p>
-      </div>
-      <dl className="stack" style={{ margin: 0, gap: 12 }}>
-        <div>
-          <dt className="label">Impact</dt>
-          <dd style={{ margin: 0 }}>{rule.impact === null ? "not in a plan yet" : rule.impact.replace(":", ", ").toLowerCase()}</dd>
-        </div>
-        <div>
-          <dt className="label">Violations on main</dt>
-          <dd style={{ margin: 0 }} className="num">{violationsLine(rule)}</dd>
-        </div>
-        <div>
-          <dt className="label">Source</dt>
-          <dd style={{ margin: 0 }}><a href={ladderUrl}>ladder.json</a></dd>
-        </div>
-      </dl>
-    </article>
-  );
-}
 
 export default function Rules() {
   const loaded = loadSite();
   if (loaded.site === null) return <LoadError message={loaded.error} />;
-  const { rules, ladderUrl } = loaded.site;
+  const site = loaded.site;
+  const rules = [...site.rules].sort((a, b) => ORDER[a.state] - ORDER[b.state] || b.accepted - a.accepted || a.rule.localeCompare(b.rule));
+  const enforced = rules.filter((r) => r.state === "enforced").length;
   return (
     <>
       <header className="page-head">
         <span className="label">Rules</span>
-        <h1 className="page-title">{rules.length === 0 ? "No rule is on the ladder yet" : `${String(rules.length)} ${rules.length === 1 ? "rule" : "rules"} on the ladder`}</h1>
+        <h1 className="page-title">{rules.length === 0 ? "No rule is on the ladder yet" : `${num(rules.length)} ${rules.length === 1 ? "rule" : "rules"} on the ladder, ${num(enforced)} switched on for good`}</h1>
+        <p className="lede">
+          {`Every rule starts on probation. After ${String(PROMOTE_AFTER)} fixes you accepted, Omega's promotion kernel can promote it. A rule is enforced only when you merge its activation PR, and a rejected or reverted fix drops it below the track.`}
+        </p>
       </header>
-      {rules.length === 0 ? <Empty>A rule joins the ladder on probation the first night the planner picks it.</Empty> : null}
-      {GROUPS.map((g) => {
-        const inGroup = rules.filter((r) => r.state === g.state);
-        if (inGroup.length === 0) return null;
-        return (
-          <section key={g.state} className="stack" aria-label={g.title}>
-            <h2 className="section-title"><StateTag kind={g.kind}>{g.title}</StateTag></h2>
-            {inGroup.map((r) => <Rule key={r.rule} rule={r} ladderUrl={ladderUrl} />)}
+      {rules.length === 0 ? (
+        <Empty>A rule joins the ladder on probation the first night the planner picks it.</Empty>
+      ) : (
+        <>
+          <LadderSummary rules={rules} />
+          <section className="stack" aria-labelledby="all-rules">
+            <h2 className="section-title" id="all-rules">Each rule</h2>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Rule</th>
+                    <th scope="col">State</th>
+                    <th scope="col" className="right">Accepted</th>
+                    <th scope="col">Next step</th>
+                    <th scope="col">Violations when planned</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rules.map((r) => (
+                    <tr key={r.rule}>
+                      <td className="what">
+                        <Link className="mono" href={rulePath(r.rule)}>{r.rule}</Link>
+                        {r.name === null ? null : <span className="sub">{r.name}</span>}
+                      </td>
+                      <td><StateTag kind={stateKind(r.state)}>{stateWord(r.state)}</StateTag></td>
+                      <td className="right num">{`${num(r.accepted)} of ${num(r.reviewed)}`}</td>
+                      <td className="what">{nextStep(r)}</td>
+                      <td className="num">{violationsLine(r)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="label">
+              Source <a href={site.ladderUrl}>ladder.json</a>
+            </p>
           </section>
-        );
-      })}
+        </>
+      )}
     </>
   );
 }

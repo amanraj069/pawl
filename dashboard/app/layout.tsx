@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, IBM_Plex_Sans_Condensed } from "next/font/google";
 import { Nav } from "@/components/Nav";
+import { dateTime, ZONE_LABEL } from "@/lib/format";
+import { loadSite } from "@/lib/site";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -14,14 +16,16 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { readonly children: React.ReactNode }) {
+  const { site } = loadSite();
   return (
     <html lang="en" className={`${sans.variable} ${condensed.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>
+        <a className="skip" href="#main">Skip to content</a>
         <div className="shell">
-          <Nav />
+          <Nav builtAt={site === null ? null : `${dateTime(site.builtAt)} ${ZONE_LABEL}`} repoUrl={site === null ? null : `https://github.com/${site.repo}`} />
           <main className="main" id="main">{children}</main>
         </div>
       </body>

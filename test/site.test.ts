@@ -7,6 +7,7 @@ import { Ledger } from "../src/ledger.ts";
 import { buildReceipt, writeReceipt, type Receipt } from "../src/receipts.ts";
 import {
   blobUrl,
+  buildDecisions,
   buildSite,
   checkRow,
   crashesIn,
@@ -165,6 +166,25 @@ describe("buildSite", () => {
     const root = await repoRoot();
     const site = await buildSite(input(root));
     expect(site).toMatchObject({ nights: [], plugTest: null, problems: [], timeZone: "Asia/Kolkata", ladderUrl: "https://github.com/owner/pawl/blob/main/ladder.json" });
+  });
+});
+
+describe("decisions", () => {
+  it("lists every human decision newest first, with the night read from the receipt path", () => {
+    let ladder = ensureRule(emptyLadder(), "typescript:S1", new Date("2026-12-20T00:00:00.000Z"));
+    ladder = recordReview(ladder, "typescript:S1", { fix: "k1", batch: "S1-01", receipt: "runs/2026-12-20/receipts/S1-01.json", prNumber: 5, verdict: "accepted", source: "merge", decidedAt: "2026-12-20T03:00:00.000Z" }, new Date("2026-12-20T03:00:00.000Z"));
+    ladder = ensureRule(ladder, "typescript:S2", new Date("2026-12-20T00:00:00.000Z"));
+    ladder = recordReview(ladder, "typescript:S2", { fix: "k2", batch: "S2-01", receipt: "r", prNumber: null, verdict: "rejected", source: "checkbox", decidedAt: "2026-12-21T03:00:00.000Z" }, new Date("2026-12-21T03:00:00.000Z"));
+    expect(buildDecisions(ladder)).toEqual([
+      { rule: "typescript:S2", night: null, batch: "S2-01", prNumber: null, verdict: "rejected", source: "checkbox", decidedAt: "2026-12-21T03:00:00.000Z" },
+      { rule: "typescript:S1", night: "2026-12-20", batch: "S1-01", prNumber: 5, verdict: "accepted", source: "merge", decidedAt: "2026-12-20T03:00:00.000Z" },
+    ]);
+  });
+
+  it("puts the decisions into the site", async () => {
+    const root = await repoRoot();
+    const site = await buildSite(input(root));
+    expect(site.decisions).toEqual([{ rule: "typescript:S3358", night: null, batch: "S3358-01", prNumber: 54, verdict: "accepted", source: "merge", decidedAt: "2026-12-20T03:00:00.000Z" }]);
   });
 });
 

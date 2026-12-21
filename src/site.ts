@@ -14,6 +14,7 @@ import {
   type BatchView,
   type CheckCell,
   type CrashView,
+  type DecisionView,
   type LogEntryView,
   type NightNumbers,
   type NightView,
@@ -355,6 +356,19 @@ export function buildRules(ladder: Ladder, plans: readonly { night: string; plan
     .sort((a, b) => a.rule.localeCompare(b.rule));
 }
 
+/** The night a review's receipt belongs to, read from its path under runs/. */
+function nightOfReceipt(receipt: string): string | null {
+  return /(?:^|\/)runs\/([^/]+)\/receipts\//.exec(receipt)?.[1] ?? null;
+}
+
+export function buildDecisions(ladder: Ladder): DecisionView[] {
+  return Object.entries(ladder.rules)
+    .flatMap(([rule, entry]) =>
+      entry.reviews.map((r) => ({ rule, night: nightOfReceipt(r.receipt), batch: r.batch, prNumber: r.prNumber, verdict: r.verdict, source: r.source, decidedAt: r.decidedAt })),
+    )
+    .sort((a, b) => b.decidedAt.localeCompare(a.decidedAt) || a.batch.localeCompare(b.batch));
+}
+
 // The whole site
 
 async function readPlugTest(path: string): Promise<PlugTestResult | null> {
@@ -395,6 +409,7 @@ export async function buildSite(input: SiteInput): Promise<Site> {
     timeZone: TIME_ZONE,
     nights,
     rules: buildRules(ladder, await plansOf(input.runsDir, nights.map((n) => n.name)), nights),
+    decisions: buildDecisions(ladder),
     ladderUrl: blobUrl(input.repo, "ladder.json"),
     plugTest,
     plugTestUrl: blobUrl(input.repo, PLUG_TEST_FILE),

@@ -2,44 +2,78 @@ import Link from "next/link";
 import { Empty, LoadError, Problems } from "@/components/Empty";
 import { StateWord } from "@/components/Glyph";
 import { Stat } from "@/components/Stat";
-import { Timeline } from "@/components/Timeline";
-import { hoursMinutes, num, plural, usd } from "@/lib/format";
-import { latestNight, loadSite, nightLabel, type ActivationView, type BatchView, type NightView } from "@/lib/site";
+import { clock, date, hoursMinutes, num, plural, usd, ZONE_LABEL } from "@/lib/format";
+import { allBatches, latestNight, loadSite, nightLabel, totals, type Site, type Totals } from "@/lib/site";
 
-function FileCell({ files }: { readonly files: readonly string[] }) {
-  const [first, ...rest] = files;
-  if (first === undefined) return <span className="quiet">none</span>;
-  return (
-    <span>
-      <span className="mono" title={files.join("\n")}>{first.split("/").at(-1)}</span>
-      {rest.length === 0 ? null : <span className="quiet">{` and ${String(rest.length)} more`}</span>}
-    </span>
-  );
+function runsUrl(site: Site): string {
+  return `https://github.com/${site.repo}/tree/main/runs`;
 }
 
-function DecideTable({ night, fixes }: { readonly night: NightView; readonly fixes: readonly BatchView[] }) {
+/** The six steps every fix goes through, each with its count so far and where to see it. */
+function Steps({ site, t }: { readonly site: Site; readonly t: Totals }) {
+  const night = latestNight(site);
+  const example = allBatches(site).find((x) => x.batch.verdict === "accepted");
+  const enforced = site.rules.filter((r) => r.state === "enforced").length;
+  const promoted = site.rules.filter((r) => r.state === "promoted").length;
+  const steps = [
+    {
+      name: "Plan",
+      what: "A fresh SonarQube analysis of main ranks the rules by impact and by how much each fix would touch.",
+      count: plural(site.rules.length, "rule") + " picked so far",
+      proof: <Link href="/rules/">Rules</Link>,
+    },
+    {
+      name: "Fix",
+      what: "Tirion fixes one small batch of files for one rule in its own worktree. It never sees a token.",
+      count: plural(t.batches, "batch", "batches") + " run",
+      proof: night === null ? <span className="quiet">none yet</span> : <Link href={`/night/${night.name}/`}>Latest night</Link>,
+    },
+    {
+      name: "Prove",
+      what: "Six checks before any pull request: anti gaming, scope, build, tests, a fresh SonarQube analysis and the trajectory eval.",
+      count: `${num(t.accepted)} passed, ${num(t.refused)} refused with a reason`,
+      proof: example === undefined ? <span className="quiet">none yet</span> : <Link href={`/receipts/${example.night.name}/${example.batch.batch}/`}>{`Receipt ${example.batch.batch}`}</Link>,
+    },
+    {
+      name: "Open a draft PR",
+      what: "One draft PR per proved fix, carrying its idempotency key. The crew never pushes to main and never merges.",
+      count: plural(t.prsOpened, "draft PR") + " opened",
+      proof: <Link href="/settings/">Tool firewall</Link>,
+    },
+    {
+      name: "You decide",
+      what: "Merging a PR accepts the fix and closing it rejects it. A workflow writes each decision to ladder.json.",
+      count: `${num(t.merged)} accepted, ${num(t.rejected)} rejected`,
+      proof: <a href={site.ladderUrl}>ladder.json</a>,
+    },
+    {
+      name: "Switch the rule on",
+      what: "Once a rule has no violation left on main and the tests pass, Pawl opens an activation PR after 07:00. Only your merge enforces it.",
+      count: `${num(promoted)} promoted, ${num(enforced)} enforced`,
+      proof: <Link href="/rules/">Ratchet tracks</Link>,
+    },
+  ];
   return (
     <div className="table-wrap">
       <table>
         <thead>
           <tr>
-            <th scope="col">Rule</th>
-            <th scope="col">File</th>
-            <th scope="col" className="right">Diff</th>
-            <th scope="col" className="right">Review</th>
-            <th scope="col">Receipt</th>
-            <th scope="col">Target app PR</th>
+            <th scope="col"><span className="visually-hidden">Step number</span></th>
+            <th scope="col">Step</th>
+            <th scope="col">So far</th>
+            <th scope="col">See it</th>
           </tr>
         </thead>
         <tbody>
-          {fixes.map((b) => (
-            <tr key={b.batch}>
-              <td className="mono">{b.rule}</td>
-              <td><FileCell files={b.files} /></td>
-              <td className="right num" title={b.diff === null ? undefined : `${String(b.diff.added)} added, ${String(b.diff.removed)} removed`}>{b.diff === null ? "" : `${String(b.diff.added + b.diff.removed)} lines`}</td>
-              <td className="right num">{b.reviewMinutes === null ? "" : `${String(b.reviewMinutes)} min`}</td>
-              <td><Link href={`/receipts/${night.name}/${b.batch}/`}>{b.batch}</Link></td>
-              <td className="num">{b.prNumber === null ? <span className="quiet">not opened</span> : `#${String(b.prNumber)}`}</td>
+          {steps.map((s, i) => (
+            <tr key={s.name}>
+              <td className="step-no num">{i + 1}</td>
+              <td className="what">
+                <strong>{s.name}</strong>
+                <span className="sub">{s.what}</span>
+              </td>
+              <td>{s.count}</td>
+              <td>{s.proof}</td>
             </tr>
           ))}
         </tbody>
@@ -48,141 +82,179 @@ function DecideTable({ night, fixes }: { readonly night: NightView; readonly fix
   );
 }
 
-function Activation({ items }: { readonly items: readonly ActivationView[] }) {
-  if (items.length === 0) return <Empty>No rule is ready to switch on yet. A rule is asked about once it has no open violations left on main.</Empty>;
+function Runs({ site }: { readonly site: Site }) {
   return (
-    <ul className="stack" style={{ margin: 0, paddingLeft: 16 }}>
-      {items.map((a) =>
-        a.ready && a.prNumber !== null ? (
-          <li key={a.rule}>
-            <StateWord kind="promoted">Ready</StateWord>{" "}
-            <span className="mono">{a.rule}</span> has no open violation on main. Merge target app PR #{a.prNumber} to turn <span className="mono">{a.eslintRule ?? a.rule}</span> on as an error.
-          </li>
-        ) : (
-          <li key={a.rule}>
-            <StateWord kind="pending">Not ready</StateWord> <span className="mono">{a.rule}</span>: {a.reason ?? "no reason recorded"}
-          </li>
-        ),
-      )}
-    </ul>
+    <div className="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Run</th>
+            <th scope="col">Window</th>
+            <th scope="col" className="right">Batches</th>
+            <th scope="col" className="right">Accepted</th>
+            <th scope="col" className="right">Refused</th>
+            <th scope="col" className="right">Cost</th>
+            <th scope="col" className="right">Unattended</th>
+            <th scope="col">Log chain</th>
+          </tr>
+        </thead>
+        <tbody>
+          {site.nights.map((n) => (
+            <tr key={n.name}>
+              <td><Link href={`/night/${n.name}/`}>{nightLabel(n)}</Link></td>
+              <td className="num">{`${date(n.openedAt)}, ${clock(n.openedAt)} to ${clock(n.closedAt)}`}</td>
+              <td className="right num">{num(n.batches.length)}</td>
+              <td className="right num">{num(n.numbers.accepted)}</td>
+              <td className="right num">{num(n.numbers.refused)}</td>
+              <td className="right num">{usd(n.numbers.costUsd)}</td>
+              <td className="right num">{hoursMinutes(n.unattendedMs)}</td>
+              <td>{n.chain.ok ? <StateWord kind="accepted">Verified</StateWord> : <StateWord kind="refused">Broken</StateWord>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="label" style={{ paddingTop: 8 }}>{`Times in ${ZONE_LABEL}`}</p>
+    </div>
   );
 }
 
-function Refusals({ night }: { readonly night: NightView }) {
-  const refused = night.batches.filter((b) => b.verdict === "refused");
+function budgetLine(safetyFile: string): string {
+  const night = /maxRunUsdPerNight:\s*([\d.]+)/.exec(safetyFile)?.[1];
+  const rule = /maxRunUsdPerRule:\s*([\d.]+)/.exec(safetyFile)?.[1];
+  if (night === undefined || rule === undefined) return "Budgets are in the safety file";
+  return `At most $${night} a night and $${rule} a rule, enforced by Omega budgets`;
+}
+
+/** Each claim Pawl makes, the evidence for it, and the page where anyone can check it. */
+function Claims({ site, t }: { readonly site: Site; readonly t: Totals }) {
+  const refused = allBatches(site).find((x) => x.batch.verdict === "refused");
+  const accepted = allBatches(site).find((x) => x.batch.verdict === "accepted");
+  const plug = site.plugTest;
+  const kills = plug === null ? 0 : plug.runs.reduce((a, r) => a + r.rounds.filter((x) => x.killed).length, 0);
+  const evals = site.settings.evals;
+  const claims = [
+    {
+      claim: "It works through the night with nobody watching",
+      evidence: `${hoursMinutes(t.unattendedMs)} unattended across ${plural(t.runs, "run")}, ${plural(t.humanInputs, "human input event")}`,
+      where: <Link href="/log/">Log</Link>,
+    },
+    {
+      claim: "Its log cannot be edited after the fact",
+      evidence: `${num(t.chainsVerified)} of ${num(t.runs)} hash chains verify, ${num(t.chainEntries)} entries`,
+      where: <Link href="/log/">Log</Link>,
+    },
+    {
+      claim: "It survives being killed mid run",
+      evidence: plug === null ? "Not run yet" : `${num(plug.cleanRuns)} of ${num(plug.runsAsked)} clean runs after ${num(kills)} kills with SIGKILL`,
+      where: <Link href="/plug-test/">Plug test</Link>,
+    },
+    {
+      claim: "Every fix is proved before a person sees it",
+      evidence: "Each receipt names its six checks, both SonarQube analyses, the Tirion session and the cost",
+      where: accepted === undefined ? <span className="quiet">none yet</span> : <Link href={`/receipts/${accepted.night.name}/${accepted.batch.batch}/`}>{`Receipt ${accepted.batch.batch}`}</Link>,
+    },
+    {
+      claim: "It refuses instead of guessing",
+      evidence: `${plural(t.refused, "refusal")}, each with its reason in the receipt and the morning report`,
+      where: refused === undefined ? <span className="quiet">none yet</span> : <Link href={`/receipts/${refused.night.name}/${refused.batch.batch}/`}>{`Receipt ${refused.batch.batch}`}</Link>,
+    },
+    {
+      claim: "It cannot merge, push to main or switch a rule on by itself",
+      evidence: "Default deny tool firewall. Activation PRs and SonarQube profile writes are allowed only after 07:00",
+      where: <Link href="/settings/">Safety file</Link>,
+    },
+    {
+      claim: "The bar for a good fix was set before it was needed",
+      evidence: evals === null ? "Eval thresholds are not written yet" : `Eval thresholds written on ${evals.setOn} and never changed during a run`,
+      where: <Link href="/settings/">Safety file</Link>,
+    },
+    {
+      claim: "Spend is capped",
+      evidence: `${budgetLine(site.settings.safetyFile)}. ${usd(t.costUsd)} spent so far`,
+      where: <a href={runsUrl(site)}>Receipts in runs/</a>,
+    },
+  ];
   return (
-    <section className="stack ruled" aria-labelledby="refusals">
-      <h2 className="section-title" id="refusals">{`Refusals (${String(refused.length)})`}</h2>
-      {refused.length === 0 ? (
-        <Empty>No refusals this night.</Empty>
-      ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Batch</th>
-                <th scope="col">Rule</th>
-                <th scope="col">Reason</th>
-              </tr>
-            </thead>
-            <tbody>
-              {refused.map((b) => (
-                <tr key={b.batch}>
-                  <td><Link href={`/receipts/${night.name}/${b.batch}/`}>{b.batch}</Link></td>
-                  <td className="mono">{b.rule}</td>
-                  <td>{b.reason ?? "no reason recorded"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
+    <div className="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Claim</th>
+            <th scope="col">Evidence</th>
+            <th scope="col">Check it</th>
+          </tr>
+        </thead>
+        <tbody>
+          {claims.map((c) => (
+            <tr key={c.claim}>
+              <td className="what"><strong>{c.claim}</strong></td>
+              <td className="what">{c.evidence}</td>
+              <td>{c.where}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
-function Quality({ night }: { readonly night: NightView }) {
-  return (
-    <section className="stack ruled" aria-labelledby="quality">
-      <h2 className="section-title" id="quality">Agent quality</h2>
-      <p>Vortex: {night.vortex}</p>
-      {night.trajectory.length === 0 ? (
-        <Empty>Trajectory scores: none recorded this night. They start once the eval thresholds are written down.</Empty>
-      ) : (
-        <ul style={{ margin: 0, paddingLeft: 16 }}>
-          {night.trajectory.map((t) => <li key={t.rule}><span className="mono">{t.rule}</span>: average trajectory score {t.mean} over {plural(t.runs, "run")}</li>)}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function Rail({ night, ladderUrl }: { readonly night: NightView; readonly ladderUrl: string }) {
-  const n = night.numbers;
-  return (
-    <aside className="stats" aria-label="The night in numbers">
-      <Stat value={num(n.removed)} label="violations removed, pending your merge" source="Receipts with the fresh analysis" href={night.receiptsUrl} />
-      <Stat value={num(n.promoted)} label={`rules promoted, ${String(n.demoted)} demoted`} source="ladder.json" href={ladderUrl} />
-      <Stat value={usd(n.perFixUsd)} label={`per verified fix, ${usd(n.costUsd)} in total`} source="Cost in each receipt" href={night.receiptsUrl} />
-      <Stat value={hoursMinutes(night.unattendedMs)} label={`unattended, ${plural(night.humanInputs, "human input event")}`} source="Hash chained log" href={night.ledgerUrl} />
-      <div className="stack" style={{ gap: 8 }}>
-        <span className="label">{`Limits hit (${String(night.limits.length)})`}</span>
-        {night.limits.length === 0 ? <span className="quiet">None</span> : night.limits.map((l) => <span key={l}>{l}</span>)}
-      </div>
-    </aside>
-  );
-}
-
-export default function Morning() {
+export default function Overview() {
   const loaded = loadSite();
   if (loaded.site === null) return <LoadError message={loaded.error} />;
-  const night = latestNight(loaded.site);
-  if (night === null) {
-    return (
-      <div className="stack">
-        <span className="label">Morning</span>
-        <h1 className="page-title">No night has run yet</h1>
-        <Empty>The first morning report appears here after the first night closes at 07:00 IST.</Empty>
-        <Problems problems={loaded.site.problems} />
-      </div>
-    );
-  }
-  const fixes = night.batches.filter((b) => b.verdict === "accepted");
+  const site = loaded.site;
+  const t = totals(site);
+  const night = latestNight(site);
+  const enforced = site.rules.filter((r) => r.state === "enforced").length;
+  const title =
+    t.runs === 0
+      ? "No night has run yet"
+      : `${plural(t.accepted, "fix", "fixes")} proved across ${plural(t.runs, "run")}, ${num(t.merged)} merged by a person, ${plural(enforced, "rule")} switched on for good`;
   return (
     <>
       <header className="page-head">
-        <span className="label">{nightLabel(night)}</span>
-        <h1 className="page-title">{night.verdict}</h1>
+        <span className="label">{t.firstNight === null ? "Overview" : `Overview since ${date(t.firstNight.openedAt)}`}</span>
+        <h1 className="page-title">{title}</h1>
+        <p className="lede">
+          Pawl is an overnight crew of agents on Omega that makes the target app stricter one SonarQube rule at a time. Tirion writes each fix, Pawl proves it before anyone sees it, and a person decides every morning. A rule is switched on for good only when a person merges its activation PR, so code quality only moves forward.
+        </p>
       </header>
-      <Problems problems={loaded.site.problems} />
-      <div className="split">
-        <div className="stack-lg">
-          <section className="stack" aria-labelledby="decide">
-            <h2 className="section-title" id="decide">{`Decide, about ${plural(night.numbers.reviewMinutes, "minute")}`}</h2>
-            {fixes.length === 0 ? (
-              <Empty>Nothing to review from this night.</Empty>
-            ) : (
-              <>
-                <p className="quiet">Tick the fixes you accept in the morning report. Merging or closing a draft PR counts the same way.</p>
-                <DecideTable night={night} fixes={fixes} />
-              </>
-            )}
-          </section>
-          <section className="stack" aria-labelledby="activation">
-            <h2 className="section-title" id="activation">Switch a rule on</h2>
-            <Activation items={night.activations} />
-            <div>
-              <a className="button primary" href={night.reportUrl}>Open morning report</a>
-            </div>
-          </section>
+      <Problems problems={site.problems} />
+      {night === null ? (
+        <Empty>The first morning report appears here after the first night closes at 07:00 IST.</Empty>
+      ) : (
+        <div className="split">
+          <div className="stack-lg">
+            <section className="stack" aria-labelledby="latest">
+              <h2 className="section-title" id="latest">The latest morning</h2>
+              <p>{night.verdict}</p>
+              <div className="row">
+                <a className="button primary" href={night.reportUrl}>Open morning report</a>
+                <Link className="button" href="/morning/">Review on the dashboard</Link>
+              </div>
+            </section>
+            <section className="stack" aria-labelledby="how">
+              <h2 className="section-title" id="how">How a fix earns its way in</h2>
+              <Steps site={site} t={t} />
+            </section>
+          </div>
+          <aside className="stats" aria-label="Every run in numbers">
+            <Stat value={num(t.accepted)} label={`fixes proved, ${num(t.refused)} refused with a reason`} source="Receipts in runs/" href={runsUrl(site)} />
+            <Stat value={num(t.merged)} label={`accepted by a person, ${num(t.rejected)} rejected`} source="Decisions in ladder.json" href={site.ladderUrl} />
+            <Stat value={usd(t.costUsd)} label={`in total, ${usd(t.accepted === 0 ? null : t.costUsd / t.accepted)} per proved fix`} source="Cost in each receipt" href={runsUrl(site)} />
+            <Stat value={hoursMinutes(t.unattendedMs)} label={`unattended, ${plural(t.humanInputs, "human input event")}`} source="Hash chained logs" href="/log/" />
+          </aside>
         </div>
-        <Rail night={night} ladderUrl={loaded.site.ladderUrl} />
-      </div>
-      <Refusals night={night} />
-      <Quality night={night} />
-      <section className="stack ruled" aria-labelledby="timeline">
-        <h2 className="section-title" id="timeline">Timeline</h2>
-        <Timeline night={night} />
+      )}
+      {t.runs === 0 ? null : (
+        <section className="stack ruled" aria-labelledby="runs">
+          <h2 className="section-title" id="runs">{`Every run (${num(t.runs)})`}</h2>
+          <Runs site={site} />
+        </section>
+      )}
+      <section className="stack ruled" aria-labelledby="claims">
+        <h2 className="section-title" id="claims">Check each claim yourself</h2>
+        <p className="quiet">Every number on this dashboard is read from runs/, ladder.json and the safety file in the repo, and the dashboard is rebuilt after every night.</p>
+        <Claims site={site} t={t} />
       </section>
     </>
   );
