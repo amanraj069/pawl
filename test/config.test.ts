@@ -38,7 +38,10 @@ describe("loadConfig", () => {
     expect(config.toolFirewall.morningOnly).toEqual(["github.activationPr.create", "sonar.profile.write", "notify.phone"]);
     expect(config.budget).toEqual({ maxRunUsdPerNight: 8, maxRunUsdPerRule: 2 });
     expect(config.pauseLabel).toBe("pawl-pause");
-    expect(config.evals).toBeUndefined();
+    expect(config.evals).toEqual({
+      setOn: "2026-12-21",
+      thresholds: { minScore: 0.8, maxFilesOutsideScope: 0, maxDiffLinesPerViolation: 50, maxRetries: 2, maxDeniedCalls: 1 },
+    });
   });
 
   it("names the file in the error when it is invalid", async () => {
