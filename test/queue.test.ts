@@ -141,6 +141,17 @@ describe("BatchQueue", () => {
     expect(again?.attempts).toBe(1);
   });
 
+  it("puts back every batch a stopped crew left leased, without waiting out the lease", () => {
+    const queue = new BatchQueue();
+    queue.enqueue([job("S1-01"), job("S1-02")]);
+    expect(queue.lease("killed-crew")?.job.batchId).toBe("S1-01");
+    expect(queue.recoverAbandoned()).toBe(1);
+    expect(queue.recoverAbandoned()).toBe(0);
+    const again = queue.lease("restarted-crew");
+    expect(again?.job.batchId).toBe("S1-01");
+    expect(again?.attempts).toBe(1);
+  });
+
   it("keeps a renewed lease alive", () => {
     let now = 1_000;
     const queue = new BatchQueue({ now: () => now, leaseMs: 500 });
