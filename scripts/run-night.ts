@@ -517,7 +517,9 @@ async function prStep(ctx: Context): Promise<OpenPrResult[]> {
   const ladder = await loadLadder(ctx.ladderPath);
   const results: OpenPrResult[] = [];
   for (const receipt of await readReceipts(ctx.nightDir)) {
-    if (receipt.verdict !== "accepted") continue;
+    // A receipt with a PR number is done. Asking again would reopen a fix someone closed on purpose.
+    // A crash between opening the PR and saving its number still recovers, through the key on the open PR.
+    if (receipt.verdict !== "accepted" || receipt.prNumber !== null) continue;
     const changes = await readChanges(ctx, receipt.batch);
     const result = await openBatchPr({
       client: ctx.github,
@@ -531,7 +533,7 @@ async function prStep(ctx: Context): Promise<OpenPrResult[]> {
       firewall: ctx.firewall,
       ledger: ctx.ledger,
     });
-    if (receipt.prNumber !== result.pr.number) await writeReceipt(ctx.nightDir, { ...receipt, prNumber: result.pr.number }, ctx.scrub);
+    await writeReceipt(ctx.nightDir, { ...receipt, prNumber: result.pr.number }, ctx.scrub);
     ctx.io.out(`${receipt.batch}: target app PR #${result.pr.number} ${result.status === "created" ? "opened" : "already open, none made"}`);
     results.push(result);
   }

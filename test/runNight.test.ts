@@ -232,8 +232,21 @@ describe("run-night", () => {
     expect(await main(["--night", s.night, "--prs-only"], s.io())).toBe(0);
     expect(s.gh.pulls).toHaveLength(3);
     expect(s.gh.calls.filter((c) => c.method !== "GET")).toHaveLength(writes);
-    expect(s.lines.filter((l) => l.includes("already open, none made"))).toHaveLength(6);
+    // Every receipt already has its PR number, so the step asks GitHub nothing and prints nothing per batch.
+    expect(s.lines.filter((l) => l.includes("target app PR"))).toHaveLength(0);
     expect(s.lines.at(-1)).toBe("3 receipts, 3 accepted, 3 PRs open");
+  });
+
+  it("never reopens a fix someone closed", async () => {
+    const s = await setup();
+    await main(["--night", s.night, "--plan", join(s.dir, "plan.json")], s.io());
+    // A reviewer closes the first crew PR, so it no longer shows among the open ones.
+    const closed = s.gh.pulls.shift();
+    expect(closed).toBeDefined();
+    s.gh.pullStates.set(closed?.number ?? 0, { state: "closed", merged_at: null, closed_at: "2026-12-20T03:00:00.000Z" });
+    expect(await main(["--night", s.night, "--prs-only"], s.io())).toBe(0);
+    expect(s.gh.pulls).toHaveLength(2);
+    expect(s.gh.pulls.some((p) => p.head === closed?.head)).toBe(false);
   });
 
   it("writes a refusal receipt with its reason, logs it, and opens no PR for it", async () => {
