@@ -69,6 +69,8 @@ export interface SonarSource {
   qualityGate(project: string, branch?: string): Promise<GateStatus>;
   measureHistory(project: string, metrics: readonly string[]): Promise<MeasurePoint[]>;
   analysisTask(taskId: string): Promise<AnalysisTask>;
+  /** The server's status, UP once it can answer. Sources without one are taken as up. */
+  status?(): Promise<string>;
   close?(): Promise<void>;
 }
 
@@ -185,6 +187,7 @@ function parseWith<T>(schema: z.ZodType<T>, data: unknown, source: string, what:
 
 const profilesSchema = z.looseObject({ profiles: z.array(z.looseObject({ key: z.string(), name: z.string() })) });
 const createdProfileSchema = z.looseObject({ profile: z.looseObject({ key: z.string() }) });
+const statusSchema = z.looseObject({ status: z.string() });
 const ruleKeysSchema = z.looseObject({ total: z.number(), rules: z.array(z.looseObject({ key: z.string() })) });
 
 export interface WebApiOptions {
@@ -288,6 +291,10 @@ export class WebApiSource implements SonarSource {
     const raw = await this.get("/api/measures/search_history", { component: project, metrics: metrics.join(","), ps: "1000" }, "measure history");
     const data = parseWith(historySchema, raw, this.name, "measure history");
     return data.measures.flatMap((m) => m.history.map((h) => ({ metric: m.metric, date: h.date, value: h.value === undefined ? null : Number(h.value) })));
+  }
+
+  async status(): Promise<string> {
+    return parseWith(statusSchema, await this.get("/api/system/status", {}, "status"), this.name, "status").status;
   }
 
   async analysisTask(taskId: string): Promise<AnalysisTask> {

@@ -181,6 +181,12 @@ describe("WebApiSource", () => {
     await expect(source.analysisTask("t2")).resolves.toEqual({ id: "t2", status: "FAILED", analysisId: null, error: "boom" });
   });
 
+  it("reads the server status", async () => {
+    const { source, calls } = webApi(() => ({ body: { id: "x", version: "25.1", status: "STARTING" } }));
+    await expect(source.status()).resolves.toBe("STARTING");
+    expect(calls[0]?.url.pathname).toBe("/api/system/status");
+  });
+
   it("reports HTTP errors without the token", async () => {
     const { source } = webApi(() => ({ status: 401, body: `token ${TOKEN} is not valid` }));
     const error = await rejectionOf(source.getRule("typescript:S1"));

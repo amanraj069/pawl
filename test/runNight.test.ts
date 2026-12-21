@@ -43,7 +43,7 @@ const ENV = {
   SONAR_LOCAL_VERIFY_PROJECT_KEY: "verify",
 };
 
-function localSonar(): SonarSource & { closed: boolean } {
+function localSonar(status?: () => Promise<string>): SonarSource & { closed: boolean } {
   const fail = (): Promise<never> => Promise.reject(new Error("not used"));
   const issues: SonarIssue[] = ["a", "b", "c"].map((f) => ({ key: f, rule: RULE, file: `src/${f}.tsx`, line: 1, message: "m", status: "OPEN" }));
   const source = {
@@ -54,12 +54,29 @@ function localSonar(): SonarSource & { closed: boolean } {
     qualityGate: fail,
     measureHistory: fail,
     analysisTask: fail,
+    ...(status === undefined ? {} : { status }),
     close: () => {
       source.closed = true;
       return Promise.resolve();
     },
   };
   return source;
+}
+
+/** A clock that moves only when the crew sleeps. */
+function fakeClock(startIso: string): { now: () => Date; sleep: (ms: number) => Promise<void>; slept: number[]; at: () => number } {
+  let clock = Date.parse(startIso);
+  const slept: number[] = [];
+  return {
+    now: () => new Date(clock),
+    sleep: (ms) => {
+      slept.push(ms);
+      clock += ms;
+      return Promise.resolve();
+    },
+    slept,
+    at: () => clock,
+  };
 }
 
 interface Setup {
@@ -508,6 +525,64 @@ describe("run-night", () => {
     expect(r?.verdict).toBe("accepted");
     expect(r?.trajectoryScore).toBe(1);
     expect(r?.checks.at(-1)).toMatchObject({ name: "trajectory", status: "skipped" });
+  });
+
+  it("stops before the window, while someone is still there, when the local SonarQube is down", async () => {
+    const s = await setup();
+    let planned = false;
+    const plan: NightIo["plan"] = () => {
+      planned = true;
+      return Promise.resolve();
+    };
+    const local = localSonar(() => Promise.reject(new Error("local SonarQube: status failed: fetch failed")));
+    const io = s.io({ now: () => new Date("2026-12-19T17:00:00.000Z"), plan, local });
+    expect(await main(["--scheduled", "--runs", join(s.dir, "runs")], io)).toBe(1);
+    expect(s.lines).toContain("The local SonarQube is not up (local SonarQube: status failed: fetch failed). Start it, then start the night again");
+    expect(planned).toBe(false);
+    expect(local.closed).toBe(true);
+    const ledger = await new Ledger(join(s.dir, "runs", "2026-12-20", "ledger.json")).entries();
+    expect(ledger.at(-1)?.authorization.action).toBe("run.failed");
+  });
+
+  it("waits inside the window for the local SonarQube, then runs the night", async () => {
+    const s = await setup();
+    const { now, sleep } = fakeClock("2026-12-19T17:30:00.000Z"); // 23:00 IST
+    // Down for the first check, starting for the next one, then up.
+    const answers: (() => Promise<string>)[] = [() => Promise.reject(new Error("fetch failed")), () => Promise.resolve("STARTING")];
+    const status = (): Promise<string> => (answers.shift() ?? (() => Promise.resolve("UP")))();
+    const plan: NightIo["plan"] = async (nightDir) => {
+      await mkdir(join(nightDir, ".state"), { recursive: true });
+      await writeFile(join(nightDir, ".state", "plan.json"), JSON.stringify(PLAN));
+    };
+    const io = s.io({ now, sleep, plan, local: localSonar(status), reportGithub: new GitHubClient({ token: TOKEN, repo: REPO, fetch: s.gh.fetch }) });
+    expect(await main(["--scheduled", "--runs", join(s.dir, "runs")], io)).toBe(0);
+    expect(s.lines).toContain("The local SonarQube is not up (fetch failed), so the crew waits for it");
+    expect(s.lines).toContain("The local SonarQube is up again, so the night goes on");
+    const night = join(s.dir, "runs", "2026-12-20");
+    expect(await readReceipts(night)).toHaveLength(3);
+    const checks = (await new Ledger(join(night, "ledger.json")).entries()).filter((e) => e.authorization.metadata?.step === "sonar check");
+    expect(checks.map((e) => e.authorization.metadata?.outcome)).toEqual(["waiting", "up"]);
+  });
+
+  it("still writes the morning report, with the reason, when the local SonarQube stays down all night", async () => {
+    const s = await setup();
+    const { now, sleep, slept, at } = fakeClock("2026-12-19T17:30:00.000Z"); // 23:00 IST
+    let planned = false;
+    const plan: NightIo["plan"] = () => {
+      planned = true;
+      return Promise.resolve();
+    };
+    const local = localSonar(() => Promise.resolve("STARTING"));
+    const io = s.io({ now, sleep, plan, local, reportGithub: new GitHubClient({ token: TOKEN, repo: REPO, fetch: s.gh.fetch }) });
+    expect(await main(["--scheduled", "--runs", join(s.dir, "runs")], io)).toBe(0);
+    expect(planned).toBe(false);
+    expect(Math.max(...slept)).toBeLessThanOrEqual(60_000);
+    expect(at()).toBe(Date.parse("2026-12-20T01:30:00.000Z"));
+    const night = join(s.dir, "runs", "2026-12-20");
+    expect(await readReceipts(night)).toHaveLength(0);
+    const report = await readFile(join(night, "morning-report.md"), "utf8");
+    expect(report).toContain("the local SonarQube was down from 2026-12-19T17:30:00.000Z until the window closed (it says STARTING)");
+    expect(s.gh.issues).toHaveLength(1);
   });
 
   it("resumes inside the window with the plan it already made", async () => {
