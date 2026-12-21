@@ -186,7 +186,7 @@ function realVerify(ctx: Context): NonNullable<NightIo["verify"]> {
         fixDir: solve.worktree.dir,
         config,
         runId: `${ctx.runId}:${job.batchId}`,
-        firewall: ctx.firewall,
+        firewall: ctx.firewall.as("verifier"),
         ledger: ctx.ledger,
         checkpointFile: join(rawDir(ctx, job.batchId), "checks.json"),
         ports: defaultPorts({
@@ -324,7 +324,7 @@ async function enforcementStep(ctx: Context): Promise<void> {
     for (const line of sync.changes) ctx.io.out(line);
     const enforced = Object.entries(sync.ladder.rules).filter(([, e]) => e.state === "enforced").map(([rule]) => rule);
     if (enforced.length === 0 && sync.changes.length === 0) return;
-    const decision = ctx.firewall.check(PROFILE_TOOL, { rules: enforced.length });
+    const decision = ctx.firewall.as("keeper").check(PROFILE_TOOL, { rules: enforced.length });
     await ctx.ledger.recordDecision(decision);
     if (decision.decision !== "allow") return;
     const done = await syncProfile(ctx.io.profiles ?? localProfiles(ctx), enforced);
@@ -364,7 +364,7 @@ async function activationStep(ctx: Context): Promise<void> {
     const mergedFixes = mergedFixesByRule(await ctx.github.mergedPulls());
     const rules = candidates.filter((r) => mergedFixes.has(r));
     if (rules.length === 0) return;
-    const decision = ctx.firewall.check("scan.local", { step: "activation" });
+    const decision = ctx.firewall.as("keeper").check("scan.local", { step: "activation" });
     await ctx.ledger.recordDecision(decision);
     if (decision.decision !== "allow") return;
     const enforced = enforcedRulesIn((await ctx.github.readFile(ESLINT_CONFIG)) ?? "");
@@ -384,7 +384,7 @@ async function activationPrStep(ctx: Context): Promise<void> {
   for (const proof of await readProofs<ActivationProof>(join(ctx.state, ACTIVATION_DIR))) {
     if (!proof.ready || shown.get(proof.rule)?.prNumber != null) continue;
     try {
-      const opened = await openActivationPr({ client: ctx.github, proof, ruleName: proof.eslintRule ?? proof.rule, baseBranch: BASE_BRANCH, firewall: ctx.firewall, ledger: ctx.ledger });
+      const opened = await openActivationPr({ client: ctx.github, proof, ruleName: proof.eslintRule ?? proof.rule, baseBranch: BASE_BRANCH, firewall: ctx.firewall.as("keeper"), ledger: ctx.ledger });
       await writeProof(ctx, proof, opened.pr.number);
       ctx.io.out(`${proof.rule}: target app activation PR #${opened.pr.number} ${opened.status === "created" ? "opened" : "already open"}`);
     } catch (error) {
@@ -471,7 +471,7 @@ async function solveFresh(ctx: Context, job: BatchJob, outDir: string): Promise<
     outDir,
     ...(vortex === undefined ? {} : { vortex }),
     env: ctx.io.env,
-    firewall: ctx.firewall,
+    firewall: ctx.firewall.as("solver"),
     ledger: ctx.ledger,
     keepWorktree: true,
   });
@@ -533,7 +533,7 @@ async function prStep(ctx: Context): Promise<OpenPrResult[]> {
       baseSha: changes.baseSha,
       baseBranch: BASE_BRANCH,
       trust: trustFor(stateOf(ladder, receipt.rule)),
-      firewall: ctx.firewall,
+      firewall: ctx.firewall.as("reporter"),
       ledger: ctx.ledger,
     });
     await writeReceipt(ctx.nightDir, { ...receipt, prNumber: result.pr.number }, ctx.scrub);
@@ -714,7 +714,7 @@ async function report(ctx: Context, window: NightWindow, lastStart: WindowSummar
     client,
     night: window.name,
     report: clean,
-    firewall: ctx.firewall,
+    firewall: ctx.firewall.as("reporter"),
     recordDecision: (d) => ctx.ledger.recordDecision(d),
   });
   ctx.io.out(`Morning report ${published.status}: ${published.url}`);
@@ -723,7 +723,7 @@ async function report(ctx: Context, window: NightWindow, lastStart: WindowSummar
   const sent = await sendPhoneSummary({
     settings: phoneFromEnv(ctx.io.env),
     text: phone,
-    firewall: ctx.firewall,
+    firewall: ctx.firewall.as("reporter"),
     recordDecision: (d) => ctx.ledger.recordDecision(d),
     ...(ctx.io.phoneFetch === undefined ? {} : { fetch: ctx.io.phoneFetch }),
   });
@@ -764,7 +764,7 @@ function realRefresh(ctx: Context): () => Promise<Refreshed> {
 
 /** Analyses main again before planning, so the plan never holds violations that merged fixes removed. */
 async function refreshCandidates(ctx: Context): Promise<void> {
-  const decision = ctx.firewall.check("scan.local", { step: "refresh" });
+  const decision = ctx.firewall.as("planner").check("scan.local", { step: "refresh" });
   await ctx.ledger.recordDecision(decision);
   if (decision.decision !== "allow") return;
   try {
