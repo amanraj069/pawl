@@ -28,7 +28,7 @@ RUN if [ "$WITH_CLAUDE_CODE" = "true" ]; then \
 
 WORKDIR /app
 COPY --chown=node:node package.json package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 COPY --chown=node:node . .
 # The SonarScanner runs through npx at the version src/sonar/client.ts pins. Cache it now, not on the first night.
 RUN npm cache add "$(sed -n 's/.*SCANNER_PACKAGE = "\(.*\)";/\1/p' src/sonar/client.ts)"

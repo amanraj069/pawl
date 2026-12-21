@@ -30,7 +30,8 @@ stamp="$TARGET_APP_PATH/node_modules/.pawl-lock-sha256"
 want=$(sha256sum "$lock" | cut -d ' ' -f 1)
 if [ "$(cat "$stamp" 2>/dev/null || true)" != "$want" ]; then
   echo "Installing the target app's packages"
-  (cd "$TARGET_APP_PATH" && npm ci --no-audit --no-fund)
+  # Install scripts stay off: they would run code from every package of the target inside the crew.
+  (cd "$TARGET_APP_PATH" && npm ci --ignore-scripts --no-audit --no-fund)
   echo "$want" > "$stamp"
 fi
 
