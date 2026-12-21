@@ -192,7 +192,7 @@ describe("helpers", () => {
   it("writes Vortex and trajectory lines like the report", () => {
     const measured = receipt("S3358-01", { vortex: { phase: "ready", introduced: 2, solvedByVortex: 1, leftAfterFreshAnalysis: 0 } });
     expect(vortexLine([measured])).toBe("Introduced 2, solved by Vortex 1.");
-    expect(vortexLine([])).toBe("Not measured, Vortex is off for this SonarQube organization.");
+    expect(vortexLine([])).toBe("Off. A fresh SonarQube analysis checks every fix.");
     expect(vortexLine([receipt("a"), receipt("b", { vortex: { phase: "pending", introduced: null, solvedByVortex: null, leftAfterFreshAnalysis: null } })])).toMatch(/^Not measured, Vortex is \w+ or pending/);
     const partial = receipt("c", { vortex: { phase: "ready", introduced: 1, solvedByVortex: null, leftAfterFreshAnalysis: null } });
     expect(vortexLine([partial])).toBe("Introduced 1, solved by Vortex 0.");

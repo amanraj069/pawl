@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
 import { promisify } from "node:util";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { main } from "../scripts/solve-one.ts";
 import { parseConfig } from "../src/config.ts";
 import { Ledger } from "../src/ledger.ts";
@@ -439,6 +439,11 @@ const FIXED = 'export const a = (x: boolean, y: boolean) => {\n  if (x) return "
 describe("solveBatch", () => {
   it("fixes a batch in its own worktree, with Vortex counts and no tokens leaking", async () => {
     const f = await fixture();
+    // A private temp folder, so a crew running on the same machine cannot touch the token check below.
+    vi.stubEnv("TMPDIR", await mkdtemp(join(f.root, "tmp-")));
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
     const ledger = new Ledger(join(f.root, "ledger.json"));
     const firewall = new ToolFirewall(parseConfig(CONFIG_TEXT).toolFirewall);
     const options = await f.options(

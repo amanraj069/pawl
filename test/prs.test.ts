@@ -64,6 +64,8 @@ describe("PR text", () => {
     expect(body).toContain("Vortex: not measured, Vortex is unavailable for this SonarQube organization");
     expect(body).toContain("Still pending: prGate, vortex, trajectoryScore, observeTraceId");
     expect(body).toContain("> line one\n> line two");
+    const off = prBody(receipt({ vortex: { phase: "off", introduced: null, solvedByVortex: null, leftAfterFreshAnalysis: null } }), "Ternary", "x", "probation");
+    expect(off).toContain("Vortex: off, the fresh SonarQube analysis above checks the fix");
     const ours = body.split("### Notes from Tirion")[0] ?? "";
     expect(ours).not.toMatch(/;/);
     expect(ours.replace(/`[^`]*`/g, "")).not.toMatch(/ [-–—] /);
