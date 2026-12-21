@@ -175,18 +175,56 @@ npm run verify-log   # the hash chain of every run log
 
 `npm run verify-log` checks the hash chain of every run log in `runs/` and prints how long each run went without human input.
 
-### With Docker
+### Try it on your own repo
 
-```
-cp .env.example .env
-docker compose up -d sonarqube
-docker compose run --rm pawl npm run setup-sonar
-docker compose run --rm pawl tirion auth login --setup --no-browser
-docker compose run --rm pawl npm run plan
-docker compose up -d pawl
-```
+Pawl works on a TypeScript app on GitHub that has a `package-lock.json` and passes its own type check. You need Docker, a GitHub token for that repo and a model provider that Tirion can sign in to.
 
-Fill in `.env` after the first line. It needs the target repo, a GitHub token for it and the SonarQube tokens. [`.env.example`](.env.example) explains each value. `setup-sonar` creates the profiles and projects on the local SonarQube and is safe to run again. The last line starts the crew, which waits for the night window and runs every night.
+1. **Fill in the settings.**
+
+   ```
+   cp .env.example .env
+   ```
+
+   Set the target repo, its GitHub token and the repo where the morning report should open. [`.env.example`](.env.example) explains each value.
+
+2. **Start SonarQube and set it up.**
+
+   ```
+   docker compose up -d sonarqube
+   docker compose run --rm pawl npm run setup-sonar
+   ```
+
+   `setup-sonar` creates the stricter rule profile and the projects on the local SonarQube. It is safe to run again.
+
+3. **Sign Tirion in.**
+
+   ```
+   docker compose run --rm pawl tirion auth login --setup --no-browser
+   ```
+
+4. **Look at the plan before anything runs.**
+
+   ```
+   docker compose run --rm pawl npm run plan
+   ```
+
+   This prints the rules Pawl would pick and the batches it would cut, from your repo's real issues. It changes nothing.
+
+5. **Watch one supervised half hour.**
+
+   ```
+   docker compose run --rm pawl npm run night -- --trial 30
+   ```
+
+   You get draft pull requests on your repo, a receipt for each batch in `runs/` and a morning report issue. Close the pull requests you do not want. Nothing is merged for you.
+
+6. **Leave it running.**
+
+   ```
+   docker compose up -d pawl
+   ```
+
+   The crew waits for the night window and runs every night. Change what it may touch, how many pull requests it may open and what it may spend in [`pawl.config.yaml`](pawl.config.yaml).
 
 ### Without Docker
 
