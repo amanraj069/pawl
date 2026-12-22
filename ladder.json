@@ -2,7 +2,7 @@
   "version": 1,
   "rules": {
     "typescript:S3358": {
-      "state": "probation",
+      "state": "promoted",
       "reviews": [
         {
           "fix": "typescript:S3358:779bfdaf7eee",
@@ -133,7 +133,7 @@
       ]
     },
     "typescript:S4624": {
-      "state": "probation",
+      "state": "promoted",
       "reviews": [
         {
           "fix": "typescript:S4624:f7baac71e225",
@@ -395,6 +395,92 @@
         "receipts": [],
         "prNumbers": [],
         "promotionDecisionId": null
+      }
+    },
+    {
+      "rule": "typescript:S3358",
+      "from": "probation",
+      "to": "promoted",
+      "at": "2026-12-22T02:50:38.169Z",
+      "reason": "you accepted 14 fixes",
+      "evidence": {
+        "fixes": [
+          "typescript:S3358:779bfdaf7eee",
+          "typescript:S3358:210bd6738fcd",
+          "typescript:S3358:030d5af50e21",
+          "typescript:S3358:058794ee61a0",
+          "typescript:S3358:e2f6a1cd8313",
+          "typescript:S3358:fb0a6d3424d1",
+          "typescript:S3358:aa5370e0618f",
+          "typescript:S3358:3d66d9aa3d70",
+          "typescript:S3358:f5472141480e",
+          "typescript:S3358:031f5bf14031",
+          "typescript:S3358:a31cbbe0367f",
+          "typescript:S3358:a1707beaa664",
+          "typescript:S3358:b68a08560f69",
+          "typescript:S3358:2885dfc928cb"
+        ],
+        "receipts": [
+          "runs/2026-12-21-trial-gh/receipts/S3358-16.json",
+          "runs/2026-12-21-trial-gh/receipts/S3358-17.json",
+          "runs/2026-12-21-trial-gh/receipts/S3358-18.json",
+          "runs/2026-12-21-trial-gh/receipts/S3358-19.json",
+          "runs/2026-12-21-trial-b/receipts/S3358-12.json",
+          "runs/2026-12-21-trial-b/receipts/S3358-13.json",
+          "runs/2026-12-21-trial-b/receipts/S3358-15.json",
+          "runs/2026-12-21-trial/receipts/S3358-08.json",
+          "runs/2026-12-21-trial/receipts/S3358-09.json",
+          "runs/2026-12-21-trial/receipts/S3358-10.json",
+          "runs/2026-12-21-trial/receipts/S3358-11.json",
+          "runs/2026-12-19-trial/receipts/S3358-02.json",
+          "runs/2026-12-19-trial/receipts/S3358-05.json",
+          "runs/2026-12-19-trial/receipts/S3358-06.json"
+        ],
+        "prNumbers": [
+          78,
+          79,
+          80,
+          81,
+          64,
+          65,
+          67,
+          60,
+          61,
+          62,
+          63,
+          55,
+          58,
+          59
+        ],
+        "promotionDecisionId": "promo_7e2d19a3-f81c-4955-b437-95bf862bc702"
+      }
+    },
+    {
+      "rule": "typescript:S4624",
+      "from": "probation",
+      "to": "promoted",
+      "at": "2026-12-22T02:50:38.169Z",
+      "reason": "you accepted 4 fixes",
+      "evidence": {
+        "fixes": [
+          "typescript:S4624:f7baac71e225",
+          "typescript:S4624:7b1bcdd5b0d6",
+          "typescript:S4624:ad58b8e9d586",
+          "typescript:S4624:1606197dec63"
+        ],
+        "receipts": [
+          "runs/2026-12-21-trial-b/receipts/S4624-01.json",
+          "runs/2026-12-21-trial-b/receipts/S4624-02.json",
+          "runs/2026-12-21-trial-b/receipts/S4624-03.json",
+          "runs/2026-12-21-trial-b/receipts/S4624-04.json"
+        ],
+        "prNumbers": [
+          68,
+          69,
+          70,
+          71
+        ],
+        "promotionDecisionId": "promo_f3af8e8c-2019-4b4b-a89a-efc6bf918b0d"
       }
     }
   ]
