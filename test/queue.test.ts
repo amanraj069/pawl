@@ -1,7 +1,7 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { NightPlan } from "../src/planner.ts";
 import { BatchQueue, idempotencyKey, jobsFromPlan, MAX_FAILURES, QUEUE_FILE, type BatchJob } from "../src/queue.ts";
 
@@ -178,6 +178,81 @@ describe("BatchQueue", () => {
     queue.renew(lease.leaseId);
     now += 400;
     expect(queue.lease("w2")).toBeUndefined();
+  });
+
+  it("settles a batch that outran its lease instead of crashing", () => {
+    let now = 1_000;
+    const queue = new BatchQueue({ now: () => now, leaseMs: 500 });
+    queue.enqueue([job("S1-01"), job("S1-02")]);
+    const slow = queue.lease("w1");
+    if (slow === undefined) throw new Error("expected a lease");
+    now += 10_000;
+    queue.complete(slow.leaseId, { verdict: "accepted" });
+    expect(queue.counts()).toMatchObject({ done: 1, queued: 1, leased: 0 });
+
+    const failing = queue.lease("w1");
+    if (failing === undefined) throw new Error("expected a lease");
+    now += 10_000;
+    queue.fail(failing.leaseId, "tests timed out", false);
+    expect(queue.counts()).toMatchObject({ done: 1, failed: 1, queued: 0, leased: 0 });
+  });
+
+  it("settles a batch whose expired lease was already swept back into the queue", () => {
+    let now = 1_000;
+    const queue = new BatchQueue({ now: () => now, leaseMs: 500 });
+    queue.enqueue([job("S1-01")]);
+    const slow = queue.lease("w1");
+    if (slow === undefined) throw new Error("expected a lease");
+    now += 10_000;
+    expect(queue.lease("w1", "missing")).toBeUndefined();
+    queue.complete(slow.leaseId, { verdict: "accepted" });
+    expect(queue.counts()).toMatchObject({ done: 1, queued: 0, leased: 0 });
+  });
+
+  it("still throws for a lease it never issued", () => {
+    const queue = new BatchQueue();
+    expect(() => {
+      queue.complete("lease-nobody", {});
+    }).toThrow(/never issued/);
+  });
+
+  it("keeps a slow batch's lease alive while it runs, then stops", async () => {
+    vi.useFakeTimers();
+    try {
+      let now = 1_000;
+      const queue = new BatchQueue({ now: () => now, leaseMs: 400 });
+      queue.enqueue([job("S1-01")]);
+      const lease = queue.lease("w1");
+      if (lease === undefined) throw new Error("expected a lease");
+      const stop = queue.keepAlive(lease.leaseId);
+      for (let i = 0; i < 10; i += 1) {
+        now += 100;
+        await vi.advanceTimersByTimeAsync(100);
+      }
+      expect(queue.lease("w2")).toBeUndefined();
+      stop();
+      queue.complete(lease.leaseId, { verdict: "accepted" });
+      expect(queue.counts()).toMatchObject({ done: 1 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops renewing once the lease is gone", async () => {
+    vi.useFakeTimers();
+    try {
+      const queue = new BatchQueue({ leaseMs: 400 });
+      queue.enqueue([job("S1-01")]);
+      const lease = queue.lease("w1");
+      if (lease === undefined) throw new Error("expected a lease");
+      const stop = queue.keepAlive(lease.leaseId);
+      queue.complete(lease.leaseId, { verdict: "accepted" });
+      await vi.advanceTimersByTimeAsync(1_000);
+      stop();
+      expect(queue.counts()).toMatchObject({ done: 1 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("survives a restart from its file in the night folder", async () => {
