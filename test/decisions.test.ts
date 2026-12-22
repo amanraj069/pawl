@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { main } from "../scripts/record-decisions.ts";
+import { ESLINT_CONFIG, withEnforcedRules } from "../src/activation.ts";
 import { applyDecisions, collectDecisions, decisionFor, fetchMainLadder, mergeLadders, parseFixLines, recordDecisions, type FixLine } from "../src/decisions.ts";
 import { emptyLadder, ensureRule, type Ladder, parseLadder, saveLadder } from "../src/ladder.ts";
 import { GitHubClient } from "../src/prs.ts";
@@ -234,6 +235,18 @@ describe("record decisions script", () => {
     s.gh.pullStates.set(51, { state: "closed", merged_at: null, closed_at: "2026-12-20T04:00:00Z" });
     await expect(s.run(DAY)).resolves.toBe(0);
     expect(s.lines.at(-1)).toMatch(new RegExp(`^${RULE} moved to demoted: you rejected S3358-04`));
+  });
+
+  it("marks a rule enforced within the hour once you merge its activation PR", async () => {
+    const s = await setup();
+    await saveLadder(s.ladderPath, ensureRule(emptyLadder(), RULE, PLANNED));
+    s.gh.files.set(ESLINT_CONFIG, withEnforcedRules("const eslintConfig = [\n];\n\nexport default eslintConfig;\n", ["sonarjs/no-nested-conditional"]));
+    s.gh.closedPulls.push({ number: 62, html_url: "u", node_id: "n", body: `Switch on\n\nPawl-Key: ${RULE}:activate`, merged_at: "2026-12-20T03:00:00Z", merge_commit_sha: "m3" });
+    await expect(s.run(DAY)).resolves.toBe(0);
+    expect(s.lines).toEqual([`${RULE} is enforced: you merged activation PR #62`]);
+    expect(parseLadder(JSON.parse(await readFile(s.ladderPath, "utf8"))).rules[RULE]?.state).toBe("enforced");
+    await s.run(DAY);
+    expect(s.lines.at(-1)).toBe("No new decisions.");
   });
 
   it("keeps the target's name and the token out of a failure", async () => {
