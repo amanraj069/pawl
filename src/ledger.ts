@@ -110,11 +110,25 @@ export interface RunStretch {
   readonly longestUnattendedMs: number;
 }
 
+/**
+ * The whole ledger, which is one night, across every run in it. A night on GitHub's machines is two runs
+ * with a hand off between them, so the night's unattended stretch spans runs when nobody touched the crew.
+ */
+export interface WholeStretch {
+  readonly start: string;
+  readonly end: string;
+  readonly runs: number;
+  readonly longestUnattendedMs: number;
+  /** The longest time between one run's last entry and the next run's first, when no machine ran the crew. */
+  readonly longestPauseMs: number;
+}
+
 export interface LedgerSummary {
   readonly chain: OmegaAuditLogChainVerification;
   readonly entries: number;
   readonly humanInputs: number;
   readonly runs: readonly RunStretch[];
+  readonly whole: WholeStretch | null;
 }
 
 function runIdOf(entry: OmegaAuditLogEntry): string | undefined {
@@ -169,7 +183,29 @@ export function summarizeLedger(entries: readonly OmegaAuditLogEntry[], chain: O
     });
   }
 
-  return { chain, entries: entries.length, humanInputs: humanTimes.length, runs };
+  return { chain, entries: entries.length, humanInputs: humanTimes.length, runs, whole: wholeStretch(entries, humanTimes, runs) };
+}
+
+function wholeStretch(entries: readonly OmegaAuditLogEntry[], humanTimes: readonly number[], runs: readonly RunStretch[]): WholeStretch | null {
+  const first = entries[0];
+  const last = entries.at(-1);
+  if (first === undefined || last === undefined) return null;
+  const start = Date.parse(first.recordedAt);
+  const end = Date.parse(last.recordedAt);
+  const ordered = [...runs].sort((a, b) => a.start.localeCompare(b.start));
+  let longestPauseMs = 0;
+  for (let i = 1; i < ordered.length; i += 1) {
+    const before = ordered[i - 1];
+    const after = ordered[i];
+    if (before !== undefined && after !== undefined) longestPauseMs = Math.max(longestPauseMs, Date.parse(after.start) - Date.parse(before.end));
+  }
+  return {
+    start: first.recordedAt,
+    end: last.recordedAt,
+    runs: runs.length,
+    longestUnattendedMs: longestGap([start, ...[...humanTimes].sort((a, b) => a - b), end]),
+    longestPauseMs,
+  };
 }
 
 export function formatDuration(ms: number): string {
@@ -193,6 +229,14 @@ export function formatSummary(source: string, summary: LedgerSummary): string {
   }
   lines.push(`  Human input events: ${summary.humanInputs}`);
   if (summary.runs.length === 0) lines.push("  No runs recorded yet");
+  const whole = summary.whole;
+  if (whole !== null && summary.runs.length > 1) {
+    lines.push(
+      `  Whole night: ${whole.start} to ${whole.end}, ${whole.runs} runs, ${summary.humanInputs} human input events, ` +
+        `longest unattended stretch ${formatDuration(whole.longestUnattendedMs)}, ` +
+        `no machine ran the crew for at most ${formatDuration(whole.longestPauseMs)} between runs`,
+    );
+  }
   for (const run of summary.runs) {
     lines.push(
       `  Run ${run.runId}: ${run.start} to ${run.end}, ${formatDuration(run.durationMs)}, ${run.finished}, ` +

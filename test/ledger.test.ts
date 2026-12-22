@@ -137,6 +137,36 @@ describe("summarizeLedger", () => {
     expect(run?.longestUnattendedMs).toBe(2 * 3_600_000);
   });
 
+  it("measures a night handed between two runs as one unattended stretch", async () => {
+    // A first run from 20:43 to 02:00 IST, a two minute hand off, then a second run to 07:00 IST.
+    const clock = steppingClock("2026-12-22T15:13:00.000Z", [317, 2, 300]);
+    const ledger = new Ledger(join(await tempDir(), LEDGER_FILE), { now: clock });
+    await ledger.log("run.started", "run_a");
+    await ledger.log("run.completed", "run_a");
+    await ledger.log("run.resumed", "run_b");
+    await ledger.log("run.completed", "run_b");
+
+    const summary = summarizeLedger(await ledger.entries(), await ledger.verify());
+    expect(summary.runs.map((r) => r.longestUnattendedMs)).toEqual([317 * 60_000, 300 * 60_000]);
+    expect(summary.whole).toEqual({ start: "2026-12-22T15:13:00.000Z", end: "2026-12-23T01:32:00.000Z", runs: 2, longestUnattendedMs: 619 * 60_000, longestPauseMs: 2 * 60_000 });
+    expect(formatSummary("ledger.json", summary)).toContain(
+      "Whole night: 2026-12-22T15:13:00.000Z to 2026-12-23T01:32:00.000Z, 2 runs, 0 human input events, longest unattended stretch 10h 19m, no machine ran the crew for at most 2m 0s between runs",
+    );
+  });
+
+  it("breaks the night's stretch at human input between runs", async () => {
+    const clock = steppingClock("2026-12-22T15:13:00.000Z", [180, 1, 1, 240]);
+    const ledger = new Ledger(join(await tempDir(), LEDGER_FILE), { now: clock });
+    await ledger.log("run.started", "run_a");
+    await ledger.log("run.completed", "run_a");
+    await ledger.logHumanInput("owner", { note: "restarted by hand" });
+    await ledger.log("run.started", "run_b");
+    await ledger.log("run.completed", "run_b");
+
+    const whole = summarizeLedger(await ledger.entries(), await ledger.verify()).whole;
+    expect(whole?.longestUnattendedMs).toBe(241 * 60_000);
+  });
+
   it("marks a run with no end entry as open", async () => {
     const ledger = new Ledger(join(await tempDir(), LEDGER_FILE));
     await ledger.log("run.started", "night_1");
