@@ -118,11 +118,14 @@ interface FakePortsOptions {
   lintOk?: (reverted: string | null) => boolean;
   revertable?: (sha: string) => boolean;
   suite?: SpecResults;
+  /** Results of the rerun, given the fixes reverted at the time. The same failures by default. */
+  rerun?: (reverted: readonly string[]) => SpecResults;
 }
 
 function fakePorts(o: FakePortsOptions = {}): { ports: ActivationPorts; calls: string[] } {
   const calls: string[] = [];
   let reverted: string | null = null;
+  let all: string[] = [];
   const ports: ActivationPorts = {
     scan: () => {
       calls.push("scan");
@@ -140,17 +143,25 @@ function fakePorts(o: FakePortsOptions = {}): { ports: ActivationPorts; calls: s
     revert: (_dir, sha) => {
       calls.push(`revert ${sha}`);
       const ok = (o.revertable ?? (() => true))(sha);
-      if (ok) reverted = sha;
+      if (ok) {
+        reverted = sha;
+        all = [...all, sha];
+      }
       return Promise.resolve(ok);
     },
     restore: () => {
       calls.push("restore");
       reverted = null;
+      all = [];
       return Promise.resolve();
     },
     fullSuite: () => {
       calls.push("suite");
       return Promise.resolve(o.suite ?? new Map([["a.spec.ts > one", "passed"], ["a.spec.ts > two", "flaky"], ["b.spec.ts > three", "skipped"]]));
+    },
+    rerun: (_dir, ids) => {
+      calls.push(`rerun ${ids.join(",")} without ${all.join(",")}`);
+      return Promise.resolve(o.rerun?.(all) ?? new Map(ids.map((id) => [id, "failed" as const])));
     },
   };
   return { ports, calls };
@@ -196,9 +207,30 @@ describe("proveReadyRule", () => {
     expect(stuck?.reason).toBe("ratchet: no merged fix reverts cleanly on main");
   });
 
+  it("does not hold a rule for tests that fail on main without its fixes too", async () => {
+    const suite = new Map([["a > one", "passed"], ["a > two", "failed"], ["b > three", "failed"]] as const);
+    const { ports, calls } = fakePorts({ suite });
+    const [proof] = await prove(ports);
+    expect(proof?.ready).toBe(true);
+    expect(proof?.tests).toEqual({ run: 3, passed: 1 });
+    expect(proof?.checks.at(-1)?.evidence).toBe(
+      "1 of 3 tests passed on main, 0 flaky. The 2 that fail also fail with all 2 merged fixes for this rule reverted, so none of them is caused by Pawl: a > two, b > three",
+    );
+    expect(calls.slice(-5)).toEqual(["suite", "revert sha-a", "revert sha-b", "rerun a > two,b > three without sha-a,sha-b", "restore"]);
+  });
+
+  it("reverts the fixes that apply when one does not, and holds the rule if any could not be reverted", async () => {
+    const suite = new Map([["a > two", "failed"]] as const);
+    const { ports, calls } = fakePorts({ suite, revertable: (sha) => sha !== "sha-a" });
+    const [proof] = await prove(ports, [RULE], new Map([[RULE, ["sha-b", "sha-a", "sha-c"]]]));
+    expect(proof?.reason).toBe("full suite: 1 of 1 tests failed on main, and only 2 of the rule's 3 merged fixes could be reverted to check them: a > two");
+    expect(calls.slice(-7)).toEqual(["suite", "revert sha-b", "revert sha-a", "restore", "revert sha-b", "revert sha-c", "restore"]);
+  });
+
   it("holds a rule when a test fails on main, or when no test ran", async () => {
-    const [broken] = await prove(fakePorts({ suite: new Map([["a > one", "passed"], ["a > two", "failed"]]) }).ports);
-    expect(broken?.reason).toBe("full suite: 1 of 2 tests failed on main: a > two");
+    const suite = new Map([["a > one", "passed"], ["a > two", "failed"]] as const);
+    const [broken] = await prove(fakePorts({ suite, rerun: () => new Map([["a > two", "passed"]]) }).ports);
+    expect(broken?.reason).toBe("full suite: 1 of 2 tests failed on main, 1 of them pass once the rule's merged fixes are reverted: a > two");
     expect(broken?.tests).toEqual({ run: 2, passed: 1 });
     const [empty] = await prove(fakePorts({ suite: new Map() }).ports);
     expect(empty?.ready).toBe(false);
@@ -398,14 +430,16 @@ describe("the real ports on a throwaway worktree", () => {
 
     const checkout = await checkoutMain({ repo: clone, workDir: join(root, "work") }, DAY);
     expect(checkout.baseSha).toBe(fix);
-    const ports = defaultActivationPorts({ repo: clone, workDir: join(root, "work"), env: process.env, sonar: { source: {} as never, hostUrl: "", token: "", project: "" }, tests: { specFiles: () => Promise.resolve(["e2e/a.spec.ts"]), runSpecs: (_d, specs) => Promise.resolve(new Map(specs.map((s) => [s, "passed" as const]))) }, pluginVersion: PLUGIN_VERSION });
+    const ports = defaultActivationPorts({ repo: clone, workDir: join(root, "work"), env: process.env, sonar: { source: {} as never, hostUrl: "", token: "", project: "" }, tests: { specFiles: () => Promise.resolve(["e2e/a.spec.ts", "e2e/b.spec.ts"]), runSpecs: (_d, specs) => Promise.resolve(new Map(specs.map((s) => [s, "passed" as const]))) }, pluginVersion: PLUGIN_VERSION });
     expect(await ports.revert(checkout.dir, fix)).toBe(true);
     expect(await readFile(join(checkout.dir, "a.ts"), "utf8")).toBe("const x = 1;\n");
     await ports.restore(checkout.dir);
     expect(await readFile(join(checkout.dir, "a.ts"), "utf8")).toBe("const x = 2;\n");
     expect(await ports.revert(checkout.dir, "0000000")).toBe(false);
     await ports.restore(checkout.dir);
-    expect(await ports.fullSuite(checkout.dir)).toEqual(new Map([["e2e/a.spec.ts", "passed"]]));
+    expect(await ports.fullSuite(checkout.dir)).toEqual(new Map([["e2e/a.spec.ts", "passed"], ["e2e/b.spec.ts", "passed"]]));
+    // A rerun runs only the spec files the failing test ids come from.
+    expect(await ports.rerun(checkout.dir, ["b.spec.ts › links › opens", "b.spec.ts › copies", "gone.spec.ts › x"])).toEqual(new Map([["e2e/b.spec.ts", "passed"]]));
     await checkout.cleanup();
     expect(git(clone, "worktree", "list").trim().split("\n")).toHaveLength(1);
   });

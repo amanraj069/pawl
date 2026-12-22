@@ -7,6 +7,7 @@ import sonarjs from "eslint-plugin-sonarjs";
 import { ensureRule, enforce, stateOf, unenforce, type Ladder } from "./ladder.ts";
 import { keyOf, type FileChange, type MergedPull } from "./prs.ts";
 import { pollAnalysis, startAnalysis, type SonarIssue, type SonarSource } from "./sonar/client.ts";
+import { plural } from "./planner.ts";
 import { createWorktree, removeWorktree } from "./solver.ts";
 import { targetEnv, type CommandOutcome, type SpecResults, type VerifierPorts } from "./verifier.ts";
 
@@ -142,6 +143,8 @@ export interface ActivationPorts {
   restore(dir: string): Promise<void>;
   /** Every Playwright test of the target app. */
   fullSuite(dir: string): Promise<SpecResults>;
+  /** Runs again the spec files that hold these test ids. */
+  rerun(dir: string, testIds: readonly string[]): Promise<SpecResults>;
 }
 
 export interface ActivationProof {
@@ -197,15 +200,55 @@ async function ratchet(ports: ActivationPorts, dir: string, eslintRule: string, 
   return { name: "ratchet", status: "failed", evidence: shas.length === 0 ? "no merged fix to revert yet" : "no merged fix reverts cleanly on main" };
 }
 
-function suiteCheck(results: SpecResults): { check: ActivationCheck; tests: { run: number; passed: number } } {
+type SuiteResult = { check: ActivationCheck; tests: { run: number; passed: number } };
+
+/** Reverts every fix it can, starting again without a fix that does not apply. Returns the ones reverted. */
+async function revertAll(ports: ActivationPorts, dir: string, shas: readonly string[]): Promise<string[]> {
+  let applied: string[] = [];
+  for (const sha of shas) {
+    if (await ports.revert(dir, sha)) {
+      applied.push(sha);
+      continue;
+    }
+    // A conflict leaves the tree half reverted, so go back and apply the ones that worked again.
+    await ports.restore(dir);
+    const again: string[] = [];
+    for (const done of applied) if (await ports.revert(dir, done)) again.push(done);
+    applied = again;
+  }
+  return applied;
+}
+
+/**
+ * The full suite on main. A test that fails there is held against the rule unless it also fails with
+ * every merged fix for the rule reverted: the standard the verifier holds each fix to, so a failure
+ * Pawl did not cause never blocks the rule, and one it did always does.
+ */
+async function suiteCheck(ports: ActivationPorts, dir: string, shas: readonly string[]): Promise<SuiteResult> {
+  const results = await ports.fullSuite(dir);
   const outcomes = [...results.values()];
-  const broken = [...results].filter(([, o]) => o === "failed").map(([id]) => id);
+  const failing = [...results].filter(([, o]) => o === "failed").map(([id]) => id);
   const passed = outcomes.filter((o) => o === "passed" || o === "flaky").length;
   const run = outcomes.filter((o) => o !== "skipped").length;
   const flaky = outcomes.filter((o) => o === "flaky").length;
-  const ok = run > 0 && broken.length === 0;
-  const evidence = ok ? `${passed} of ${run} tests passed on main, ${flaky} flaky` : `${broken.length} of ${run} tests failed on main: ${broken.slice(0, 5).join(", ")}`;
-  return { check: { name: "full suite", status: ok ? "passed" : "failed", evidence }, tests: { run, passed } };
+  const tests = { run, passed };
+  const failed = (evidence: string): SuiteResult => ({ check: { name: "full suite", status: "failed", evidence }, tests });
+  if (run === 0) return failed("no test ran on main");
+  if (failing.length === 0) return { check: { name: "full suite", status: "passed", evidence: `${passed} of ${run} tests passed on main, ${flaky} flaky` }, tests };
+  const onMain = `${failing.length} of ${run} tests failed on main`;
+  const reverted = await revertAll(ports, dir, shas);
+  if (reverted.length < shas.length) {
+    await ports.restore(dir);
+    return failed(`${onMain}, and only ${reverted.length} of the rule's ${plural(shas.length, "merged fix", "merged fixes")} could be reverted to check them: ${failing.slice(0, 5).join(", ")}`);
+  }
+  const without = await ports.rerun(dir, failing);
+  await ports.restore(dir);
+  const caused = failing.filter((id) => without.get(id) !== "failed");
+  if (caused.length > 0) return failed(`${onMain}, ${caused.length} of them pass once the rule's merged fixes are reverted: ${caused.slice(0, 5).join(", ")}`);
+  return {
+    check: { name: "full suite", status: "passed", evidence: `${passed} of ${run} tests passed on main, ${flaky} flaky. The ${failing.length} that fail also fail with all ${plural(shas.length, "merged fix", "merged fixes")} for this rule reverted, so none of them is caused by Pawl: ${failing.slice(0, 5).join(", ")}` },
+    tests,
+  };
 }
 
 function proof(input: ProveInput, rule: string, fields: Partial<ActivationProof> & Pick<ActivationProof, "violationsOnMain" | "sonarTaskId" | "checks">): ActivationProof {
@@ -226,7 +269,8 @@ function proof(input: ProveInput, rule: string, fields: Partial<ActivationProof>
 
 /**
  * Proves at most one cleared rule ready to switch on: no open violation on main in a fresh analysis,
- * ESLint passes with it on, reverting a merged fix makes ESLint fail, and the full suite passes on main.
+ * ESLint passes with it on, reverting a merged fix makes ESLint fail, and no test fails on main because of
+ * the rule's merged fixes.
  * Returns a proof for every rule with no open violation, ready or not, and none for the others.
  */
 export async function proveReadyRule(input: ProveInput): Promise<ActivationProof[]> {
@@ -255,7 +299,7 @@ export async function proveReadyRule(input: ProveInput): Promise<ActivationProof
       continue;
     }
     // The full suite runs once, for the one rule the activation PR is for.
-    const suite = suiteCheck(await ports.fullSuite(checkout.dir));
+    const suite = await suiteCheck(ports, checkout.dir, input.mergedFixes.get(rule) ?? []);
     proofs.push(proof(input, rule, { ...base, eslintRule, checks: [...checks, suite.check], tests: suite.tests, files }));
     break;
   }
@@ -345,6 +389,12 @@ export function defaultActivationPorts(options: DefaultActivationOptions): Activ
       await must(gitIn(dir, ["reset", "--hard", "--quiet", "HEAD"]), "git reset");
     },
     fullSuite: async (dir) => options.tests.runSpecs(dir, await options.tests.specFiles(dir)),
+    rerun: async (dir, testIds) => {
+      // A test id starts with its spec file, relative to the test folder.
+      const files = new Set(testIds.map((id) => id.split(" › ")[0] ?? ""));
+      const specs = (await options.tests.specFiles(dir)).filter((spec) => [...files].some((f) => f !== "" && (spec === f || spec.endsWith(`/${f}`))));
+      return options.tests.runSpecs(dir, specs);
+    },
   };
 }
 
