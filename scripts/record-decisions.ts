@@ -1,8 +1,9 @@
-// Records your morning decisions in ladder.json. Run by .github/workflows/record-decisions.yml.
+// Records your morning decisions in ladder.json, then applies the promotions and demotions they lead to.
+// Run every hour by .github/workflows/record-decisions.yml, never inside the night window.
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { recordDecisions } from "../src/decisions.ts";
-import { LADDER_FILE, loadLadder, saveLadder } from "../src/ladder.ts";
+import { LADDER_FILE, loadLadder, reviewBetweenNights, saveLadder } from "../src/ladder.ts";
 import { GitHubClient } from "../src/prs.ts";
 import { scrubFromEnv } from "../src/scrub.ts";
 
@@ -27,23 +28,28 @@ export async function main(io: RecordIo): Promise<number> {
   const ladderPath = io.ladderPath ?? LADDER_FILE;
   // The target's name never reaches the log, which is public on GitHub.
   const scrub = scrubFromEnv(io.env);
+  const now = (io.now ?? (() => new Date()))();
   try {
     const result = await recordDecisions({
       ladder: await loadLadder(ladderPath),
       reports: new GitHubClient({ token, repo: reportRepo, ...fetchFn }),
       target: new GitHubClient({ token, repo: targetRepo, ...fetchFn }),
-      now: (io.now ?? (() => new Date()))(),
+      now,
     });
     if (result.status === "night") {
       io.out("The night window is open, so decisions wait until 07:00 IST.");
       return 0;
     }
-    if (result.recorded.length === 0) {
+    // Promotion follows your decisions within the hour, so it never depends on when the night starts.
+    const between = reviewBetweenNights(result.ladder, now);
+    for (const h of between.held) io.out(`${h.rule} stays on probation: ${h.reason}`);
+    if (result.recorded.length === 0 && between.moves.length === 0) {
       io.out("No new decisions.");
       return 0;
     }
-    await saveLadder(ladderPath, result.ladder);
+    await saveLadder(ladderPath, between.ladder);
     for (const line of result.recorded) io.out(`Recorded ${line}`);
+    for (const m of between.moves) io.out(`${m.rule} moved to ${m.to}: ${m.reason}`);
     return 0;
   } catch (error) {
     io.out(scrub(`Recording decisions failed: ${error instanceof Error ? error.message : String(error)}`));

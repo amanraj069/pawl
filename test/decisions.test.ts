@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { main } from "../scripts/record-decisions.ts";
 import { applyDecisions, collectDecisions, decisionFor, fetchMainLadder, mergeLadders, parseFixLines, recordDecisions, type FixLine } from "../src/decisions.ts";
-import { emptyLadder, ensureRule, parseLadder, saveLadder, type Ladder } from "../src/ladder.ts";
+import { emptyLadder, ensureRule, type Ladder, parseLadder, saveLadder } from "../src/ladder.ts";
 import { GitHubClient } from "../src/prs.ts";
 import { buildReceipt, type Receipt } from "../src/receipts.ts";
 import { buildReport } from "../src/reporter.ts";
@@ -207,6 +207,33 @@ describe("record decisions script", () => {
     expect(parseLadder(JSON.parse(await readFile(s.ladderPath, "utf8"))).rules[RULE]?.reviews).toHaveLength(1);
     await s.run(DAY);
     expect(s.lines.at(-1)).toBe("No new decisions.");
+  });
+
+  /** The rule joined the ladder when the night planned it, before any decision. */
+  const PLANNED = new Date("2026-12-19T18:00:00.000Z");
+
+  it("promotes a rule in the daytime once three fixes are accepted, and only once", async () => {
+    const s = await setup();
+    await saveLadder(s.ladderPath, ensureRule(emptyLadder(), RULE, PLANNED));
+    const batches = ["S3358-04", "S3358-05", "S3358-06"];
+    let body = reportBody(batches.map((b, i) => receipt(b, 51 + i)));
+    for (const b of batches) body = tick(body, b);
+    s.gh.issues.push({ number: 2, html_url: "u", title: "r", body });
+    batches.forEach((_, i) => s.gh.pullStates.set(51 + i, { state: "open", merged_at: null, closed_at: null }));
+    await expect(s.run(DAY)).resolves.toBe(0);
+    expect(s.lines.at(-1)).toBe(`${RULE} moved to promoted: you accepted 3 fixes`);
+    expect(parseLadder(JSON.parse(await readFile(s.ladderPath, "utf8"))).rules[RULE]?.state).toBe("promoted");
+    await s.run(DAY);
+    expect(s.lines.at(-1)).toBe("No new decisions.");
+  });
+
+  it("demotes a rule in the daytime when you reject one of its fixes", async () => {
+    const s = await setup();
+    await saveLadder(s.ladderPath, ensureRule(emptyLadder(), RULE, PLANNED));
+    s.gh.issues.push({ number: 2, html_url: "u", title: "r", body: reportBody([receipt("S3358-04", 51)]) });
+    s.gh.pullStates.set(51, { state: "closed", merged_at: null, closed_at: "2026-12-20T04:00:00Z" });
+    await expect(s.run(DAY)).resolves.toBe(0);
+    expect(s.lines.at(-1)).toMatch(new RegExp(`^${RULE} moved to demoted: you rejected S3358-04`));
   });
 
   it("keeps the target's name and the token out of a failure", async () => {

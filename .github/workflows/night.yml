@@ -6,11 +6,14 @@ name: Night
 # and opens a PR with what the crew wrote. A manual run with trial minutes is a supervised trial.
 on:
   schedule:
-    # 21:00, 22:00 and 23:00 IST. GitHub may start a scheduled run hours late, so there are three tries.
-    # The first one to start runs the night. The gate job below turns away one that starts after it.
-    - cron: "30 15 * * *"
-    - cron: "30 16 * * *"
-    - cron: "30 17 * * *"
+    # 20:43, 21:13, 21:43, 22:13 and 22:43 IST. GitHub may start a scheduled run hours late, most often
+    # on the hour and half hour, so there are five tries on quieter minutes. The first one to start runs
+    # the night. The gate job below turns away one that starts after it.
+    - cron: "13 15 * * *"
+    - cron: "43 15 * * *"
+    - cron: "13 16 * * *"
+    - cron: "43 16 * * *"
+    - cron: "13 17 * * *"
   workflow_dispatch:
     inputs:
       trial_minutes:
