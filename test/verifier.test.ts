@@ -16,6 +16,7 @@ import {
   defaultPorts,
   listSome,
   parsePlaywrightReport,
+  playwrightTimeoutMs,
   portOpen,
   resumableScan,
   specsFor,
@@ -501,6 +502,27 @@ describe("defaultPorts", () => {
     });
     const results = await p.runSpecs(dir, ["e2e/inbox.spec.ts"]);
     expect([...results]).toEqual([["inbox.spec.ts › works", "flaky"]]);
+    expect(await portOpen(port)).toBe(false);
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it("gives a whole suite more time than a few specs", () => {
+    expect(playwrightTimeoutMs(1)).toBe(15 * 60_000);
+    expect(playwrightTimeoutMs(2)).toBe(15 * 60_000);
+    expect(playwrightTimeoutMs(13)).toBe(78 * 60_000);
+  });
+
+  it("says what Playwright printed when it wrote no report", async () => {
+    const dir = await fakeProject();
+    // A Playwright that stops before it writes anything, as one killed at its time limit does.
+    await writeFile(join(dir, "node_modules", ".bin", "playwright"), "#!/bin/sh\necho 'Running 223 tests using 2 workers'\nexit 1\n");
+    const probe = createServer();
+    await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
+    const address = probe.address();
+    const port = typeof address === "object" && address !== null ? address.port : 0;
+    await new Promise<void>((resolve) => probe.close(() => { resolve(); }));
+    const p = defaultPorts({ env: withNodeOnPath(process.env), sonar: { source: fakeSonar({}, []), hostUrl: "h", token: "t", project: "v" }, stateDir: join(dir, ".state"), devPort: port });
+    await expect(p.runSpecs(dir, ["e2e/inbox.spec.ts"])).rejects.toThrow("Playwright wrote no report for 1 spec within 15 minutes: Running 223 tests using 2 workers");
     expect(await portOpen(port)).toBe(false);
     await rm(dir, { recursive: true, force: true });
   });

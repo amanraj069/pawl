@@ -19,7 +19,10 @@ budget:
   maxRunUsdPerRule: 2
 
 # Rule keys the planner must never pick.
-ruleDenylist: []
+# typescript:S3776 (cognitive complexity) is out since 2026-12-22. Its fixes rewrite whole functions:
+# the three tries so far changed 205, 229 and 1225 lines, over the 200 line cap, and one night spent
+# the rule's whole budget on refusals. It needs a person, or batches of one function, not this crew.
+ruleDenylist: ["typescript:S3776"]
 
 # Default deny. Only the tools below may run. SonarQube writes are never allowed at night.
 # scan.local sends a fresh analysis of one batch to the local verify project only, never to SonarQube Cloud.

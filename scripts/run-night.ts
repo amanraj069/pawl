@@ -3,6 +3,7 @@
 //                              (23:00 to 07:00 when unset), with the report at 07:00
 //   --trial <minutes>          a supervised trial window that starts now
 //   --label <name>             with --trial, a second trial on the same day gets its own folder
+//   --paced                    with --trial, spread the batches over the trial as a real night does
 //   --hand-off-at <time>       with --scheduled or --trial, stop starting batches at this ISO time and
 //                              leave the night for the next start, on this machine or another one
 //   --night <dir> --plan <p>   a few batches by hand, with --batches N
@@ -819,8 +820,26 @@ async function waitForSonar(ctx: Context, window: NightWindow): Promise<string |
   return `the local SonarQube was down from ${since} until the window closed (${reason})`;
 }
 
+const PACE_FILE = "pace.json";
+
+/**
+ * The hours the batches are spread over. Saved on the first start, because a trial that goes on
+ * after a hand over gets a new, shorter window and must still keep the pace of the first one.
+ */
+async function paceHours(ctx: Context, window: NightWindow): Promise<Pick<NightWindow, "start" | "end">> {
+  const path = join(ctx.state, PACE_FILE);
+  try {
+    const saved = z.object({ start: z.iso.datetime(), end: z.iso.datetime() }).parse(JSON.parse(await readFile(path, "utf8")));
+    return { start: new Date(saved.start), end: new Date(saved.end) };
+  } catch {
+    await mkdir(ctx.state, { recursive: true });
+    await writeFile(path, JSON.stringify({ start: window.start.toISOString(), end: window.end.toISOString() }));
+    return { start: window.start, end: window.end };
+  }
+}
+
 /** When the next batch may start on a paced night. Undefined once nothing is waiting, so the night can end. */
-function nextBatchSlot(window: NightWindow, queue: BatchQueue): Date | undefined {
+function nextBatchSlot(window: Pick<NightWindow, "start" | "end">, queue: BatchQueue): Date | undefined {
   const counts = queue.counts();
   const waiting = counts.queued + counts.failed + counts.leased;
   if (waiting === 0) return undefined;
@@ -828,7 +847,10 @@ function nextBatchSlot(window: NightWindow, queue: BatchQueue): Date | undefined
   return paceSlot(window, finished, finished + waiting);
 }
 
-async function runScheduled(ctx: Context, window: NightWindow, handOffAt: Date | undefined): Promise<void> {
+async function runScheduled(ctx: Context, window: NightWindow, handOffAt: Date | undefined, pacedTrial = false): Promise<void> {
+  // A real night is paced when the safety file says so. A trial is short and watched, so it is paced only when asked.
+  const paced = ctx.config.pace === "spread" && (!window.trial || pacedTrial);
+  const hours = paced ? await paceHours(ctx, window) : undefined;
   // Set when the local SonarQube stayed down until the window closed, so the report says why nothing ran.
   let blocked: string | null = null;
   const sonarStep = async (queue: BatchQueue, spend: SpendGuard): Promise<StepResult> => {
@@ -871,8 +893,7 @@ async function runScheduled(ctx: Context, window: NightWindow, handOffAt: Date |
         await activationStep(ctx);
       },
       step: () => sonarStep(queue, spend),
-      // A supervised trial is short and someone watches it, so only a real night is paced.
-      ...(ctx.config.pace === "spread" && !window.trial ? { nextStartAt: () => nextBatchSlot(window, queue) } : {}),
+      ...(hours === undefined ? {} : { nextStartAt: () => nextBatchSlot(hours, queue) }),
       close: async (summary) => {
         await prStep(ctx);
         // Work may end before 07:00. The activation PR and the report ask a human, so they wait for the morning.
@@ -938,7 +959,7 @@ export async function main(argv: readonly string[], io: NightIo): Promise<number
   const planPath = flag(argv, "--plan");
   const prsOnly = argv.includes("--prs-only");
   if (nightDir === undefined) {
-    io.out("Usage: npm run night -- (--scheduled | --trial <minutes> [--label <name>]) [--hand-off-at <time>] | --night <dir> (--plan <plan> [--batches 3] | --prs-only)");
+    io.out("Usage: npm run night -- (--scheduled | --trial <minutes> [--label <name>] [--paced]) [--hand-off-at <time>] | --night <dir> (--plan <plan> [--batches 3] | --prs-only)");
     return 1;
   }
   await mkdir(stateDir(nightDir), { recursive: true });
@@ -953,6 +974,7 @@ export async function main(argv: readonly string[], io: NightIo): Promise<number
       nightDir,
       window,
       handOffAt,
+      pacedTrial: argv.includes("--paced"),
       planPath,
       prsOnly,
       batches: Number(flag(argv, "--batches") ?? 3),
@@ -970,6 +992,7 @@ interface NightArgs {
   readonly nightDir: string;
   readonly window: NightWindow | undefined;
   readonly handOffAt: Date | undefined;
+  readonly pacedTrial: boolean;
   readonly planPath: string | undefined;
   readonly prsOnly: boolean;
   readonly batches: number;
@@ -999,7 +1022,7 @@ async function runNight(io: NightIo, args: NightArgs): Promise<number> {
   const mode = window === undefined ? { step: prsOnly ? "prs" : "all" } : { step: "window", night: window.name };
   await ctx.ledger.log(prsOnly ? "run.resumed" : "run.started", ctx.runId, mode);
   try {
-    if (window !== undefined) await runScheduled(ctx, window, args.handOffAt);
+    if (window !== undefined) await runScheduled(ctx, window, args.handOffAt, args.pacedTrial);
     else {
       if (!prsOnly && planPath !== undefined) await solveByHand(ctx, planPath, args.batches);
       await prStep(ctx);

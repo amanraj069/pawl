@@ -51,6 +51,11 @@ export type SpecResults = ReadonlyMap<string, TestOutcome>;
 /** Retries for a failing test, so a slow first page compile is not taken for a broken fix. */
 export const PLAYWRIGHT_RETRIES = 2;
 
+/** Time one Playwright run may take. A few specs get 15 minutes, a whole suite gets 6 minutes a spec. */
+export function playwrightTimeoutMs(specs: number): number {
+  return Math.max(15, specs * 6) * 60_000;
+}
+
 const ran = (outcome: TestOutcome | undefined): boolean => outcome === "passed" || outcome === "flaky";
 
 export interface ScanResult {
@@ -605,9 +610,15 @@ export function defaultPorts(options: DefaultPortsOptions): VerifierPorts {
       const server = spawn(NPX, ["--no-install", "next", "dev", "-p", String(port)], { cwd: dir, env, detached: true, stdio: "ignore" });
       try {
         await waitForServer(port, 180_000);
-        await npx(["playwright", "test", "--config", join(work, "pawl.config.ts"), `--retries=${PLAYWRIGHT_RETRIES}`, ...specs.map((s) => s.replace(/^e2e\//, ""))], dir, 900_000);
+        const limit = playwrightTimeoutMs(specs.length);
+        const outcome = await npx(["playwright", "test", "--config", join(work, "pawl.config.ts"), `--retries=${PLAYWRIGHT_RETRIES}`, ...specs.map((s) => s.replace(/^e2e\//, ""))], dir, limit);
         const dirs = { rootDir: await realpath(work), testDir: await realpath(join(dir, "e2e")) };
-        return parsePlaywrightReport(await readFile(reportFile, "utf8"), dirs);
+        const report = await readFile(reportFile, "utf8").catch(() => null);
+        // No report means Playwright was stopped or never started. Say which, with its last words.
+        if (report === null) {
+          throw new VerifierError(`Playwright wrote no report for ${plural(specs.length, "spec")} within ${String(limit / 60_000)} minutes: ${outcome.output.trim().slice(-300) || "no output"}`);
+        }
+        return parsePlaywrightReport(report, dirs);
       } catch (error) {
         if (error instanceof VerifierError) throw error;
         throw new VerifierError(`Playwright did not produce a report: ${(error as Error).message}`);
