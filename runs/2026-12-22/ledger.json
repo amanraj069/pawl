@@ -1,0 +1,621 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "entryId": "audit-000000000000-b96b4b8de049",
+      "recordedAt": "2026-12-21T23:30:37.386Z",
+      "authorization": {
+        "protocol": "omega-operation-authorization/v0",
+        "principalId": "pawl-crew",
+        "action": "run.started",
+        "resource": "pawl.log",
+        "decision": "allow",
+        "matchedRole": "crew",
+        "matchedGrant": {
+          "resource": "pawl.log",
+          "actions": [
+            "run.started",
+            "run.resumed",
+            "run.completed",
+            "run.failed",
+            "step.started",
+            "step.completed",
+            "budget.limit",
+            "refusal"
+          ]
+        },
+        "reasons": [
+          "role \"crew\" grants run.started on pawl.log"
+        ],
+        "metadata": {
+          "step": "window",
+          "night": "2026-12-22",
+          "runId": "night-2026-12-21T23-30-37-328Z"
+        },
+        "authorizationId": "operation-authorization-b96b4b8de049c273",
+        "fingerprint": "b96b4b8de049c27315173aae3a10a7eff8811d2490705a99e23f56ff7acf5dc0",
+        "at": "2026-12-21T23:30:37.386Z"
+      },
+      "previousHash": null,
+      "alg": "sha256",
+      "hash": "455ea203577b9b2813b3ba17e305d8f1a08c506ca2ecb0ee702d1fdc01fb79d1"
+    },
+    {
+      "entryId": "audit-000000000001-019109bd0f5c",
+      "recordedAt": "2026-12-21T23:30:37.415Z",
+      "authorization": {
+        "protocol": "omega-operation-authorization/v0",
+        "principalId": "pawl-crew",
+        "action": "step.completed",
+        "resource": "pawl.log",
+        "decision": "allow",
+        "matchedRole": "crew",
+        "matchedGrant": {
+          "resource": "pawl.log",
+          "actions": [
+            "run.started",
+            "run.resumed",
+            "run.completed",
+            "run.failed",
+            "step.started",
+            "step.completed",
+            "budget.limit",
+            "refusal"
+          ]
+        },
+        "reasons": [
+          "role \"crew\" grants step.completed on pawl.log"
+        ],
+        "metadata": {
+          "step": "window.opened",
+          "name": "2026-12-22",
+          "closesAt": "2026-12-22T00:30:00.000Z",
+          "trial": false,
+          "runId": "night-2026-12-21T23-30-37-328Z"
+        },
+        "authorizationId": "operation-authorization-019109bd0f5c0786",
+        "fingerprint": "019109bd0f5c0786bbd7ffe10924b422b4a3ddc510c96ba5e28a2be3860afbc9",
+        "at": "2026-12-21T23:30:37.415Z"
+      },
+      "previousHash": "455ea203577b9b2813b3ba17e305d8f1a08c506ca2ecb0ee702d1fdc01fb79d1",
+      "alg": "sha256",
+      "hash": "8568b65068797622084204f699f6387de74344db1155b0633bea0d68df29c425"
+    },
+    {
+      "entryId": "audit-000000000002-df4180ba1b54",
+      "recordedAt": "2026-12-21T23:30:37.470Z",
+      "authorization": {
+        "protocol": "omega-operation-authorization/v0",
+        "principalId": "pawl-planner",
+        "action": "scan.local",
+        "resource": "tool",
+        "decision": "allow",
+        "matchedRole": "planner-night",
+        "matchedGrant": {
+          "resource": "tool",
+          "actions": [
+            "sonar.read",
+            "scan.local"
+          ]
+        },
+        "reasons": [
+          "role \"planner-night\" grants scan.local on tool"
+        ],
+        "metadata": {
+          "step": "refresh"
+        },
+        "authorizationId": "operation-authorization-df4180ba1b543800",
+        "fingerprint": "df4180ba1b5438002bb0c3653fc8f40a5345c3786194317aad8b3493e533302b",
+        "at": "2026-12-21T23:30:37.461Z"
+      },
+      "previousHash": "8568b65068797622084204f699f6387de74344db1155b0633bea0d68df29c425",
+      "alg": "sha256",
+      "hash": "fd566ae233f323524ede8d9b5840ceb009b6cf5be94459f9816c6ecac2474fec"
+    },
+    {
+      "entryId": "audit-000000000003-3d895ed8449a",
+      "recordedAt": "2026-12-21T23:31:28.112Z",
+      "authorization": {
+        "protocol": "omega-operation-authorization/v0",
+        "principalId": "pawl-crew",
+        "action": "step.completed",
+        "resource": "pawl.log",
+        "decision": "allow",
+        "matchedRole": "crew",
+        "matchedGrant": {
+          "resource": "pawl.log",
+          "actions": [
+            "run.started",
+            "run.resumed",
+            "run.completed",
+            "run.failed",
+            "step.started",
+            "step.completed",
+            "budget.limit",
+            "refusal"
+          ]
+        },
+        "reasons": [
+          "role \"crew\" grants step.completed on pawl.log"
+        ],
+        "metadata": {
+          "step": "refresh",
+          "sonarTaskId": "c1317b77-0e9f-42b6-8f04-48e5fc3d606a",
+          "baseSha": "d58f71cffe508e1f8d58c59f966234d441db998f",
+          "runId": "night-2026-12-21T23-30-37-328Z"
+        },
+        "authorizationId": "operation-authorization-3d895ed8449ad6f7",
+        "fingerprint": "3d895ed8449ad6f763d9cc81d451fd83470c0d483ad32ecce586c53bcc13ea9d",
+        "at": "2026-12-21T23:31:28.112Z"
+      },
+      "previousHash": "fd566ae233f323524ede8d9b5840ceb009b6cf5be94459f9816c6ecac2474fec",
+      "alg": "sha256",
+      "hash": "cdd98bb5e289ed91b56cd3972012f814c5e92ae2ac13f4a9b43dd5c9101c5e83"
+    },
+    {
+      "entryId": "audit-000000000004-f9431e5489f8",
+      "recordedAt": "2026-12-21T23:31:31.317Z",
+      "authorization": {
+        "protocol": "omega-operation-authorization/v0",
+        "principalId": "pawl-keeper",
+        "action": "scan.local",
+        "resource": "tool",
+        "decision": "allow",
+        "matchedRole": "keeper-night",
+        "matchedGrant": {
+          "resource": "tool",
+          "actions": [
+            "sonar.read",
+            "scan.local"
+          ]
+        },
+        "reasons": [
+          "role \"keeper-night\" grants scan.local on tool"
+        ],
+        "metadata": {
+          "step": "activation"
+        },
+        "authorizationId": "operation-authorization-f9431e5489f84c71",
+        "fingerprint": "f9431e5489f84c7108e9b514733cc199a115189970bea17975677eafb2fe3e86",
+        "at": "2026-12-21T23:31:31.316Z"
+      },
+      "previousHash": "cdd98bb5e289ed91b56cd3972012f814c5e92ae2ac13f4a9b43dd5c9101c5e83",
+      "alg": "sha256",
+      "hash": "7bc1bf04fe6997e620037df9df68db5b1d9b63d2e98c883aa3d238efd545c455"
+    },
+    {
+      "entryId": "audit-000000000005-0bf1c64ed7e9",
+      "recordedAt": "2026-12-21T23:47:47.899Z",
+      "authorization": {
+        "protocol": "omega-operation-authorization/v0",
+        "principalId": "pawl-crew",
+        "action": "step.completed",
+        "resource": "pawl.log",
+        "decision": "allow",
+        "matchedRole": "crew",
+        "matchedGrant": {
+          "resource": "pawl.log",
+          "actions": [
+            "run.started",
+            "run.resumed",
+            "run.completed",
+            "run.failed",
+            "step.started",
+            "step.completed",
+            "budget.limit",
+            "refusal"
+          ]
+        },
+        "reasons": [
+          "role \"crew\" grants step.completed on pawl.log"
+        ],
+        "metadata": {
+          "step": "activation",
+          "outcome": "failed",
+          "reason": "Playwright did not produce a report: ENOENT: no such file or directory, open '/tmp/pawl-playwright-jUoft0/report.json'",
+          "runId": "night-2026-12-21T23-30-37-328Z"
+        },
+        "authorizationId": "operation-authorization-0bf1c64ed7e95cf0",
+        "fingerprint": "0bf1c64ed7e95cf08a5603be221b66a19a1ca0957bd1decdf696b63a9d9e5a2b",
+        "at": "2026-12-21T23:47:47.899Z"
+      },
+      "previousHash": "7bc1bf04fe6997e620037df9df68db5b1d9b63d2e98c883aa3d238efd545c455",
+      "alg": "sha256",
+      "hash": "13555754823eb3e0198dc0570608369f30afd2fda040397abf001f63ca2b3e04"
+    },
+    {
+      "entryId": "audit-000000000006-d031a4bf447f",
+      "recordedAt": "2026-12-21T23:47:48.418Z",
+      "authorization": {
+        "protocol": "omega-operation-authorization/v0",
+        "principalId": "pawl-solver",
+        "action": "worktree.write",
+        "resource": "tool",
+        "decision": "allow",
+        "matchedRole": "solver-night",
+        "matchedGrant": {
+          "resource": "tool",
+          "actions": [
+            "worktree.write",
+            "git.commit"
+          ]
+        },
+        "reasons": [
+          "role \"solver-night\" grants worktree.write on tool"
+        ],
+        "metadata": {
+          "batch": "S3776-01",
+          "rule": "typescript:S3776"
+        },
+        "authorizationId": "operation-authorization-d031a4bf447fcfa0",
+        "fingerprint": "d031a4bf447fcfa09bfa869c5e64dc6f582ba0d89c55ba6bf0033364a7534a7d",
+        "at": "2026-12-21T23:47:48.418Z"
+      },
+      "previousHash": "13555754823eb3e0198dc0570608369f30afd2fda040397abf001f63ca2b3e04",
+      "alg": "sha256",
+      "hash": "23d5c04bf574eb625e7fe11d9f592a5081cd668245abaa802c5a3836887ae132"
+    },
+    {
+      "entryId": "audit-000000000007-a59741bb8f20",
+      "recordedAt": "2026-12-21T23:50:08.923Z",
+      "authorization": {
+        "protocol": "omega-operation-authorization/v0",
+        "principalId": "pawl-crew",
+        "action": "refusal",
+        "resource": "pawl.log",
+        "decision": "allow",
+        "matchedRole": "crew",
+        "matchedGrant": {
+          "resource": "pawl.log",
+          "actions": [
+            "run.started",
+            "run.resumed",
+            "run.completed",
+            "run.failed",
+            "step.started",
+            "step.completed",
+            "budget.limit",
+            "refusal"
+          ]
+        },
+        "reasons": [
+          "role \"crew\" grants refusal on pawl.log"
+        ],
+        "metadata": {
+          "batch": "S3776-01",
+          "rule": "typescript:S3776",
+          "reason": "scope: changes 229 lines, over the cap of 200",
+          "runId": "night-2026-12-21T23-30-37-328Z"
+        },
+        "authorizationId": "operation-authorization-a59741bb8f201522",
+        "fingerprint": "a59741bb8f201522d75c71ad44eb8639db0054068ee62c235c2fbe1619982037",
+        "at": "2026-12-21T23:50:08.923Z"
+      },
+      "previousHash": "23d5c04bf574eb625e7fe11d9f592a5081cd668245abaa802c5a3836887ae132",
+      "alg": "sha256",
+      "hash": "3b11f989df3f1aa3db4a3089ca02fe1864e658fe3f9f22b852375fa67970349c"
+    },
+    {
+      "entryId": "audit-000000000008-58744aeb8a1d",
+      "recordedAt": "2026-12-21T23:50:09.506Z",
+      "authorization": {
+        "protocol": "omega-operation-authorization/v0",
+        "principalId": "pawl-solver",
+        "action": "worktree.write",
+        "resource": "tool",
+        "decision": "allow",
+        "matchedRole": "solver-night",
+        "matchedGrant": {
+          "resource": "tool",
+          "actions": [
+            "worktree.write",
+            "git.commit"
+          ]
+        },
+        "reasons": [
+          "role \"solver-night\" grants worktree.write on tool"
+        ],
+        "metadata": {
+          "batch": "S3776-02",
+          "rule": "typescript:S3776"
+        },
+        "authorizationId": "operation-authorization-58744aeb8a1dbdb7",
+        "fingerprint": "58744aeb8a1dbdb740d871e4e6f8a393d18072df31afc1bbff1f1ee1f56cb2db",
+        "at": "2026-12-21T23:50:09.505Z"
+      },
+      "previousHash": "3b11f989df3f1aa3db4a3089ca02fe1864e658fe3f9f22b852375fa67970349c",
+      "alg": "sha256",
+      "hash": "14cd641598f5571f46217d69e157fdb5071b9f396bbfc773bdf2208bbf167863"
+    },
+    {
+      "entryId": "audit-000000000009-63aed354ceb3",
+      "recordedAt": "2026-12-21T23:55:51.322Z",
+      "authorization": {
+        "protocol": "omega-operation-authorization/v0",
+        "principalId": "pawl-crew",
+        "action": "budget.limit",
+        "resource": "pawl.log",
+        "decision": "allow",
+        "matchedRole": "crew",
+        "matchedGrant": {
+          "resource": "pawl.log",
+          "actions": [
+            "run.started",
+            "run.resumed",
+            "run.completed",
+            "run.failed",
+            "step.started",
+            "step.completed",
+            "budget.limit",
+            "refusal"
+          ]
+        },
+        "reasons": [
+          "role \"crew\" grants budget.limit on pawl.log"
+        ],
+        "metadata": {
+          "batch": "S3776-02",
+          "rule": "typescript:S3776",
+          "scope": "rule",
+          "reason": "Budget limit hit for rule typescript:S3776: Projected run cost $2.2357 would exceed budget $2.0000 (spent $0.7460 + estimated $1.4897).",
+          "runId": "night-2026-12-21T23-30-37-328Z"
+        },
+        "authorizationId": "operation-authorization-63aed354ceb3a80e",
+        "fingerprint": "63aed354ceb3a80e4d80085bd25699e259d1c8a83ffa1e4c120e2de455d1177b",
+        "at": "2026-12-21T23:55:51.322Z"
+      },
+      "previousHash": "14cd641598f5571f46217d69e157fdb5071b9f396bbfc773bdf2208bbf167863",
+      "alg": "sha256",
+      "hash": "5772600f4facefb2d287ed6181b309e9b9c99413374cba21b927fda582a2acc8"
+    },
+    {
+      "entryId": "audit-000000000010-a61e2e8bf304",
+      "recordedAt": "2026-12-21T23:55:55.771Z",
+      "authorization": {
+        "protocol": "omega-operation-authorization/v0",
+        "principalId": "pawl-crew",
+        "action": "refusal",
+        "resource": "pawl.log",
+        "decision": "allow",
+        "matchedRole": "crew",
+        "matchedGrant": {
+          "resource": "pawl.log",
+          "actions": [
+            "run.started",
+            "run.resumed",
+            "run.completed",
+            "run.failed",
+            "step.started",
+            "step.completed",
+            "budget.limit",
+            "refusal"
+          ]
+        },
+        "reasons": [
+          "role \"crew\" grants refusal on pawl.log"
+        ],
+        "metadata": {
+          "batch": "S3776-02",
+          "rule": "typescript:S3776",
+          "reason": "scope: changes 1225 lines, over the cap of 200",
+          "runId": "night-2026-12-21T23-30-37-328Z"
+        },
+        "authorizationId": "operation-authorization-a61e2e8bf3049892",
+        "fingerprint": "a61e2e8bf304989213fcffb754ce741c9f5ec7f3dd9d60dd8251abda0a945156",
+        "at": "2026-12-21T23:55:55.771Z"
+      },
+      "previousHash": "5772600f4facefb2d287ed6181b309e9b9c99413374cba21b927fda582a2acc8",
+      "alg": "sha256",
+      "hash": "a9967c57b6d2d041725b32eabfdc0de637daa9b2d3e82802795253722bea49aa"
+    },
+    {
+      "entryId": "audit-000000000011-d00edce9897f",
+      "recordedAt": "2026-12-21T23:55:56.394Z",
+      "authorization": {
+        "protocol": "omega-operation-authorization/v0",
+        "principalId": "pawl-solver",
+        "action": "worktree.write",
+        "resource": "tool",
+        "decision": "allow",
+        "matchedRole": "solver-night",
+        "matchedGrant": {
+          "resource": "tool",
+          "actions": [
+            "worktree.write",
+            "git.commit"
+          ]
+        },
+        "reasons": [
+          "role \"solver-night\" grants worktree.write on tool"
+        ],
+        "metadata": {
+          "batch": "S3358-04",
+          "rule": "typescript:S3358"
+        },
+        "authorizationId": "operation-authorization-d00edce9897fd950",
+        "fingerprint": "d00edce9897fd9504d2be166f21b187ba79e05d385d61914782ecc050249d823",
+        "at": "2026-12-21T23:55:56.393Z"
+      },
+      "previousHash": "a9967c57b6d2d041725b32eabfdc0de637daa9b2d3e82802795253722bea49aa",
+      "alg": "sha256",
+      "hash": "fbecaae388be16858c2a9b68fecefd38b979e83e4c9cd01257cab8f733b6c76b"
+    },
+    {
+      "entryId": "audit-000000000012-d00edce9897f",
+      "recordedAt": "2026-12-22T00:13:28.628Z",
+      "authorization": {
+        "protocol": "omega-operation-authorization/v0",
+        "principalId": "pawl-solver",
+        "action": "worktree.write",
+        "resource": "tool",
+        "decision": "allow",
+        "matchedRole": "solver-night",
+        "matchedGrant": {
+          "resource": "tool",
+          "actions": [
+            "worktree.write",
+            "git.commit"
+          ]
+        },
+        "reasons": [
+          "role \"solver-night\" grants worktree.write on tool"
+        ],
+        "metadata": {
+          "batch": "S3358-04",
+          "rule": "typescript:S3358"
+        },
+        "authorizationId": "operation-authorization-d00edce9897fd950",
+        "fingerprint": "d00edce9897fd9504d2be166f21b187ba79e05d385d61914782ecc050249d823",
+        "at": "2026-12-22T00:13:28.628Z"
+      },
+      "previousHash": "fbecaae388be16858c2a9b68fecefd38b979e83e4c9cd01257cab8f733b6c76b",
+      "alg": "sha256",
+      "hash": "52b8a76fe80741ed67e3e8d7fd1c33832996e82029d4e7051bc9042aa6333b17"
+    },
+    {
+      "entryId": "audit-000000000013-6c702fdd5461",
+      "recordedAt": "2026-12-22T00:30:27.155Z",
+      "authorization": {
+        "protocol": "omega-operation-authorization/v0",
+        "principalId": "pawl-crew",
+        "action": "step.completed",
+        "resource": "pawl.log",
+        "decision": "allow",
+        "matchedRole": "crew",
+        "matchedGrant": {
+          "resource": "pawl.log",
+          "actions": [
+            "run.started",
+            "run.resumed",
+            "run.completed",
+            "run.failed",
+            "step.started",
+            "step.completed",
+            "budget.limit",
+            "refusal"
+          ]
+        },
+        "reasons": [
+          "role \"crew\" grants step.completed on pawl.log"
+        ],
+        "metadata": {
+          "step": "window.closed",
+          "steps": 9,
+          "reason": "the window closed",
+          "runId": "night-2026-12-21T23-30-37-328Z"
+        },
+        "authorizationId": "operation-authorization-6c702fdd54614658",
+        "fingerprint": "6c702fdd546146585f78bf59108227611fe4fd8ba228748136a691c26d1bd5cc",
+        "at": "2026-12-22T00:30:27.155Z"
+      },
+      "previousHash": "52b8a76fe80741ed67e3e8d7fd1c33832996e82029d4e7051bc9042aa6333b17",
+      "alg": "sha256",
+      "hash": "08731ef32d12947650a23df558a6897660ca5131986af515f111ddc45cc941d8"
+    },
+    {
+      "entryId": "audit-000000000014-422937a2e4b3",
+      "recordedAt": "2026-12-22T01:30:00.036Z",
+      "authorization": {
+        "protocol": "omega-operation-authorization/v0",
+        "principalId": "pawl-reporter",
+        "action": "github.report.write",
+        "resource": "tool",
+        "decision": "allow",
+        "matchedRole": "reporter-day",
+        "matchedGrant": {
+          "resource": "tool",
+          "actions": [
+            "github.draftPr.create",
+            "github.pr.create",
+            "github.report.write",
+            "notify.phone"
+          ]
+        },
+        "reasons": [
+          "role \"reporter-day\" grants github.report.write on tool"
+        ],
+        "metadata": {
+          "night": "2026-12-22"
+        },
+        "authorizationId": "operation-authorization-422937a2e4b37cd6",
+        "fingerprint": "422937a2e4b37cd6d786e18e748f319f4ef0e1f84e887ec1b266b8ba3cfc3f90",
+        "at": "2026-12-22T01:30:00.036Z"
+      },
+      "previousHash": "08731ef32d12947650a23df558a6897660ca5131986af515f111ddc45cc941d8",
+      "alg": "sha256",
+      "hash": "198ab1b6e7c8941afe8472bac802b09ac646d6788bf2088144ec3d37645ac718"
+    },
+    {
+      "entryId": "audit-000000000015-d8daf1f05f16",
+      "recordedAt": "2026-12-22T01:30:01.303Z",
+      "authorization": {
+        "protocol": "omega-operation-authorization/v0",
+        "principalId": "pawl-reporter",
+        "action": "notify.phone",
+        "resource": "tool",
+        "decision": "allow",
+        "matchedRole": "reporter-day",
+        "matchedGrant": {
+          "resource": "tool",
+          "actions": [
+            "github.draftPr.create",
+            "github.pr.create",
+            "github.report.write",
+            "notify.phone"
+          ]
+        },
+        "reasons": [
+          "role \"reporter-day\" grants notify.phone on tool"
+        ],
+        "metadata": {
+          "lines": 5
+        },
+        "authorizationId": "operation-authorization-d8daf1f05f1621fb",
+        "fingerprint": "d8daf1f05f1621fb6c4416727198aaca662dafe71decd30dea83cfb5596970c7",
+        "at": "2026-12-22T01:30:01.302Z"
+      },
+      "previousHash": "198ab1b6e7c8941afe8472bac802b09ac646d6788bf2088144ec3d37645ac718",
+      "alg": "sha256",
+      "hash": "0d4347c9ee985489f2bf534e93d134eb1426c430a873e4248a23e37e33ab3084"
+    },
+    {
+      "entryId": "audit-000000000016-908db4ff530b",
+      "recordedAt": "2026-12-22T01:30:02.432Z",
+      "authorization": {
+        "protocol": "omega-operation-authorization/v0",
+        "principalId": "pawl-crew",
+        "action": "run.completed",
+        "resource": "pawl.log",
+        "decision": "allow",
+        "matchedRole": "crew",
+        "matchedGrant": {
+          "resource": "pawl.log",
+          "actions": [
+            "run.started",
+            "run.resumed",
+            "run.completed",
+            "run.failed",
+            "step.started",
+            "step.completed",
+            "budget.limit",
+            "refusal"
+          ]
+        },
+        "reasons": [
+          "role \"crew\" grants run.completed on pawl.log"
+        ],
+        "metadata": {
+          "receipts": 2,
+          "accepted": 0,
+          "runId": "night-2026-12-21T23-30-37-328Z"
+        },
+        "authorizationId": "operation-authorization-908db4ff530bf598",
+        "fingerprint": "908db4ff530bf598a12af99f3507b191bda402e06d180aa9e746d5592e3271d3",
+        "at": "2026-12-22T01:30:02.432Z"
+      },
+      "previousHash": "0d4347c9ee985489f2bf534e93d134eb1426c430a873e4248a23e37e33ab3084",
+      "alg": "sha256",
+      "hash": "fd65075d6102433b00974aae3fabae57cb2965aacdc7a978ce57e26a786518b9"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S3776",
+  "batchId": "S3776-01",
+  "idempotencyKey": "typescript:S3776:412832aeed19",
+  "runId": "night-2026-12-21T23-30-37-328Z",
+  "tirionSessionId": "sess_24cb6438ff1367f4",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.745986,
+  "subscriptionCoveredUsd": 0.745986,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/badges/page.tsx",
+      "src/app/dashboard/academia/page.tsx",
+      "src/app/dashboard/notes/extensions/CodeBlockComponent.tsx"
+    ],
+    "added": 131,
+    "removed": 98,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S3776-01-06754b42",
+    "branch": "pawl/night-2026-12-21T23-30-37-328Z/S3776-01-06754b42",
+    "baseSha": "d58f71cffe508e1f8d58c59f966234d441db998f",
+    "kept": true
+  },
+  "finalText": "I fixed all 5 violations across the three files. The type check (`npx --no-install tsc --noEmit`) and eslint on the changed files both pass offline. I didn't have Vortex Guide or Vortex Verify, so I couldn't read the rule's guidelines or get an analyser to confirm the new scores. The complexity drops below are my own estimates from the rule's scoring.\n\nThings a reviewer should know:\n- **Sort menu:** it now builds its options from a list. Each option checks `` `${sortBy}-${sortOrder}` === option.value ``, which gives the same result as the old `sortBy === … && sortOrder === …` checks. The text renders the same (\"✓ Name (A-Z)\" and so on). The only addition is a React `key` on each option.\n- **Moved comments:** the sort comments moved with the code into the new helpers. Their wording is unchanged.\n- **Unchanged code:** I left the existing `eslint-disable` comments and every other issue as they were.\n\nsrc/app/badges/page.tsx: Moved the progress bar out of `BadgeCard` into a new `BadgeProgressRow` component, taking `pct` and its conditionals with it, so `BadgeCard` drops below 15.\nsrc/app/badges/page.tsx: Moved the sort callback out of `BadgesPage` into module-level `compareBadges`, with the prestige and progress cases in new `comparePrestige` and `compareProgress` helpers, which fixes the line-251 callback. The logic is unchanged.\nsrc/app/badges/page.tsx: Replaced the six hand-written sort `<option>`s, each with its own `&&` and ternary check, with a `SORT_OPTIONS.map`. Together with the moved callback, this brings `BadgesPage` (line 206) below 15. I also added `SortBy` and `SortOrder` type aliases for the repeated union types.\nsrc/app/dashboard/academia/page.tsx: Moved the card's drag/drop/just-swapped class conditionals out of the `semesters.map` callback into a new `getSemesterCardStateClasses(semesterId, index)` helper that returns the same class string, so the callback drops below 15.\nsrc/app/dashboard/notes/extensions/CodeBlockComponent.tsx: Replaced 16 `isDarkMode ? … : …` colour ternaries, including the three active-language colours, with one lookup into a new `CODE_BLOCK_COLORS` table. The colour values are identical, so `CodeBlockComponent` drops below 15."
+}

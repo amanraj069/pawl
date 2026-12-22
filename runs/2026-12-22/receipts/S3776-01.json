@@ -1,0 +1,77 @@
+{
+  "rule": "typescript:S3776",
+  "batch": "S3776-01",
+  "files": [
+    "src/app/badges/page.tsx",
+    "src/app/dashboard/academia/page.tsx",
+    "src/app/dashboard/notes/extensions/CodeBlockComponent.tsx"
+  ],
+  "idempotencyKey": "typescript:S3776:412832aeed19",
+  "verdict": "refused",
+  "reason": "scope: changes 229 lines, over the cap of 200",
+  "checks": [
+    {
+      "name": "anti-gaming",
+      "status": "passed",
+      "evidence": "no suppressions, no any types, no test changes, 223 Playwright tests before and after"
+    },
+    {
+      "name": "scope",
+      "status": "failed",
+      "evidence": "changes 229 lines, over the cap of 200"
+    },
+    {
+      "name": "build",
+      "status": "skipped",
+      "evidence": "not run because scope failed"
+    },
+    {
+      "name": "tests",
+      "status": "skipped",
+      "evidence": "not run because scope failed"
+    },
+    {
+      "name": "sonarqube",
+      "status": "skipped",
+      "evidence": "not run because scope failed"
+    },
+    {
+      "name": "trajectory",
+      "status": "passed",
+      "evidence": "score 1: 0 files outside the batch, no removed violation counted, 0 retries, 0 Vortex rounds, 0 denied calls"
+    }
+  ],
+  "sonarAnalysisId": null,
+  "sonarTaskIds": {
+    "before": null,
+    "after": null
+  },
+  "violations": {
+    "before": null,
+    "after": null
+  },
+  "prGate": "none",
+  "prNumber": null,
+  "omegaRunId": "night-2026-12-21T23-30-37-328Z",
+  "verifiedTreeRunId": "night-2026-12-21T23-30-37-328Z:S3776-01",
+  "observeTraceId": null,
+  "tirionSessionId": "sess_24cb6438ff1367f4",
+  "model": "claude-opus-5-5",
+  "vortex": {
+    "phase": "off",
+    "introduced": null,
+    "solvedByVortex": null,
+    "leftAfterFreshAnalysis": null
+  },
+  "tests": null,
+  "trajectoryScore": 1,
+  "costUsd": 0.745986,
+  "diff": {
+    "added": 131,
+    "removed": 98
+  },
+  "pending": [
+    "observeTraceId"
+  ],
+  "createdAt": "2026-12-21T23:50:08.921Z"
+}
