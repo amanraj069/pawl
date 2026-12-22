@@ -133,7 +133,7 @@ describe("buildReport", () => {
     ];
     const report = buildReport(input({ ledger }));
     expect(report.title).toBe("Pawl morning report 2026-12-20: 2 fixes verified, 2 refused");
-    expect(report.markdown).toContain("* Refused S3358-07 for `typescript:S3358`: Tirion asked for a permission and fail on ask refused it");
+    expect(report.markdown).toContain("* S3358-07 refused: Tirion asked for a permission and fail on ask refused it");
     expect(report.markdown).not.toContain("already in a receipt");
     expect(refusalsOf([], [entry("refusal", "allow", { batch: "S3358-08" })])).toEqual([{ batch: "S3358-08", rule: "no rule recorded", reason: null }]);
   });
@@ -144,7 +144,9 @@ describe("buildReport", () => {
     expect(lines[0]).toBe("**Night 2026-12-20: 10 violations of 1 rule fixed, pending your merge, no rule ready to switch on yet, 0 demoted, 2 fixes wait for you.**");
     // One short paragraph tells the night, then the decisions follow at once.
     expect(lines[2]).toBe(storyOf(input()));
-    expect(lines[4]).toBe("## Decide");
+    // Then the one thing that needs you, and the decisions.
+    expect(lines[4]).toBe("**Needs you:** Review 2 fixes, about 2 minutes. Merge the ones you accept and close the rest.");
+    expect(lines[6]).toBe("## Decide");
     expect(report.title).toBe("Pawl morning report 2026-12-20: 2 fixes verified, 1 refused");
     const boxes = lines.filter((l) => l.startsWith("* [ ] Accept"));
     expect(boxes).toEqual([
@@ -165,7 +167,7 @@ describe("buildReport", () => {
     const lines = md.split("\n");
     expect(lines.indexOf("## What went wrong")).toBeGreaterThan(lines.indexOf("## Three numbers"));
     expect(lines.indexOf("## What went wrong")).toBeLessThan(lines.indexOf("<summary>Trust</summary>"));
-    expect(md).toContain("* Refused S3358-03 for `typescript:S3358`: tests: 1 test passed before the fix and fail after it");
+    expect(md).toContain("* S3358-03 refused: tests: 1 test passed before the fix and fail after it");
     expect(md).toContain("* Vortex counts were not measured for 3 batches, because Vortex is unavailable for this SonarQube organization");
     expect(md).toContain("Vortex: not measured, Vortex is unavailable for this SonarQube organization.");
     expect(md).toContain("Trajectory scores: none recorded tonight.");
@@ -201,14 +203,15 @@ describe("buildReport", () => {
     );
     expect(r.markdown).toContain("* `typescript:S5843` has no violations left on main but is not ready to switch on: ratchet: no merged fix to revert yet");
     expect(r.markdown).not.toContain("No rule is ready to switch on yet.");
-    expect(r.phone.split("\n")[1]).toBe("Ready to switch on: typescript:S4634 (sonarjs/prefer-promise-shorthand)");
+    expect(r.phone.split("\n")[2]).toBe("Needs you: Merge target app PR #70 to switch S4634 on for good. Then review 2 fixes, about 2 minutes.");
+    expect(r.markdown).toContain("**Needs you:** Merge target app PR #70 to switch S4634 on for good.");
     const [ready, held] = activations as [(typeof activations)[0], (typeof activations)[1]];
     const unopened = buildReport(input({ activations: [{ ...ready, prNumber: null }] }));
     expect(unopened.markdown.split("\n")[0]).toContain("no rule ready to switch on yet");
     const bare = buildReport(input({ activations: [{ rule: "r", eslintRule: null, ready: true, reason: null, prNumber: 3, tests: null }, { ...held, reason: null }] }));
     expect(bare.markdown).toContain("* Switch on `r`: merge target app PR #3 to turn `r` on as an error. Main has no open violation, ESLint passes with it on, reverting a merged fix makes ESLint fail.");
     expect(bare.markdown).toContain("not ready to switch on: no reason recorded");
-    expect(bare.phone).toContain("Ready to switch on: r (no ESLint rule)");
+    expect(bare.phone).toContain("Needs you: Merge target app PR #3 to switch r on for good.");
   });
 
   it("writes Pawl's own copy with no semicolons and no dashes", () => {
@@ -217,12 +220,13 @@ describe("buildReport", () => {
     expect(copy).not.toMatch(/[–—]| - /);
   });
 
-  it("makes a five line phone summary", () => {
+  it("sends a short handover to the phone: done, what needs you and what went wrong", () => {
     expect(buildReport(input()).phone.split("\n")).toEqual([
-      "Pawl, night 2026-12-20: 2 fixes verified, 1 refused",
-      "Ready to switch on: none yet",
-      "2 probation fixes wait for you (about 2 minutes)",
-      "Cost $0.78, 7h 52m unattended, 0 crashes",
+      "Pawl handover, Night 2026-12-20",
+      "Done: 2 fixes proved, clearing 10 violations of 1 rule, pending your merge.",
+      "Needs you: Review 2 fixes, about 2 minutes. Merge the ones you accept and close the rest.",
+      "Went wrong: S3358-03 refused: tests: 1 test passed before the fix and fail after it",
+      "7h 52m unattended, 0 crashes, $0.78",
       "Report: <issue link>",
     ]);
   });
@@ -257,10 +261,16 @@ describe("buildReport", () => {
     expect(r.markdown).toContain("* `typescript:S3358`: 1 of 2 accepted, 1 revert");
     expect(r.markdown).toContain("* `typescript:S3358` moved from promoted to demoted because a check failed");
     expect(r.markdown).toContain("Vortex: introduced 2, solved by Vortex 1.");
-    expect(r.markdown).toContain("* Refused S3358-09 for `typescript:S3358`: no reason recorded");
+    expect(r.markdown).toContain("* S3358-09 refused: no reason recorded");
     expect(r.markdown).toContain("* 1 crash, 1 resume");
     expect(r.markdown).toContain("with 1 human input");
-    expect(r.phone.split("\n")[0]).toBe("Pawl, trial 2026-12-19: 0 fixes verified, 1 refused");
+    expect(r.phone.split("\n").slice(0, 4)).toEqual([
+      "Pawl handover, Trial 2026-12-19",
+      "Done: No fix proved.",
+      "Needs you: Nothing to review. Read what went wrong.",
+      "Went wrong: S3358-09 refused: no reason recorded, and 2 more in the report",
+    ]);
+    expect(r.phone).toContain("Ladder: S3358 demoted");
     expect(verdictLine(input({ receipts: [] }))).toContain("no fix verified");
   });
 });
@@ -359,7 +369,7 @@ describe("the story of the night", () => {
     expect(story).toContain("The heaviest lift was S3358-04 at 50 changed lines. The lightest was S3358-05 at 3.");
     expect(story).toContain("The bill is $1.00, which is $0.50 a fix.");
     expect(story.endsWith("Nothing is merged yet. That part is yours.")).toBe(true);
-    expect(buildReport(input()).markdown).toContain(`\n\n${storyOf(input())}\n\n## Decide`);
+    expect(buildReport(input()).markdown).toContain(`\n\n${storyOf(input())}\n\n**Needs you:**`);
   });
 
   it("says so when the night was clean, quiet or humbling", () => {

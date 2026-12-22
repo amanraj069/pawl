@@ -164,6 +164,8 @@ export interface NightView {
   readonly numbers: NightNumbers;
   readonly batches: readonly BatchView[];
   readonly limits: readonly string[];
+  /** Failed steps, crashes and waits from the run log, in plain words. */
+  readonly stepProblems: readonly string[];
   readonly activations: readonly ActivationView[];
   readonly moves: readonly MoveView[];
   readonly vortex: string;

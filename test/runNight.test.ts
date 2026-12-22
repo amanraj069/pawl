@@ -433,11 +433,12 @@ describe("run-night", () => {
     const report = await readFile(join(night, "morning-report.md"), "utf8");
     expect(report).toContain("Trial 2026-12-19: 15 violations of 1 rule fixed, pending your merge");
     expect(s.lines).toContain(`Morning report created: https://github.com/${REPO}/issues/901`);
-    expect(s.lines.find((l) => l.startsWith("Pawl, trial 2026-12-19: 3 fixes verified"))?.split("\n")).toEqual([
-      "Pawl, trial 2026-12-19: 3 fixes verified, 0 refused",
-      "Ready to switch on: none yet",
-      "3 probation fixes wait for you (about 3 minutes)",
-      "Cost $0.75, 0h 0m unattended, 0 crashes",
+    expect(s.lines.find((l) => l.startsWith("Pawl handover, Trial 2026-12-19"))?.split("\n")).toEqual([
+      "Pawl handover, Trial 2026-12-19",
+      "Done: 3 fixes proved, clearing 15 violations of 1 rule, pending your merge.",
+      "Needs you: Review 3 fixes, about 3 minutes. Merge the ones you accept and close the rest.",
+      "Went wrong: nothing",
+      "0m unattended, 0 crashes, $0.75",
       `Report: https://github.com/${REPO}/issues/901`,
     ]);
     const ledger = await new Ledger(join(night, "ledger.json")).entries();
