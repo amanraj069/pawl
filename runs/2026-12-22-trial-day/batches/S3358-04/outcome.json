@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S3358",
+  "batchId": "S3358-04",
+  "idempotencyKey": "typescript:S3358:2e7dfd3a19e8",
+  "runId": "night-2026-12-22T06-16-46-575Z",
+  "tirionSessionId": "sess_871696c096392af6",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.371933,
+  "subscriptionCoveredUsd": 0.371933,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/error.tsx",
+      "src/app/hosted/[quizId]/page.tsx",
+      "src/app/joinQuiz/page.tsx"
+    ],
+    "added": 79,
+    "removed": 67,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S3358-04-14717939",
+    "branch": "pawl/night-2026-12-22T06-16-46-575Z/S3358-04-14717939",
+    "baseSha": "d58f71cffe508e1f8d58c59f966234d441db998f",
+    "kept": true
+  },
+  "finalText": "I fixed all 13 nested ternaries across the three files. The type check (`npx --no-install tsc --noEmit`) and eslint on the three files both pass with no output. Vortex Guide and Vortex Verify aren't available in this session, so neither of those steps ran.\n\nOne small difference to check: in `joinQuiz/page.tsx` the four screens (removed, quiz ended, question, lobby) are now four separate blocks instead of one chain. The same screen shows in every case. When the screen changes, React now rebuilds its outer `div` instead of possibly reusing the old one. You won't see this on the page.\n\nsrc/app/error.tsx: moved the \"Reloading… / didn't finish loading / Something went wrong\" heading choice into a `title` variable set with `if`/`else if` before the return.\nsrc/app/hosted/[quizId]/page.tsx: replaced the nested `ring` colour ternary with `let ring` plus `if`/`else if`. Moved the \"Quiz complete\" / \"Quiz not started\" / lobby choice into a variable `idle` set with `if`/`else if`, so the return is just `inLobby ? lobby : live ?? idle`.\nsrc/app/joinQuiz/page.tsx: built `status` with `if`/`else if`, with two single-level ternaries for its sentence parts. Moved the timer chip style and the answer option style into `timerTone` and `optionTone`, each set with `if`/`else if`. Split the four-screen JSX chain into four `&&` blocks, each with the full set of conditions it needs."
+}

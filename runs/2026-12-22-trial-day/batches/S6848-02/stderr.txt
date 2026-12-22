@@ -1,0 +1,2 @@
+tirion: session sess_525c945fa899ed38
+warning: stopped early because the model did not produce a usable result after retrying. Completion recovery stopped: the check still fails after one request, with no file changed since. The check `npx --no-install tsc --noEmit -p .` still fails, continue it in the session with `tirion --resume sess_525c945fa899ed38`

@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S9383",
+  "batchId": "S9383-04",
+  "idempotencyKey": "typescript:S9383:0c42e07ded64",
+  "runId": "night-2026-12-22T06-16-46-575Z",
+  "tirionSessionId": "sess_1cc229480f56b3f1",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.2094,
+  "subscriptionCoveredUsd": 0.2094,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/quizzes/host/[quizId]/page.tsx",
+      "src/app/dashboard/quizzes/practice/generate/page.tsx",
+      "src/app/dashboard/quizzes/practice/progress/page.tsx"
+    ],
+    "added": 11,
+    "removed": 11,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S9383-04-9175e4f2",
+    "branch": "pawl/night-2026-12-22T06-16-46-575Z/S9383-04-9175e4f2",
+    "baseSha": "d58f71cffe508e1f8d58c59f966234d441db998f",
+    "kept": true
+  },
+  "finalText": "I fixed all 11 violations by putting `void` in front of each promise the code started and never handled. The promises still run and resolve exactly as before; `void` just marks them as intentionally not awaited, which is one of the fixes the rule accepts. The type check (`npx --no-install tsc --noEmit`) and ESLint on the three files both pass. Vortex Guide and Vortex Verify were not available in this session, so neither one has looked at the change.\n\nsrc/app/dashboard/quizzes/host/[quizId]/page.tsx: added `void` before the four inline async calls in effects and socket handlers (lines 90, 197, 209, 244), the two `navigator.clipboard.writeText` calls (878, 1274), `pushNextQuestion()` (964) and `refreshParticipants()` (1152), so each promise is explicitly marked as ignored.\nsrc/app/dashboard/quizzes/practice/generate/page.tsx: added `void` before `fetchExistingCategories()` in the `useEffect` (line 126), so the promise is explicitly marked as ignored.\nsrc/app/dashboard/quizzes/practice/progress/page.tsx: added `void` before `fetchAnalytics()` (line 203) and `fetchInsight()` (line 238) in their effects, so both promises are explicitly marked as ignored."
+}

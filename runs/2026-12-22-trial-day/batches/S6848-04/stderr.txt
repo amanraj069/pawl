@@ -1,0 +1,2 @@
+tirion: session sess_8cd578aaa2dba026
+warning: stopped early because the model did not produce a usable result after retrying. Completion recovery stopped: the check still fails after one request, with no file changed since. The check `npx --no-install tsc --noEmit -p . && npx --no-install eslint src/app/dashboard/quizzes/create/CreateQuizContent.tsx src/app/dashboard/quizzes/create/page.tsx src/app/profile/page.tsx` still fails, continue it in the session with `tirion --resume sess_8cd578aaa2dba026`

@@ -1,0 +1,82 @@
+{
+  "rule": "typescript:S9383",
+  "batch": "S9383-01",
+  "files": [
+    "src/app/admin/quizzes/[quizId]/page.tsx",
+    "src/app/admin/quizzes/page.tsx",
+    "src/app/badges/page.tsx"
+  ],
+  "idempotencyKey": "typescript:S9383:34b0eaa00562",
+  "verdict": "accepted",
+  "reason": null,
+  "checks": [
+    {
+      "name": "anti-gaming",
+      "status": "passed",
+      "evidence": "no suppressions, no any types, no test changes, 223 Playwright tests before and after"
+    },
+    {
+      "name": "scope",
+      "status": "passed",
+      "evidence": "3 files from the batch, 6 of 200 lines"
+    },
+    {
+      "name": "build",
+      "status": "passed",
+      "evidence": "typecheck and lint on 3 files pass"
+    },
+    {
+      "name": "tests",
+      "status": "passed",
+      "evidence": "27 of 27 tests in 2 specs pass"
+    },
+    {
+      "name": "sonarqube",
+      "status": "passed",
+      "evidence": "typescript:S9383 went from 3 to 0 in a fresh analysis, with no new issues"
+    },
+    {
+      "name": "trajectory",
+      "status": "passed",
+      "evidence": "score 1: 0 files outside the batch, 2 diff lines per removed violation, 0 retries, 0 Vortex rounds, 0 denied calls"
+    }
+  ],
+  "sonarAnalysisId": "41a3b2d9-3e8b-4abe-ae03-89848f32d80c",
+  "sonarTaskIds": {
+    "before": "d67f0efc-2644-4df5-9f59-63ab5c0dba87",
+    "after": "e2d203a5-f3e6-4986-a8f5-f582b3d5b5a6"
+  },
+  "violations": {
+    "before": 3,
+    "after": 0
+  },
+  "prGate": "pending",
+  "prNumber": 83,
+  "omegaRunId": "night-2026-12-22T06-16-46-575Z",
+  "verifiedTreeRunId": "night-2026-12-22T06-16-46-575Z:S9383-01",
+  "observeTraceId": null,
+  "tirionSessionId": "sess_3e9cca1121317f9b",
+  "model": "claude-haiku-5-5",
+  "vortex": {
+    "phase": "off",
+    "introduced": null,
+    "solvedByVortex": null,
+    "leftAfterFreshAnalysis": 0
+  },
+  "tests": {
+    "specsRun": 2,
+    "testsRun": 27,
+    "passed": 27
+  },
+  "trajectoryScore": 1,
+  "costUsd": 0.173235,
+  "diff": {
+    "added": 3,
+    "removed": 3
+  },
+  "pending": [
+    "prGate",
+    "observeTraceId"
+  ],
+  "createdAt": "2026-12-22T08:30:15.499Z"
+}

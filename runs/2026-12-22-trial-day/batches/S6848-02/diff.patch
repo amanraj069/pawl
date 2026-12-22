@@ -1,0 +1,139 @@
+diff --git a/src/app/dashboard/notes/NoteEditor.tsx b/src/app/dashboard/notes/NoteEditor.tsx
+index 87218ee..96c53e8 100644
+--- a/src/app/dashboard/notes/NoteEditor.tsx
++++ b/src/app/dashboard/notes/NoteEditor.tsx
+@@ -908,6 +908,7 @@ export default function NoteEditor({
+               {showCategoryDropdown && (
+                 <>
+                   <div
++                    role="presentation"
+                     className="fixed inset-0 left-[var(--shell-left)] z-10"
+                     onClick={() => setShowCategoryDropdown(false)}
+                   />
+@@ -1053,6 +1054,7 @@ export default function NoteEditor({
+       {/* Formatting toolbar */}
+       {canEdit && (
+         <div
++          role="toolbar"
+           className={`flex items-center gap-0.5 px-3 min-h-[38px] border-b border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-[#111111] flex-shrink-0 overflow-x-auto ${canType ? "" : "pointer-events-none"}`}
+           // Like Google Docs: clicking a toolbar button (or a swatch in its menus) keeps the cursor
+           // and selection in the note, so shortcuts right after a click still reach the note
+@@ -1102,6 +1104,7 @@ export default function NoteEditor({
+                   {showTablePicker && !isTableActive && (
+                     <>
+                       <div
++                        role="presentation"
+                         className="fixed inset-0 left-[var(--shell-left)] z-40"
+                         onClick={() => setShowTablePicker(false)}
+                       />
+@@ -1122,6 +1125,7 @@ export default function NoteEditor({
+                                 return (
+                                   <div
+                                     key={cIdx}
++                                    role="presentation"
+                                     onMouseEnter={() =>
+                                       setHoveredTableGrid({
+                                         rows: rIdx + 1,
+@@ -1200,6 +1204,7 @@ export default function NoteEditor({
+                   {showFontSize && (
+                     <>
+                       <div
++                        role="presentation"
+                         className="fixed inset-0 left-[var(--shell-left)] z-40"
+                         onClick={() => setShowFontSize(false)}
+                       />
+@@ -1265,6 +1270,7 @@ export default function NoteEditor({
+                   {showHighlightPicker && (
+                     <>
+                       <div
++                        role="presentation"
+                         className="fixed inset-0 left-[var(--shell-left)] z-40"
+                         onClick={() => setShowHighlightPicker(false)}
+                       />
+@@ -1353,6 +1359,7 @@ export default function NoteEditor({
+                   {showTextColorPicker && (
+                     <>
+                       <div
++                        role="presentation"
+                         className="fixed inset-0 left-[var(--shell-left)] z-40"
+                         onClick={() => setShowTextColorPicker(false)}
+                       />
+@@ -1457,6 +1464,7 @@ export default function NoteEditor({
+                   {showVerticalAlign && isTableActive && (
+                     <>
+                       <div
++                        role="presentation"
+                         className="fixed inset-0 left-[var(--shell-left)] z-40"
+                         onClick={() => setShowVerticalAlign(false)}
+                       />
+@@ -1537,6 +1545,7 @@ export default function NoteEditor({
+                   {showLineSpacing && (
+                     <>
+                       <div
++                        role="presentation"
+                         className="fixed inset-0 left-[var(--shell-left)] z-40"
+                         onClick={() => setShowLineSpacing(false)}
+                       />
+@@ -1633,6 +1642,7 @@ export default function NoteEditor({
+         <div className="flex flex-col flex-1 overflow-hidden">
+           <div
+             ref={scrollRef}
++            role="presentation"
+             className="flex-1 overflow-y-auto relative"
+             onMouseDown={(e) => {
+               if (canType || !canEdit || !editor) return;
+diff --git a/src/app/dashboard/notes/extensions/CodeBlockComponent.tsx b/src/app/dashboard/notes/extensions/CodeBlockComponent.tsx
+index 06b334a..ee4357c 100644
+--- a/src/app/dashboard/notes/extensions/CodeBlockComponent.tsx
++++ b/src/app/dashboard/notes/extensions/CodeBlockComponent.tsx
+@@ -389,6 +389,7 @@ export default function CodeBlockComponent({
+   return (
+     <NodeViewWrapper className="code-block-wrapper">
+       <div 
++        role="presentation"
+         className="code-block-container rounded-md overflow-hidden border" 
+         style={{ 
+           zIndex: isFocused || showLangDropdown ? 60 : 0,
+@@ -542,6 +543,7 @@ export default function CodeBlockComponent({
+           {/* Resizer Handle */}
+           {editor.isEditable && (
+             <div
++              role="presentation"
+               className={`h-2 w-full cursor-ns-resize flex items-center justify-center transition-colors rounded-b-md ${
+                 isDarkMode 
+                   ? "bg-gray-800/40 hover:bg-blue-500/80" 
+diff --git a/src/app/dashboard/notes/extensions/ResizableImageComponent.tsx b/src/app/dashboard/notes/extensions/ResizableImageComponent.tsx
+index f5e8bdb..611677e 100644
+--- a/src/app/dashboard/notes/extensions/ResizableImageComponent.tsx
++++ b/src/app/dashboard/notes/extensions/ResizableImageComponent.tsx
+@@ -227,18 +227,22 @@ export default function ResizableImageComponent({
+         {selected && !uploading && !isCropping && (
+           <>
+             <div
++              role="presentation"
+               className="absolute -top-1.5 -left-1.5 w-3 h-3 bg-blue-500 border border-white rounded shadow-sm cursor-nwse-resize z-20 hover:scale-125 transition-transform"
+               onMouseDown={(e) => handleResizeStart(e, "nw")}
+             />
+             <div
++              role="presentation"
+               className="absolute -top-1.5 -right-1.5 w-3 h-3 bg-blue-500 border border-white rounded shadow-sm cursor-nesw-resize z-20 hover:scale-125 transition-transform"
+               onMouseDown={(e) => handleResizeStart(e, "ne")}
+             />
+             <div
++              role="presentation"
+               className="absolute -bottom-1.5 -left-1.5 w-3 h-3 bg-blue-500 border border-white rounded shadow-sm cursor-nesw-resize z-20 hover:scale-125 transition-transform"
+               onMouseDown={(e) => handleResizeStart(e, "sw")}
+             />
+             <div
++              role="presentation"
+               className="absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-blue-500 border border-white rounded shadow-sm cursor-nwse-resize z-20 hover:scale-125 transition-transform"
+               onMouseDown={(e) => handleResizeStart(e, "se")}
+             />
+@@ -248,6 +252,7 @@ export default function ResizableImageComponent({
+         {/* Premium Google Docs Style Float Toolbar */}
+         {showToolbar && !uploading && !elsewhere && (
+           <div
++            role="toolbar"
+             data-drag-handle="false"
+             contentEditable={false}
+             draggable={false}

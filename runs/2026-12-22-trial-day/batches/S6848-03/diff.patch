@@ -1,0 +1,207 @@
+diff --git a/src/app/dashboard/notes/NotesGrid.tsx b/src/app/dashboard/notes/NotesGrid.tsx
+index e46889e..20af154 100644
+--- a/src/app/dashboard/notes/NotesGrid.tsx
++++ b/src/app/dashboard/notes/NotesGrid.tsx
+@@ -1,6 +1,6 @@
+ "use client";
+ 
+-import { useState, useMemo } from "react";
++import { useState, useMemo, type KeyboardEvent } from "react";
+ import { usePreferences } from "@/lib/preferences";
+ import { isSharedWithMe, Note, NoteCategory } from "@/services/notesService";
+ import SlidingTabs from "@/components/ui/SlidingTabs";
+@@ -79,6 +79,13 @@ function getPreview(content: string) {
+ /** The view tabs drop their icons on small phones, so all four and their counts fit */
+ const tabIcon = "h-4 w-4 max-[419px]:hidden";
+ 
++function activateOnKey(e: KeyboardEvent<HTMLElement>) {
++  if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
++    e.preventDefault();
++    e.currentTarget.click();
++  }
++}
++
+ export default function NotesGrid({
+   allNotes,
+   loadFailed,
+@@ -245,6 +252,7 @@ export default function NotesGrid({
+                     <>
+                       <div
+                         className="fixed inset-0 left-[var(--shell-left)] z-10"
++                        role="presentation"
+                         onClick={() => setShowSortMenu(false)}
+                       />
+                       <div className="absolute right-0 top-full mt-1 z-20 min-w-[150px] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg py-1 rounded-lg">
+@@ -355,7 +363,7 @@ export default function NotesGrid({
+                   </button>
+                   {showCategoryMenu && (
+                     <>
+-                      <div className="fixed inset-0 left-[var(--shell-left)] z-10" onClick={() => setShowCategoryMenu(false)} />
++                      <div className="fixed inset-0 left-[var(--shell-left)] z-10" role="presentation" onClick={() => setShowCategoryMenu(false)} />
+                       <div className="absolute right-0 top-full z-20 mt-1.5 max-h-80 w-60 overflow-y-auto rounded-xl border border-gray-200 bg-white p-1.5 shadow-xl dark:border-white/10 dark:bg-[#131313]">
+                         {[
+                           { key: null as string | null, label: "All categories", count: counts.notes },
+@@ -476,7 +484,10 @@ export default function NotesGrid({
+                 return (
+                   <div
+                     key={note._id}
++                    role="button"
++                    tabIndex={0}
+                     onClick={() => onSelectNote(note._id)}
++                    onKeyDown={activateOnKey}
+                     className="group relative flex flex-col h-48 rounded-xl border border-gray-300 dark:border-gray-700/60 bg-white dark:bg-[#141414] shadow-sm dark:shadow-none hover:border-gray-400 dark:hover:border-gray-600 hover:shadow-md hover:shadow-gray-200/80 dark:hover:shadow-black/30 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer overflow-hidden"
+                   >
+                     {/* Document icon header */}
+diff --git a/src/app/dashboard/notes/NotesList.tsx b/src/app/dashboard/notes/NotesList.tsx
+index fe46a1b..5933dde 100644
+--- a/src/app/dashboard/notes/NotesList.tsx
++++ b/src/app/dashboard/notes/NotesList.tsx
+@@ -1,5 +1,6 @@
+ "use client";
+ 
++import type { KeyboardEvent } from "react";
+ import { Note } from "@/services/notesService";
+ import { Plus, Search, Star, Trash2, RotateCcw } from "lucide-react";
+ 
+@@ -47,6 +48,13 @@ function getPreview(content: string) {
+     .slice(0, 100);
+ }
+ 
++function activateOnKey(e: KeyboardEvent<HTMLElement>) {
++  if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
++    e.preventDefault();
++    e.currentTarget.click();
++  }
++}
++
+ export default function NotesList({
+   notes,
+   activeNoteId,
+@@ -139,7 +147,10 @@ export default function NotesList({
+             return (
+               <div
+                 key={note._id}
++                role="button"
++                tabIndex={0}
+                 onClick={() => onSelect(note._id)}
++                onKeyDown={activateOnKey}
+                 className={`group cursor-pointer px-3 py-3 border-b border-gray-100 dark:border-gray-800/50 transition-colors ${
+                   active
+                     ? "bg-gray-100 dark:bg-gray-800/80"
+diff --git a/src/app/dashboard/notes/NotesSidebar.tsx b/src/app/dashboard/notes/NotesSidebar.tsx
+index 260358f..9057770 100644
+--- a/src/app/dashboard/notes/NotesSidebar.tsx
++++ b/src/app/dashboard/notes/NotesSidebar.tsx
+@@ -1,6 +1,6 @@
+ "use client";
+ 
+-import { useState, useMemo } from "react";
++import { useState, useMemo, type KeyboardEvent } from "react";
+ import { isSharedWithMe, Note, NoteCategory } from "@/services/notesService";
+ import { SidebarView } from "./NotesApp";
+ import {
+@@ -59,6 +59,13 @@ function formatTimeAgo(date: string) {
+   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+ }
+ 
++function activateOnKey(e: KeyboardEvent<HTMLElement>) {
++  if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
++    e.preventDefault();
++    e.currentTarget.click();
++  }
++}
++
+ export default function NotesSidebar({
+   view,
+   onChangeView,
+@@ -260,7 +267,10 @@ export default function NotesSidebar({
+         {/* ── Categories section (scrollable) ──────── */}
+         <div className="flex-1 overflow-y-auto border-t border-gray-200 dark:border-white/[0.06]">
+           <div
++            role="button"
++            tabIndex={0}
+             onClick={() => setCategoriesExpanded((e) => !e)}
++            onKeyDown={activateOnKey}
+             className="sticky top-0 z-10 bg-white dark:bg-[#0f0f0f] w-full flex items-center justify-between px-4 py-2 text-xs font-medium text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 cursor-pointer"
+           >
+             <span className="flex items-center gap-2">
+@@ -269,11 +279,14 @@ export default function NotesSidebar({
+             </span>
+             <span className="flex items-center gap-1">
+               <span
++                role="button"
++                tabIndex={0}
+                 onClick={(e) => {
+                   e.stopPropagation();
+                   setAddingCategory(true);
+                   setCategoriesExpanded(true);
+                 }}
++                onKeyDown={activateOnKey}
+                 className="p-0.5 hover:bg-gray-200 dark:hover:bg-white/[0.06] rounded cursor-pointer"
+                 title="Add category"
+               >
+@@ -382,10 +395,13 @@ export default function NotesSidebar({
+                     >
+                       <div
+                         className="flex items-center gap-1.5 flex-1 min-w-0"
++                        role="button"
++                        tabIndex={0}
+                         onClick={() => {
+                           onSelectCategory(cat.name);
+                           toggleCatExpand(cat.name);
+                         }}
++                        onKeyDown={activateOnKey}
+                       >
+                         {isExpanded ? (
+                           <ChevronDown
+@@ -509,6 +525,9 @@ export default function NotesSidebar({
+                       ? "bg-gray-200/70 dark:bg-white/[0.07] text-gray-900 dark:text-white"
+                       : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/[0.04] hover:text-gray-900 dark:hover:text-white"
+                   }`}
++                  role="button"
++                  tabIndex={0}
++                  onKeyDown={activateOnKey}
+                   onClick={() => {
+                     onSelectCategory("__uncategorised");
+                     setExpandedCats((prev) => {
+@@ -725,20 +744,26 @@ function NoteRow({
+           {view === "trash" ? (
+             <>
+               <span
++                role="button"
++                tabIndex={0}
+                 onClick={(e) => {
+                   e.stopPropagation();
+                   onRestore();
+                 }}
++                onKeyDown={activateOnKey}
+                 className="p-0.5 hover:bg-gray-100 dark:hover:bg-white/[0.06] text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white rounded cursor-pointer"
+                 title="Restore"
+               >
+                 <RotateCcw size={11} />
+               </span>
+               <span
++                role="button"
++                tabIndex={0}
+                 onClick={(e) => {
+                   e.stopPropagation();
+                   onDelete();
+                 }}
++                onKeyDown={activateOnKey}
+                 className="p-0.5 hover:bg-red-100 dark:hover:bg-red-900/30 text-red-500 rounded cursor-pointer"
+                 title="Delete permanently"
+               >
+@@ -747,10 +772,13 @@ function NoteRow({
+             </>
+           ) : (
+             <span
++              role="button"
++              tabIndex={0}
+               onClick={(e) => {
+                 e.stopPropagation();
+                 onTrash();
+               }}
++              onKeyDown={activateOnKey}
+               className="p-0.5 hover:bg-red-100 dark:hover:bg-red-900/30 text-red-500 rounded cursor-pointer"
+               title="Move to trash"
+             >

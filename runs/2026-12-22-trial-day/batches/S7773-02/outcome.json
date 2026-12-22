@@ -1,0 +1,39 @@
+{
+  "verdict": "refused",
+  "reason": "Tirion failed: incomplete",
+  "rule": "typescript:S7773",
+  "batchId": "S7773-02",
+  "idempotencyKey": "typescript:S7773:1d3d4f1ef757",
+  "runId": "night-2026-12-22T09-37-52-263Z",
+  "tirionSessionId": "sess_af185b34499f45e4",
+  "exitCode": 1,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.088637,
+  "subscriptionCoveredUsd": 0.088637,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/quizzes/practice/generate/page.tsx",
+      "src/components/ActivityGraph.tsx",
+      "src/components/goals/AddGoalForm.tsx"
+    ],
+    "added": 9,
+    "removed": 9,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S7773-02-5053e942",
+    "branch": "pawl/night-2026-12-22T09-37-52-263Z/S7773-02-5053e942",
+    "baseSha": "ecd464b6a0590ed3c20c6aae878ffc840de9c7e1",
+    "kept": true
+  },
+  "finalText": "The S7773 fix is complete, and `tsc --noEmit` still fails. None of its errors come from the three files I changed, so I left them alone.\n\n**What I changed for the task**\n- `src/app/dashboard/quizzes/practice/generate/page.tsx`: `parseInt(urlNumQuestions, 10)` → `Number.parseInt(urlNumQuestions, 10)`.\n- `src/components/ActivityGraph.tsx`: global `NaN` in `activityYears` → `Number.NaN`.\n- `src/components/goals/AddGoalForm.tsx`: 7 calls `parseInt(e.target.value)` → `Number.parseInt(e.target.value)`.\n\n`git diff --stat` shows only these three files changed (9 insertions, 9 deletions).\n\n**What the checks show**\n- `npx --no-install tsc --noEmit` exits 1 with 8 errors, all in two files I did not touch:\n  - `src/app/dashboard/notes/extensions/index.ts`: cannot find `@tiptap/extension-collaboration` and `@tiptap/extension-collaboration-caret`.\n  - `src/lib/liveNote.ts`: cannot find `yjs` and `y-protocols/awareness`, and a `Property 'user' does not exist on type '{}'` error.\n- The missing-module errors point to packages absent from the offline `node_modules`. I did not install anything, because the task forbids installs and network commands. The `user` type error is also in an untouched file.\n- My edits cannot produce these errors. The three edited files have no tsc errors.\n\n**What you must do**\n- Run `npm install` with network access in a normal environment, then rerun `npx tsc --noEmit`. This should resolve the missing-module errors. The `liveNote.ts` `user` error may remain and would need a separate fix outside this task.\n\n**Not run**\n- Vortex Guide and Vortex Verify are not in this session's tool list, so I could not read the rule text or run the verification step.\n\nThe S7773 fix is done, and `tsc --noEmit` still fails for reasons outside this change. I did not rerun the check, because the last run already showed the same result and nothing has changed since.\n\n**What I changed**\n- `src/app/dashboard/quizzes/practice/generate/page.tsx`: `parseInt(urlNumQuestions, 10)` → `Number.parseInt(urlNumQuestions, 10)`.\n- `src/components/ActivityGraph.tsx`: global `NaN` → `Number.NaN`.\n- `src/components/goals/AddGoalForm.tsx`: 7 calls `parseInt(e.target.value)` → `Number.parseInt(e.target.value)`.\n\n**What the checks show**\n- `npx --no-install tsc --noEmit` exits 1 with 8 errors, all in files I did not touch:\n  - `src/app/dashboard/notes/extensions/index.ts`: cannot find `@tiptap/extension-collaboration` and `@tiptap/extension-collaboration-caret`.\n  - `src/lib/liveNote.ts`: cannot find `yjs` and `y-protocols/awareness`, plus `Property 'user' does not exist on type '{}'`.\n- The three edited files have no tsc errors. My edits cannot cause missing-module errors.\n- The missing modules are absent from the offline `node_modules`. I did not install anything, since the task forbids installs and network commands.\n\n**What you must do**\n- Run `npm install` with network access, then rerun `npx tsc --noEmit`. This should clear the missing-module errors. The `liveNote.ts` `user` type error is in unrelated code and needs its own fix.\n\n**Not run**\n- Vortex Guide and Vortex Verify are not in this session's tool list, so I could not read the rule text or run the verification step."
+}

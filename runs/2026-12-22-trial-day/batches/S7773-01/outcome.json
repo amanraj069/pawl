@@ -1,0 +1,39 @@
+{
+  "verdict": "refused",
+  "reason": "Tirion failed: incomplete",
+  "rule": "typescript:S7773",
+  "batchId": "S7773-01",
+  "idempotencyKey": "typescript:S7773:87d71465e57a",
+  "runId": "night-2026-12-22T09-37-52-263Z",
+  "tirionSessionId": "sess_95b2bb94350a8edf",
+  "exitCode": 1,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.14363,
+  "subscriptionCoveredUsd": 0.14363,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/notes/NoteEditor.tsx",
+      "src/app/dashboard/notes/extensions/CodeBlockComponent.tsx",
+      "src/app/dashboard/quizzes/create/page.tsx"
+    ],
+    "added": 5,
+    "removed": 5,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S7773-01-2cd2148c",
+    "branch": "pawl/night-2026-12-22T09-37-52-263Z/S7773-01-2cd2148c",
+    "baseSha": "ecd464b6a0590ed3c20c6aae878ffc840de9c7e1",
+    "kept": true
+  },
+  "finalText": "I left the `tsc` failures alone because none of them come from my change. All 8 errors are in files I didn't edit, and none are in the three files I changed.\n\n**What I changed:** the 5 calls to the global `parseInt` in the three files now use `Number.parseInt`. Behaviour is the same.\n\n**Why `npx --no-install tsc --noEmit` fails:** this checkout is missing some packages that `package.json` lists. `yjs`, `y-protocols`, `@tiptap/y-tiptap` and `@tiptap/extension-collaboration` are all absent from `node_modules`.\n- **`src/app/dashboard/notes/extensions/index.ts`:** 5 \"Cannot find module\" errors (TS2307), all for those missing packages.\n- **`src/lib/liveNote.ts`:** 2 more TS2307 errors for the same packages. There is also one type error at line 639, \"Property 'user' does not exist on type '{}'\" (TS2339). That is probably a side effect of the missing `y-protocols/awareness` types, though I haven't confirmed it.\n\n**To clear it:** run `npm install` (a network step I'm not allowed to run here), then run `npx --no-install tsc --noEmit` again. Vortex Guide and Vortex Verify weren't available in this session, so neither one has looked at the change.\n\nsrc/app/dashboard/notes/extensions/CodeBlockComponent.tsx: changed `parseInt(idx)` to `Number.parseInt(idx)` (line 92) to use the Number static method instead of the global one.\nsrc/app/dashboard/notes/NoteEditor.tsx: changed `parseInt(setSize, 10)` to `Number.parseInt(setSize, 10)` (line 1172), for the same reason.\nsrc/app/dashboard/quizzes/create/page.tsx: changed the 3 `parseInt(..., 10)` calls to `Number.parseInt(..., 10)` (lines 88, 139, 140), for the same reason."
+}

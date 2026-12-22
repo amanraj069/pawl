@@ -1,0 +1,39 @@
+{
+  "verdict": "refused",
+  "reason": "Tirion failed: incomplete",
+  "rule": "typescript:S7773",
+  "batchId": "S7773-03",
+  "idempotencyKey": "typescript:S7773:31fd4e781641",
+  "runId": "night-2026-12-22T09-37-52-263Z",
+  "tirionSessionId": "sess_090852ef4d233bda",
+  "exitCode": 1,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.166265,
+  "subscriptionCoveredUsd": 0.166265,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/components/ScrollRestoration.tsx",
+      "src/components/goals/StudyPlannerModal.tsx",
+      "src/services/dailyTasksService.ts"
+    ],
+    "added": 3,
+    "removed": 3,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S7773-03-86d7bab4",
+    "branch": "pawl/night-2026-12-22T09-37-52-263Z/S7773-03-86d7bab4",
+    "baseSha": "ecd464b6a0590ed3c20c6aae878ffc840de9c7e1",
+    "kept": true
+  },
+  "finalText": "My changes didn't cause the type check failure, so I left it alone. The fix itself is done: in all three files, `parseInt(...)` is now `Number.parseInt(...)`, which behaves the same.\n\n`npx --no-install tsc --noEmit -p .` still fails, with 8 errors in two files I didn't touch:\n- **`src/app/dashboard/notes/extensions/index.ts`** (5 errors): includes \"Cannot find module\" for `@tiptap/extension-collaboration` and `@tiptap/extension-collaboration-caret`.\n- **`src/lib/liveNote.ts`** (3 errors): includes \"Cannot find module\" for `yjs` and `y-protocols/awareness`, and one type error, `Property 'user' does not exist on type '{}'` at line 639.\n\nThe cause is the environment. `node_modules/yjs` and `node_modules/@tiptap/extension-collaboration` are not installed in this worktree, and the task doesn't allow installing packages. The `liveNote.ts` type error is probably a knock-on effect of the missing `y-protocols` types. I only saw five of the eight errors in full, so the rest may also be missing-module errors, but I didn't check. No errors come from the three files I changed. To get a clean check, run `npm install` in an environment with network access.\n\nVortex Guide and Vortex Verify weren't available in this session, so the change hasn't been analysed by them.\n\nsrc/components/goals/StudyPlannerModal.tsx: `parseInt(spHoursPerDay, 10)` → `Number.parseInt(spHoursPerDay, 10)` (line 235), using the Number static method instead of the global.\nsrc/components/ScrollRestoration.tsx: `parseInt(savedPos, 10)` → `Number.parseInt(savedPos, 10)` (line 30), using the Number static method instead of the global.\nsrc/services/dailyTasksService.ts: `parseInt(hours, 10)` → `Number.parseInt(hours, 10)` (line 379), using the Number static method instead of the global.\n\nNothing else needs fixing for this task, and I ran no new checks this turn. The earlier type-check runs already settle where the failure comes from.\n\n**What I did:** in the three listed files I replaced the global `parseInt` with `Number.parseInt`, which is the same function, so behaviour is unchanged.\n\n**What the check shows:** `npx --no-install tsc --noEmit -p .` exits with code 2. All 8 errors are in two files I didn't touch:\n- **`src/app/dashboard/notes/extensions/index.ts`** (5 errors): includes \"Cannot find module\" for `@tiptap/extension-collaboration` and `@tiptap/extension-collaboration-caret`.\n- **`src/lib/liveNote.ts`** (3 errors): includes \"Cannot find module\" for `yjs` and `y-protocols/awareness`, and `Property 'user' does not exist on type '{}'` at line 639.\n\nWhen I filtered the full output for my three files, there were no matches.\n\n**Why it fails:** the packages are not installed in this worktree. `node_modules/yjs` and `node_modules/@tiptap/extension-collaboration` don't exist. The `liveNote.ts` type error is probably a knock-on effect of the missing `y-protocols` types, but I didn't confirm that. The task rules don't allow installing packages, and changing unrelated code would go beyond the task. To get a clean check, you need to run `npm install` where the network is available, then re-run the check.\n\nsrc/components/goals/StudyPlannerModal.tsx: `parseInt(spHoursPerDay, 10)` → `Number.parseInt(spHoursPerDay, 10)` (line 235), using the Number static method instead of the global.\nsrc/components/ScrollRestoration.tsx: `parseInt(savedPos, 10)` → `Number.parseInt(savedPos, 10)` (line 30), using the Number static method instead of the global.\nsrc/services/dailyTasksService.ts: `parseInt(hours, 10)` → `Number.parseInt(hours, 10)` (line 379), using the Number static method instead of the global."
+}

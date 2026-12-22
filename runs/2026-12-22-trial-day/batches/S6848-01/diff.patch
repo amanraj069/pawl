@@ -1,0 +1,51 @@
+diff --git a/src/app/dashboard/academia/[semesterId]/page.tsx b/src/app/dashboard/academia/[semesterId]/page.tsx
+index 1ceeadb..d717616 100644
+--- a/src/app/dashboard/academia/[semesterId]/page.tsx
++++ b/src/app/dashboard/academia/[semesterId]/page.tsx
+@@ -547,7 +547,15 @@ Assignment: 8/10
+                   <>
+                     <div
+                       className="flex items-start justify-between mb-3 sm:mb-4 cursor-pointer"
++                      role="button"
++                      tabIndex={0}
+                       onClick={() => toggleCourseExpand(course.courseId)}
++                      onKeyDown={(e) => {
++                        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
++                          e.preventDefault();
++                          toggleCourseExpand(course.courseId);
++                        }
++                      }}
+                     >
+                       <div className="flex-1 min-w-0">
+                         <div className="flex items-center gap-3 mb-3">
+diff --git a/src/app/dashboard/academia/page.tsx b/src/app/dashboard/academia/page.tsx
+index f1fd3e1..6379373 100644
+--- a/src/app/dashboard/academia/page.tsx
++++ b/src/app/dashboard/academia/page.tsx
+@@ -511,6 +511,14 @@ export default function AcademiaPage() {
+                         </div>
+ 
+                         <div
++                          role="button"
++                          tabIndex={0}
++                          onKeyDown={(e) => {
++                            if (e.key === "Enter" || e.key === " ") {
++                              e.preventDefault();
++                              e.currentTarget.click();
++                            }
++                          }}
+                           onClick={(e) => {
+                             // Prevent navigation when dragging
+                             if (draggedSemesterId) {
+diff --git a/src/app/dashboard/notes/components/TableToolbar.tsx b/src/app/dashboard/notes/components/TableToolbar.tsx
+index 2034e48..f2ea03a 100644
+--- a/src/app/dashboard/notes/components/TableToolbar.tsx
++++ b/src/app/dashboard/notes/components/TableToolbar.tsx
+@@ -82,6 +82,7 @@ export const TableMenu: React.FC<TableMenuProps> = ({ editor, anchor, onClose })
+     <>
+       <div
+         className="fixed inset-0 left-[var(--shell-left)] z-40"
++        role="presentation"
+         onMouseDown={(e) => {
+           e.preventDefault();
+           onClose();

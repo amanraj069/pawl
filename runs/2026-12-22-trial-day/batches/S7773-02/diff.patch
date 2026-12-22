@@ -1,0 +1,93 @@
+diff --git a/src/app/dashboard/quizzes/practice/generate/page.tsx b/src/app/dashboard/quizzes/practice/generate/page.tsx
+index e540335..1076c90 100644
+--- a/src/app/dashboard/quizzes/practice/generate/page.tsx
++++ b/src/app/dashboard/quizzes/practice/generate/page.tsx
+@@ -94,7 +94,7 @@ function GeneratePracticeQuizContent() {
+   const [timePerQuestion, setTimePerQuestion] = useState(30);
+   const urlNumQuestions = searchParams.get("numQuestions");
+   const [numberOfQuestions, setNumberOfQuestions] = useState(
+-    urlNumQuestions ? parseInt(urlNumQuestions, 10) : prefs.quizQuestions,
++    urlNumQuestions ? Number.parseInt(urlNumQuestions, 10) : prefs.quizQuestions,
+   );
+   // If the account loads after this page, start from its saved defaults (once, before any change)
+   const appliedPrefs = useRef(false);
+diff --git a/src/components/ActivityGraph.tsx b/src/components/ActivityGraph.tsx
+index 22bb37f..e851108 100644
+--- a/src/components/ActivityGraph.tsx
++++ b/src/components/ActivityGraph.tsx
+@@ -44,7 +44,7 @@ export const FIRST_ACTIVITY_YEAR = 2025;
+ /** Calendar years to offer, newest first: from the join year (never before 2025) to this year */
+ export const activityYears = (joinedDate?: string, now = new Date()): number[] => {
+   const thisYear = now.getFullYear();
+-  const joined = joinedDate ? new Date(joinedDate).getFullYear() : NaN;
++  const joined = joinedDate ? new Date(joinedDate).getFullYear() : Number.NaN;
+   const from = Math.max(FIRST_ACTIVITY_YEAR, Number.isNaN(joined) ? FIRST_ACTIVITY_YEAR : joined);
+   const years: number[] = [];
+   for (let y = thisYear; y >= from; y--) years.push(y);
+diff --git a/src/components/goals/AddGoalForm.tsx b/src/components/goals/AddGoalForm.tsx
+index 94a82bb..6cab8a3 100644
+--- a/src/components/goals/AddGoalForm.tsx
++++ b/src/components/goals/AddGoalForm.tsx
+@@ -451,7 +451,7 @@ const AddGoalForm: React.FC<AddGoalFormProps> = ({
+                   <select
+                     value={selectedYear}
+                     onChange={(e) => {
+-                      setSelectedYear(parseInt(e.target.value));
++                      setSelectedYear(Number.parseInt(e.target.value));
+                       setHasChangedDateSelectors(true);
+                     }}
+                     className="w-full h-10 px-3 border border-gray-200 dark:border-white/15 bg-transparent text-black dark:text-white rounded-lg text-sm focus:outline-none focus:border-black dark:focus:border-gray-500 focus:ring-1 focus:ring-black dark:focus:ring-white transition-colors"
+@@ -471,7 +471,7 @@ const AddGoalForm: React.FC<AddGoalFormProps> = ({
+                     <select
+                       value={selectedYear}
+                       onChange={(e) => {
+-                        setSelectedYear(parseInt(e.target.value));
++                        setSelectedYear(Number.parseInt(e.target.value));
+                         setHasChangedDateSelectors(true);
+                       }}
+                       className="h-10 px-3 border border-gray-200 dark:border-white/15 bg-transparent text-black dark:text-white rounded-lg text-sm focus:outline-none focus:border-black dark:focus:border-gray-500 focus:ring-1 focus:ring-black dark:focus:ring-white transition-colors"
+@@ -487,7 +487,7 @@ const AddGoalForm: React.FC<AddGoalFormProps> = ({
+                     <select
+                       value={selectedQuarter}
+                       onChange={(e) => {
+-                        setSelectedQuarter(parseInt(e.target.value));
++                        setSelectedQuarter(Number.parseInt(e.target.value));
+                         setHasChangedDateSelectors(true);
+                       }}
+                       className="h-10 px-3 border border-gray-200 dark:border-white/15 bg-transparent text-black dark:text-white rounded-lg text-sm focus:outline-none focus:border-black dark:focus:border-gray-500 focus:ring-1 focus:ring-black dark:focus:ring-white transition-colors"
+@@ -505,7 +505,7 @@ const AddGoalForm: React.FC<AddGoalFormProps> = ({
+                     <select
+                       value={selectedYear}
+                       onChange={(e) => {
+-                        setSelectedYear(parseInt(e.target.value));
++                        setSelectedYear(Number.parseInt(e.target.value));
+                         setHasChangedDateSelectors(true);
+                       }}
+                       className="h-10 px-3 border border-gray-200 dark:border-white/15 bg-transparent text-black dark:text-white rounded-lg text-sm focus:outline-none focus:border-black dark:focus:border-gray-500 focus:ring-1 focus:ring-black dark:focus:ring-white transition-colors"
+@@ -521,7 +521,7 @@ const AddGoalForm: React.FC<AddGoalFormProps> = ({
+                     <select
+                       value={selectedMonth}
+                       onChange={(e) => {
+-                        setSelectedMonth(parseInt(e.target.value));
++                        setSelectedMonth(Number.parseInt(e.target.value));
+                         setHasChangedDateSelectors(true);
+                       }}
+                       className="h-10 px-3 border border-gray-200 dark:border-white/15 bg-transparent text-black dark:text-white rounded-lg text-sm focus:outline-none focus:border-black dark:focus:border-gray-500 focus:ring-1 focus:ring-black dark:focus:ring-white transition-colors"
+@@ -553,7 +553,7 @@ const AddGoalForm: React.FC<AddGoalFormProps> = ({
+                     <select
+                       value={selectedYear}
+                       onChange={(e) => {
+-                        setSelectedYear(parseInt(e.target.value));
++                        setSelectedYear(Number.parseInt(e.target.value));
+                         setHasChangedDateSelectors(true);
+                       }}
+                       className="h-10 px-3 border border-gray-200 dark:border-white/15 bg-transparent text-black dark:text-white rounded-lg text-sm focus:outline-none focus:border-black dark:focus:border-gray-500 focus:ring-1 focus:ring-black dark:focus:ring-white transition-colors"
+@@ -569,7 +569,7 @@ const AddGoalForm: React.FC<AddGoalFormProps> = ({
+                     <select
+                       value={selectedWeek}
+                       onChange={(e) => {
+-                        setSelectedWeek(parseInt(e.target.value));
++                        setSelectedWeek(Number.parseInt(e.target.value));
+                         setHasChangedDateSelectors(true);
+                       }}
+                       className="h-10 px-3 border border-gray-200 dark:border-white/15 bg-transparent text-black dark:text-white rounded-lg text-sm focus:outline-none focus:border-black dark:focus:border-gray-500 focus:ring-1 focus:ring-black dark:focus:ring-white transition-colors"

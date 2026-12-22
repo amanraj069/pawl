@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S9383",
+  "batchId": "S9383-01",
+  "idempotencyKey": "typescript:S9383:34b0eaa00562",
+  "runId": "night-2026-12-22T06-16-46-575Z",
+  "tirionSessionId": "sess_3e9cca1121317f9b",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-haiku-5-5",
+  "costUsd": 0.173235,
+  "subscriptionCoveredUsd": 0.173235,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/admin/quizzes/[quizId]/page.tsx",
+      "src/app/admin/quizzes/page.tsx",
+      "src/app/badges/page.tsx"
+    ],
+    "added": 3,
+    "removed": 3,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S9383-01-4a78944f",
+    "branch": "pawl/night-2026-12-22T06-16-46-575Z/S9383-01-4a78944f",
+    "baseSha": "d58f71cffe508e1f8d58c59f966234d441db998f",
+    "kept": true
+  },
+  "finalText": "Fixed all three S9383 violations by marking the floating promises with `void`. Behaviour is unchanged, since `void` only discards the returned promise.\n\n- `src/app/admin/quizzes/[quizId]/page.tsx`: `void` added before the async IIFE in the `useEffect` (line 24), so the promise from `adminQuizDetails` is explicitly ignored.\n- `src/app/admin/quizzes/page.tsx`: `void` added before the async IIFE in the `useEffect` (line 22), so the promise from `adminListPastQuizzes` is explicitly ignored.\n- `src/app/badges/page.tsx`: `void` added before the `.then(...)` chain in the `useEffect` (line 227), so the badge-fetch promise is explicitly ignored.\n\nChecks:\n- `npx --no-install tsc --noEmit -p .` exited 0 with no output, so the type check passes.\n- The Prettier check failed because `npx` tried to reach the npm registry (offline). I did not run it, so formatting is unverified.\n- Vortex Guide and Vortex Verify were not available in this session, so I did not run them.\n\nAssumption: `void` is the intended fix. The task allowed it, and it avoids adding `.catch` handlers, which would change behaviour."
+}

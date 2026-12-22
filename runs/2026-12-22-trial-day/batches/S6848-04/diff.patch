@@ -1,0 +1,56 @@
+diff --git a/src/app/dashboard/quizzes/create/CreateQuizContent.tsx b/src/app/dashboard/quizzes/create/CreateQuizContent.tsx
+index 4c72ac8..80ff14c 100644
+--- a/src/app/dashboard/quizzes/create/CreateQuizContent.tsx
++++ b/src/app/dashboard/quizzes/create/CreateQuizContent.tsx
+@@ -420,6 +420,8 @@ export default function CreateQuizContent({
+                         className={`flex items-center gap-3 p-3 border border-gray-200 hover:border-gray-300 transition-colors cursor-pointer rounded-lg ${
+                           o.isCorrect ? "bg-green-50 border-green-200" : ""
+                         }`}
++                        role="radio"
++                        aria-checked={!!o.isCorrect}
+                         onClick={() => markCorrect(currentIndex, o.key)}
+                         title="Click to mark as correct answer"
+                       >
+diff --git a/src/app/dashboard/quizzes/create/page.tsx b/src/app/dashboard/quizzes/create/page.tsx
+index 1b183a4..4a0179b 100644
+--- a/src/app/dashboard/quizzes/create/page.tsx
++++ b/src/app/dashboard/quizzes/create/page.tsx
+@@ -1412,6 +1412,8 @@ Give me the final combined JSON array with the new questions added:`;
+                             ? "border-green-300 dark:border-green-700 bg-green-50/50 dark:bg-green-950/20"
+                             : "border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] opacity-60"
+                             }`}
++                          role="checkbox"
++                          aria-checked={selectedAiIndices.has(idx)}
+                           onClick={() => {
+                             setSelectedAiIndices((prev) => {
+                               const next = new Set(prev);
+diff --git a/src/app/profile/page.tsx b/src/app/profile/page.tsx
+index a3d7067..75a080d 100644
+--- a/src/app/profile/page.tsx
++++ b/src/app/profile/page.tsx
+@@ -596,10 +596,12 @@ export default function Profile() {
+       {showBorderPicker && (
+         <div
+           className="zg-dialog-backdrop fixed top-14 sm:top-[64px] left-[var(--shell-left)] right-0 bottom-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-6 py-4 sm:p-4"
++          role="presentation"
+           onClick={() => setShowBorderPicker(false)}
+         >
+           <div
+             className="zg-dialog bg-white dark:bg-[#131313] border border-gray-200 dark:border-white/10 w-full max-w-4xl max-h-[75dvh] overflow-hidden rounded-xl"
++            role="presentation"
+             onClick={(e) => e.stopPropagation()}
+           >
+             <div className="px-5 py-3.5 sm:px-6 border-b border-gray-200 dark:border-white/10 flex items-center justify-between">
+@@ -687,10 +689,12 @@ export default function Profile() {
+       {editingBadgeSlot !== null && badgeData && (
+         <div
+           className="zg-dialog-backdrop fixed top-14 sm:top-[64px] left-[var(--shell-left)] right-0 bottom-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-6 py-4 sm:p-4"
++          role="presentation"
+           onClick={() => setEditingBadgeSlot(null)}
+         >
+           <div
+             className="zg-dialog flex w-full max-w-4xl max-h-[75dvh] flex-col overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-white/10 dark:bg-[#131313]"
++            role="presentation"
+             onClick={(e) => e.stopPropagation()}
+           >
+             <div className="px-5 py-3.5 sm:px-6 border-b border-gray-200 dark:border-white/10 flex shrink-0 items-center justify-between shadow-sm">
