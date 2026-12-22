@@ -298,6 +298,7 @@ export function factsOf(input: ReportInput): HandoverFacts {
     costUsd: n.cost,
     unattendedMs: Math.max(0, Date.parse(input.summary.closedAt) - Date.parse(input.summary.openedAt)),
     crashes: input.ledger.filter((e) => e.authorization.action === "run.failed").length,
+    decided: 0,
     reviewMinutes: n.accepted.reduce((s, r) => s + reviewMinutes(r), 0),
     ready: readyRules(input).map((a) => ({ rule: a.rule, prNumber: a.prNumber ?? 0 })),
     held: all.filter((a) => !a.ready).map((a) => ({ rule: a.rule, reason: a.reason })),

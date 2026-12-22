@@ -5,7 +5,9 @@ import {
   factsFromNight,
   firstLine,
   firstThing,
+  handoverView,
   labelOf,
+  limitText,
   phoneText,
   problemsOf,
   shortDuration,
@@ -31,6 +33,7 @@ const QUIET: HandoverFacts = {
   costUsd: 0,
   unattendedMs: 0,
   crashes: 0,
+  decided: 0,
   reviewMinutes: 0,
   ready: [],
   held: [],
@@ -51,7 +54,7 @@ const NIGHT: HandoverFacts = {
   unattendedMs: 375 * 60_000,
   reviewMinutes: 9,
   promoted: ["typescript:S9383"],
-  limits: ["Budget: rule budget spent", "Budget: rule budget spent"],
+  limits: ["Budget: rule budget spent", "Budget: rule budget spent", "Budget: Budget limit hit for rule typescript:S6848: Projected run cost $2.0905 would exceed budget $2.0000 (spent $1.6061)."],
   stepProblems: ["The activation step failed and the night went on without it: Playwright ran out of time"],
 };
 
@@ -99,7 +102,8 @@ describe("what went wrong and what needs you", () => {
       `5 batches refused: ${tsc} (S6848-01, S6848-02, S6848-03 and 2 more)`,
       "S9383-06 refused: Tirion stopped at the 900 s time limit",
       "The activation step failed and the night went on without it: Playwright ran out of time",
-      "Limit hit. Budget: rule budget spent, 2 times",
+      "Limit hit. rule budget spent, 2 times",
+      "Limit hit. S6848 stopped at its $2.00 budget, the next batch would have brought it to $2.09",
       "S4624 is clear on main but not ready to switch on: full suite: 3 tests fail",
       "S1854 is clear on main but not ready to switch on: no reason recorded",
     ]);
@@ -116,6 +120,13 @@ describe("what went wrong and what needs you", () => {
     const ready = { rule: "typescript:S4624", prNumber: 90 };
     expect(firstThing({ ...NIGHT, ready: [ready] })).toBe("Merge target app PR #90 to switch S4624 on for good. Then review 5 fixes, about 9 minutes.");
     expect(firstThing({ ...QUIET, ready: [ready] })).toBe("Merge target app PR #90 to switch S4624 on for good.");
+    // Once you have decided on every fix, nothing from the run waits for you.
+    const decided = { ...NIGHT, decided: 5 };
+    expect(firstThing(decided)).toBe("Nothing from this run. You have decided on all 5 fixes.");
+    expect(doneLine(decided)).toBe("5 fixes proved, clearing 33 violations of 2 rules. You have decided on every one.");
+    expect(firstThing({ ...decided, ready: [ready] })).toBe("Merge target app PR #90 to switch S4624 on for good.");
+    expect(firstThing({ ...NIGHT, decided: 3, reviewMinutes: 4 })).toBe("Review 2 fixes, about 4 minutes. Merge the ones you accept and close the rest.");
+    expect(limitText("Firewall denied github.pr.create\nmore")).toBe("Limit hit. Firewall denied github.pr.create");
   });
 
   it("fits the phone message on one screen, with the ladder when it moved", () => {
@@ -123,7 +134,7 @@ describe("what went wrong and what needs you", () => {
       "Pawl handover, Night 2026-12-23",
       "Done: 5 fixes proved, clearing 33 violations of 2 rules, pending your merge.",
       "Needs you: Review 5 fixes, about 9 minutes. Merge the ones you accept and close the rest.",
-      `Went wrong: 5 batches refused: ${tsc} (S6848-01, S6848-02, S6848-03 and 2 more), and 3 more in the report`,
+      `Went wrong: 5 batches refused: ${tsc} (S6848-01, S6848-02, S6848-03 and 2 more), and 4 more in the report`,
       "Ladder: S9383 promoted",
       "6h 15m unattended, 0 crashes, $3.22",
       "Report: https://example.test/issues/1",
@@ -142,7 +153,7 @@ describe("the voice note", () => {
         "I proved 5 fixes, which clear 33 violations. They are waiting for your review. " +
         "I turned down 6 batches I could not stand behind, mostly because the type check kept failing. " +
         "Good news: rule S 9 3 8 3 moved up to promoted. Reviewing them takes about 9 minutes. Merge the ones you like and close the rest. " +
-        "2 more things went wrong, and the report says exactly what. The night cost 3 dollars and 22 cents. That's the handover. Have a good day.",
+        "3 more things went wrong, and the report says exactly what. The night cost 3 dollars and 22 cents. That's the handover. Have a good day.",
     );
     expect(script).not.toMatch(/https?:|`|typescript:/);
   });
@@ -157,6 +168,9 @@ describe("the voice note", () => {
     expect(script).toContain("Rule S 4 6 2 4 has nothing left to fix on main. Merge its activation pull request and it stays that way for good.");
     expect(script).toContain("One more thing went wrong");
     expect(voiceScript(QUIET)).toContain("I worked a few seconds on my own");
+    const partly = voiceScript({ ...NIGHT, decided: 2 });
+    expect(partly).toContain("You have already looked at some of them.");
+    expect(voiceScript({ ...NIGHT, decided: 5 })).not.toContain("Reviewing them takes");
     expect(voiceScript({ ...QUIET, unattendedMs: 5 * 60_000 })).toContain("I worked 5 minutes on my own");
   });
 
@@ -178,10 +192,11 @@ describe("factsFromNight", () => {
     const night = {
       name: "2026-12-22-trial-day",
       trial: true,
-      numbers: { accepted: 1, refused: 1, removed: 4, rules: 1, costUsd: 1.5, unknownCost: 0, perFixUsd: 1.5, promoted: 1, demoted: 0, reviewMinutes: 2 },
+      numbers: { accepted: 2, refused: 1, removed: 4, rules: 1, costUsd: 1.5, unknownCost: 0, perFixUsd: 1.5, promoted: 1, demoted: 0, reviewMinutes: 2 },
       batches: [
-        { batch: "S1-01", rule: "typescript:S1", verdict: "accepted", reason: null },
-        { batch: "S1-02", rule: "typescript:S1", verdict: "refused", reason: "scope" },
+        { batch: "S1-01", rule: "typescript:S1", verdict: "accepted", reason: null, reviewMinutes: 2 },
+        { batch: "S1-03", rule: "typescript:S1", verdict: "accepted", reason: null, reviewMinutes: null },
+        { batch: "S1-02", rule: "typescript:S1", verdict: "refused", reason: "scope", reviewMinutes: null },
       ],
       unattendedMs: 3_600_000,
       crashes: [{ stoppedAt: "a", resumedAt: "b" }],
@@ -194,16 +209,17 @@ describe("factsFromNight", () => {
       limits: ["Budget: x"],
       stepProblems: ["The refresh step failed"],
     } as unknown as NightView;
-    expect(factsFromNight(night)).toEqual({
+    expect(factsFromNight(night, new Set(["S1-03"]))).toEqual({
       label: "Trial 2026-12-22 day",
       trial: true,
-      fixes: 1,
+      fixes: 2,
       removed: 4,
       rules: 1,
       refusals: [{ batch: "S1-02", rule: "typescript:S1", reason: "scope" }],
       costUsd: 1.5,
       unattendedMs: 3_600_000,
       crashes: 1,
+      decided: 1,
       reviewMinutes: 2,
       ready: [{ rule: "typescript:S2", prNumber: 7 }],
       held: [{ rule: "typescript:S4", reason: "ratchet" }],
@@ -212,5 +228,21 @@ describe("factsFromNight", () => {
       limits: ["Budget: x"],
       stepProblems: ["The refresh step failed"],
     });
+    expect(factsFromNight(night).decided).toBe(0);
+  });
+});
+
+describe("handoverView", () => {
+  it("gives the dashboard the same lines as the phone, plus the shift and the ladder moves", () => {
+    const view = handoverView({ ...NIGHT, demoted: ["typescript:S3358"] }, "https://example.test/r", 0);
+    expect(view.greeting).toBe("Good morning. Here is what the crew did while you slept.");
+    expect(view.done).toBe(doneLine(NIGHT));
+    expect(view.needsYou).toBe(firstThing(NIGHT));
+    expect(view.problems).toEqual(problemsOf(NIGHT));
+    expect(view.ladder).toEqual([{ rule: "typescript:S9383", to: "promoted" }, { rule: "typescript:S3358", to: "demoted" }]);
+    expect(view.shift).toBe("6h 15m unattended, 0 human inputs, 0 crashes, $3.22 in model cost");
+    expect(view.phone.endsWith("Report: https://example.test/r")).toBe(true);
+    expect(view.voice).toContain("Good morning. This is Pawl");
+    expect(handoverView({ ...QUIET, trial: true }, "u", 1).greeting).toBe("Here is what the crew did in the trial run.");
   });
 });

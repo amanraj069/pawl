@@ -3,7 +3,9 @@
 // so they never disagree. Every number comes from the receipts and the run log. Nothing is written by a model.
 import type { OmegaAuditLogEntry } from "@future-agi/omega-core";
 import { plural } from "./planner.ts";
-import type { NightView } from "./siteTypes.ts";
+import type { HandoverView, NightView, Problem } from "./siteTypes.ts";
+
+export type { HandoverView, Problem } from "./siteTypes.ts";
 
 export interface Refused {
   readonly batch: string;
@@ -22,6 +24,9 @@ export interface HandoverFacts {
   readonly costUsd: number;
   readonly unattendedMs: number;
   readonly crashes: number;
+  /** Proved fixes you have already merged or closed. Zero on the morning the report is written. */
+  readonly decided: number;
+  /** About how long the fixes still waiting take to review. */
   readonly reviewMinutes: number;
   /** Rules proved ready, with the activation PR that switches each on. */
   readonly ready: readonly { readonly rule: string; readonly prNumber: number }[];
@@ -32,12 +37,6 @@ export interface HandoverFacts {
   readonly limits: readonly string[];
   /** Failed steps, crashes and waits from the run log, in the order they happened. */
   readonly stepProblems: readonly string[];
-}
-
-/** One line of what went wrong. The same problem many times is one line with its count. */
-export interface Problem {
-  readonly text: string;
-  readonly count: number;
 }
 
 /** Night 2026-12-23, or Trial 2026-12-22 day for the night folder 2026-12-22-trial-day. */
@@ -117,12 +116,22 @@ function refusalLines(refusals: readonly Refused[]): Problem[] {
     });
 }
 
+/** A limit in plain words, such as "Limit hit. S6848 stopped at its $2.00 budget, the next batch would have brought it to $2.09". */
+export function limitText(limit: string): string {
+  const budget = /Budget limit hit for rule (\S+?):\s*Projected run cost \$([\d.]+) would exceed budget \$([\d.]+)/i.exec(limit);
+  if (budget !== null) {
+    const [, rule = "a rule", projected = "0", cap = "0"] = budget;
+    return `Limit hit. ${shortRule(rule)} stopped at its ${money(Number(cap))} budget, the next batch would have brought it to ${money(Number(projected))}`;
+  }
+  return `Limit hit. ${firstLine(limit.replace(/^Budget:\s*/, ""))}`;
+}
+
 /** Everything that went wrong, biggest first: refusals grouped by reason, then failed steps, limits and held rules. */
 export function problemsOf(facts: HandoverFacts): Problem[] {
   return [
     ...refusalLines(facts.refusals),
     ...counted(facts.stepProblems),
-    ...counted(facts.limits.map((l) => `Limit hit. ${firstLine(l)}`)),
+    ...counted(facts.limits.map(limitText)),
     ...facts.held.map((h) => ({ text: `${shortRule(h.rule)} is clear on main but not ready to switch on: ${firstLine(h.reason ?? "no reason recorded")}`, count: 1 })),
   ];
 }
@@ -130,18 +139,21 @@ export function problemsOf(facts: HandoverFacts): Problem[] {
 /** What the night got done, in one line. */
 export function doneLine(facts: HandoverFacts): string {
   if (facts.fixes === 0) return "No fix proved.";
-  return `${plural(facts.fixes, "fix", "fixes")} proved, clearing ${plural(facts.removed, "violation")} of ${plural(facts.rules, "rule")}, pending your merge.`;
+  const cleared = `${plural(facts.fixes, "fix", "fixes")} proved, clearing ${plural(facts.removed, "violation")} of ${plural(facts.rules, "rule")}`;
+  return facts.decided < facts.fixes ? `${cleared}, pending your merge.` : `${cleared}. You have decided on every one.`;
 }
 
 /** The one thing to do first this morning. */
 export function firstThing(facts: HandoverFacts): string {
   const [ready] = facts.ready;
-  const review = `review ${plural(facts.fixes, "fix", "fixes")}, about ${plural(facts.reviewMinutes, "minute")}`;
+  const waiting = facts.fixes - facts.decided;
+  const review = `review ${plural(waiting, "fix", "fixes")}, about ${plural(facts.reviewMinutes, "minute")}`;
   if (ready !== undefined) {
-    const then = facts.fixes > 0 ? ` Then ${review}.` : "";
+    const then = waiting > 0 ? ` Then ${review}.` : "";
     return `Merge target app PR #${ready.prNumber} to switch ${shortRule(ready.rule)} on for good.${then}`;
   }
-  if (facts.fixes > 0) return `${review.charAt(0).toUpperCase()}${review.slice(1)}. Merge the ones you accept and close the rest.`;
+  if (waiting > 0) return `${review.charAt(0).toUpperCase()}${review.slice(1)}. Merge the ones you accept and close the rest.`;
+  if (facts.fixes > 0) return `Nothing from this run. You have decided on all ${plural(facts.fixes, "fix", "fixes")}.`;
   if (problemsOf(facts).length > 0) return "Nothing to review. Read what went wrong.";
   return "Nothing needs you this morning.";
 }
@@ -221,10 +233,11 @@ export function voiceScript(facts: HandoverFacts): string {
       ? `I worked ${spokenDuration(facts.unattendedMs)} on my own, and nobody had to step in.`
       : `I worked ${spokenDuration(facts.unattendedMs)} on my own. I crashed ${plural(facts.crashes, "time")} and picked up from my own notes each time.`,
   );
+  const review = facts.decided === 0 ? "They are waiting for your review." : "You have already looked at some of them.";
   lines.push(
     facts.fixes === 0
       ? "I could not prove a single fix this time, so I shipped nothing."
-      : `I proved ${plural(facts.fixes, "fix", "fixes")}, which clear ${plural(facts.removed, "violation")}. They are waiting for your review.`,
+      : `I proved ${plural(facts.fixes, "fix", "fixes")}, which clear ${plural(facts.removed, "violation")}. ${review}`,
   );
   const [top] = refusalLines(facts.refusals);
   if (facts.refusals.length > 0 && top !== undefined) {
@@ -236,7 +249,7 @@ export function voiceScript(facts: HandoverFacts): string {
   if (facts.demoted.length > 0) lines.push(`Rule ${spokenList(facts.demoted.map(spokenRule))} dropped back after a rejected fix.`);
   const [ready] = facts.ready;
   if (ready !== undefined) lines.push(`Rule ${spokenRule(ready.rule)} has nothing left to fix on main. Merge its activation pull request and it stays that way for good.`);
-  else if (facts.fixes > 0) lines.push(`Reviewing them takes about ${plural(facts.reviewMinutes, "minute")}. Merge the ones you like and close the rest.`);
+  else if (facts.fixes > facts.decided) lines.push(`Reviewing them takes about ${plural(facts.reviewMinutes, "minute")}. Merge the ones you like and close the rest.`);
   const steps = problemsOf(facts).length - refusalLines(facts.refusals).length;
   const others = steps === 1 ? "One more thing went" : `${steps} more things went`;
   if (steps > 0) lines.push(`${others} wrong, and the report says exactly what.`);
@@ -245,7 +258,8 @@ export function voiceScript(facts: HandoverFacts): string {
 }
 
 /** The handover facts of a night on the dashboard, read back from its receipts, log and ladder. */
-export function factsFromNight(night: NightView): HandoverFacts {
+export function factsFromNight(night: Omit<NightView, "handover">, decided: ReadonlySet<string> = new Set()): HandoverFacts {
+  const waiting = night.batches.filter((b) => b.verdict === "accepted" && !decided.has(b.batch));
   return {
     label: labelOf(night.name, night.trial),
     trial: night.trial,
@@ -256,12 +270,28 @@ export function factsFromNight(night: NightView): HandoverFacts {
     costUsd: night.numbers.costUsd,
     unattendedMs: night.unattendedMs,
     crashes: night.crashes.length,
-    reviewMinutes: night.numbers.reviewMinutes,
+    decided: night.numbers.accepted - waiting.length,
+    reviewMinutes: waiting.reduce((sum, b) => sum + (b.reviewMinutes ?? 0), 0),
     ready: night.activations.flatMap((a) => (a.ready && a.prNumber !== null ? [{ rule: a.rule, prNumber: a.prNumber }] : [])),
     held: night.activations.filter((a) => !a.ready).map((a) => ({ rule: a.rule, reason: a.reason })),
     promoted: night.moves.filter((m) => m.to === "promoted").map((m) => m.rule),
     demoted: night.moves.filter((m) => m.to === "demoted").map((m) => m.rule),
     limits: night.limits,
     stepProblems: night.stepProblems,
+  };
+}
+
+/** The handover as the dashboard shows it, with the phone message and the voice script beside it. */
+export function handoverView(facts: HandoverFacts, reportUrl: string, humanInputs: number): HandoverView {
+  const moves = [...facts.promoted.map((rule) => ({ rule, to: "promoted" as const })), ...facts.demoted.map((rule) => ({ rule, to: "demoted" as const }))];
+  return {
+    greeting: facts.trial ? "Here is what the crew did in the trial run." : "Good morning. Here is what the crew did while you slept.",
+    done: doneLine(facts),
+    needsYou: firstThing(facts),
+    problems: problemsOf(facts),
+    ladder: moves,
+    shift: `${shortDuration(facts.unattendedMs)} unattended, ${plural(humanInputs, "human input")}, ${plural(facts.crashes, "crash", "crashes")}, ${money(facts.costUsd)} in model cost`,
+    phone: phoneText(facts, reportUrl),
+    voice: voiceScript(facts),
   };
 }

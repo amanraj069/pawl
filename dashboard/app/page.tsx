@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { Bars, SplitBar } from "@/components/Charts";
 import { Empty, LoadError, Problems } from "@/components/Empty";
-import { GitHubButton } from "@/components/GitHubButton";
+import { Handover } from "@/components/Handover";
 import { StateWord } from "@/components/Glyph";
 import { RatchetWheel } from "@/components/RatchetWheel";
 import { Stat } from "@/components/Stat";
 import { StepIcon, type StepIconName } from "@/components/StepIcon";
-import { clock, date, hoursMinutes, num, plural, usd, verdictBody, ZONE_LABEL } from "@/lib/format";
+import { clock, date, hoursMinutes, num, plural, usd, ZONE_LABEL } from "@/lib/format";
 import { allBatches, latestNight, loadSite, nightLabel, totals, type Site, type Totals } from "@/lib/site";
 
 function runsUrl(site: Site): string {
@@ -250,14 +250,7 @@ export default function Overview() {
           <div className="stack-lg">
             <section className="stack" aria-labelledby="latest">
               <h2 className="section-title" id="latest">The latest morning</h2>
-              <p>
-                <span className="label">{`${nightLabel(night)}. `}</span>
-                {verdictBody(night.verdict)}
-              </p>
-              <div className="row">
-                <GitHubButton href={night.reportUrl} primary>Open the morning report on GitHub</GitHubButton>
-                <Link className="button" href="/morning/">See every fix here</Link>
-              </div>
+              <Handover night={night} compact />
             </section>
             <section className="stack" aria-labelledby="how">
               <h2 className="section-title" id="how">How a fix earns its way in</h2>

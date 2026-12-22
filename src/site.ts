@@ -3,7 +3,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { parseConfig } from "./config.ts";
-import { stepProblemsIn } from "./handover.ts";
+import { factsFromNight, handoverView, stepProblemsIn } from "./handover.ts";
 import { loadLadder, movesBetween, type Ladder, type Move } from "./ladder.ts";
 import { LEDGER_FILE, Ledger, summarizeLedger, type RunStretch } from "./ledger.ts";
 import { RECEIPTS_DIR, readReceipts, type Receipt } from "./receipts.ts";
@@ -291,7 +291,7 @@ export async function buildNight(ctx: NightContext, runsDir: string, name: strin
   const batches = await batchesOf(ctx.repo, nightDir, name, receipts, entries);
   const numbers = nightNumbers(receipts, batches.filter((b) => b.receipt === null).length, moves);
   const { title, verdict } = parseReport(report);
-  return {
+  const night: Omit<NightView, "handover"> = {
     name,
     trial: opened === undefined ? name.endsWith("-trial") : meta(opened)["trial"] === true,
     title,
@@ -318,6 +318,8 @@ export async function buildNight(ctx: NightContext, runsDir: string, name: strin
     stretches: summary.runs,
     log: logEntries(entries),
   };
+  const decided = new Set(buildDecisions(ctx.ladder).filter((d) => d.night === null || d.night === name).map((d) => d.batch));
+  return { ...night, handover: handoverView(factsFromNight(night, decided), night.reportUrl, night.humanInputs) };
 }
 
 // Rules
