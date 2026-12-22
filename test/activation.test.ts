@@ -430,15 +430,15 @@ describe("the real ports on a throwaway worktree", () => {
 
     const checkout = await checkoutMain({ repo: clone, workDir: join(root, "work") }, DAY);
     expect(checkout.baseSha).toBe(fix);
-    const ports = defaultActivationPorts({ repo: clone, workDir: join(root, "work"), env: process.env, sonar: { source: {} as never, hostUrl: "", token: "", project: "" }, tests: { specFiles: () => Promise.resolve(["e2e/a.spec.ts", "e2e/b.spec.ts"]), runSpecs: (_d, specs) => Promise.resolve(new Map(specs.map((s) => [s, "passed" as const]))) }, pluginVersion: PLUGIN_VERSION });
+    const ports = defaultActivationPorts({ repo: clone, workDir: join(root, "work"), env: process.env, sonar: { source: {} as never, hostUrl: "", token: "", project: "" }, tests: { specFiles: () => Promise.resolve(["e2e/a.spec.ts", "e2e/b.spec.ts"]), runSpecs: (_d, specs, retries) => Promise.resolve(new Map(specs.map((s) => [s, retries === 0 ? ("passed" as const) : ("flaky" as const)]))) }, pluginVersion: PLUGIN_VERSION });
     expect(await ports.revert(checkout.dir, fix)).toBe(true);
     expect(await readFile(join(checkout.dir, "a.ts"), "utf8")).toBe("const x = 1;\n");
     await ports.restore(checkout.dir);
     expect(await readFile(join(checkout.dir, "a.ts"), "utf8")).toBe("const x = 2;\n");
     expect(await ports.revert(checkout.dir, "0000000")).toBe(false);
     await ports.restore(checkout.dir);
-    expect(await ports.fullSuite(checkout.dir)).toEqual(new Map([["e2e/a.spec.ts", "passed"], ["e2e/b.spec.ts", "passed"]]));
-    // A rerun runs only the spec files the failing test ids come from.
+    expect(await ports.fullSuite(checkout.dir)).toEqual(new Map([["e2e/a.spec.ts", "flaky"], ["e2e/b.spec.ts", "flaky"]]));
+    // A rerun runs only the spec files the failing test ids come from, each test tried once.
     expect(await ports.rerun(checkout.dir, ["b.spec.ts › links › opens", "b.spec.ts › copies", "gone.spec.ts › x"])).toEqual(new Map([["e2e/b.spec.ts", "passed"]]));
     await checkout.cleanup();
     expect(git(clone, "worktree", "list").trim().split("\n")).toHaveLength(1);

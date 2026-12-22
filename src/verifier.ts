@@ -3,7 +3,7 @@ import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { access, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { connect } from "node:net";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { runVerifiedTaskTree, type CertifyResult, type JsonObject, type TaskNode } from "@future-agi/omega-core";
@@ -51,10 +51,20 @@ export type SpecResults = ReadonlyMap<string, TestOutcome>;
 /** Retries for a failing test, so a slow first page compile is not taken for a broken fix. */
 export const PLAYWRIGHT_RETRIES = 2;
 
-/** Time one Playwright run may take. A few specs get 15 minutes, a whole suite gets 6 minutes a spec. */
-export function playwrightTimeoutMs(specs: number): number {
-  return Math.max(15, specs * 6) * 60_000;
+/** Time one try of a test may take: Playwright's default 30 s test timeout plus the page setup. */
+const TRY_SECONDS = 40;
+
+/**
+ * Time one Playwright run may take, never under 15 minutes. Every try of every test may run out its
+ * timeout, as tests that already fail on main do, spread over the workers that run spec files side by side.
+ */
+export function playwrightTimeoutMs(tests: number, retries: number, parallel: number): number {
+  const seconds = (tests * (retries + 1) * TRY_SECONDS) / Math.max(1, parallel);
+  return Math.max(15, Math.ceil(seconds / 60)) * 60_000;
 }
+
+/** Playwright's own default: one worker for every two CPU cores. */
+const playwrightWorkers = (): number => Math.max(1, Math.floor(availableParallelism() / 2));
 
 const ran = (outcome: TestOutcome | undefined): boolean => outcome === "passed" || outcome === "flaky";
 
@@ -69,7 +79,8 @@ export interface VerifierPorts {
   lint(dir: string, files: readonly string[]): Promise<CommandOutcome>;
   specFiles(dir: string): Promise<string[]>;
   listTests(dir: string): Promise<number>;
-  runSpecs(dir: string, specs: readonly string[]): Promise<SpecResults>;
+  /** Runs these spec files, each failing test tried again up to retries times (PLAYWRIGHT_RETRIES unless given). */
+  runSpecs(dir: string, specs: readonly string[], retries?: number): Promise<SpecResults>;
   scan(dir: string, files: readonly string[], label: "before" | "after"): Promise<ScanResult>;
 }
 
@@ -594,7 +605,7 @@ export function defaultPorts(options: DefaultPortsOptions): VerifierPorts {
       if (total === undefined) throw new VerifierError(`could not count the Playwright tests: ${outcome.output.trim().slice(-300)}`);
       return Number(total);
     },
-    runSpecs: async (dir, specs) => {
+    runSpecs: async (dir, specs, retries = PLAYWRIGHT_RETRIES) => {
       if (await portOpen(port)) throw new VerifierError(`port ${port} is in use, so the dev server cannot start`);
       const work = await mkdtemp(join(tmpdir(), "pawl-playwright-"));
       const reportFile = join(work, "report.json");
@@ -609,14 +620,20 @@ export function defaultPorts(options: DefaultPortsOptions): VerifierPorts {
       );
       const server = spawn(NPX, ["--no-install", "next", "dev", "-p", String(port)], { cwd: dir, env, detached: true, stdio: "ignore" });
       try {
+        const config = join(work, "pawl.config.ts");
+        const files = specs.map((s) => s.replace(/^e2e\//, ""));
+        // The time limit follows the number of tests, so a spec full of tests that fail on main still finishes.
+        const listed = await npx(["playwright", "test", "--list", "--config", config, ...files], dir);
+        const tests = /Total: (\d+) tests?/.exec(listed.output)?.[1];
+        if (tests === undefined) throw new VerifierError(`could not count the Playwright tests in ${plural(specs.length, "spec")}: ${listed.output.trim().slice(-300)}`);
         await waitForServer(port, 180_000);
-        const limit = playwrightTimeoutMs(specs.length);
-        const outcome = await npx(["playwright", "test", "--config", join(work, "pawl.config.ts"), `--retries=${PLAYWRIGHT_RETRIES}`, ...specs.map((s) => s.replace(/^e2e\//, ""))], dir, limit);
+        const limit = playwrightTimeoutMs(Number(tests), retries, Math.min(playwrightWorkers(), specs.length));
+        const outcome = await npx(["playwright", "test", "--config", config, `--retries=${String(retries)}`, ...files], dir, limit);
         const dirs = { rootDir: await realpath(work), testDir: await realpath(join(dir, "e2e")) };
         const report = await readFile(reportFile, "utf8").catch(() => null);
         // No report means Playwright was stopped or never started. Say which, with its last words.
         if (report === null) {
-          throw new VerifierError(`Playwright wrote no report for ${plural(specs.length, "spec")} within ${String(limit / 60_000)} minutes: ${outcome.output.trim().slice(-300) || "no output"}`);
+          throw new VerifierError(`Playwright wrote no report for ${plural(Number(tests), "test")} in ${plural(specs.length, "spec")} within ${String(limit / 60_000)} minutes: ${outcome.output.trim().slice(-300) || "no output"}`);
         }
         return parsePlaywrightReport(report, dirs);
       } catch (error) {
