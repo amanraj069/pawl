@@ -1,0 +1,43 @@
+{
+  "rule": "typescript:S4624",
+  "eslintRule": "sonarjs/no-nested-template-literals",
+  "idempotencyKey": "typescript:S4624:activate",
+  "baseSha": "d58f71cffe508e1f8d58c59f966234d441db998f",
+  "ready": false,
+  "reason": "full suite: 37 of 223 tests failed on main: notes-editor.spec.ts › links › clicking a link shows the link card instead of opening it, notes-editor.spec.ts › links › the link card's address opens the page in a new tab, notes-editor.spec.ts › links › ⌘/Ctrl-click opens the link, notes-editor.spec.ts › links › copy, edit and remove from the card, notes-editor.spec.ts › links › ⌘K on selected text links it; on nothing inserts a new link",
+  "tests": {
+    "run": 223,
+    "passed": 186
+  },
+  "files": [
+    "eslint.config.mjs",
+    "package-lock.json",
+    "package.json"
+  ],
+  "createdAt": "2026-12-22T03:17:30.724Z",
+  "violationsOnMain": 0,
+  "sonarTaskId": "d6d4dc4c-fbd8-44e5-bd0f-5c3ba5a5b343",
+  "checks": [
+    {
+      "name": "sonarqube",
+      "status": "passed",
+      "evidence": "fresh analysis d6d4dc4c-fbd8-44e5-bd0f-5c3ba5a5b343 of main finds no open typescript:S4624 violation"
+    },
+    {
+      "name": "eslint",
+      "status": "passed",
+      "evidence": "ESLint passes on main with sonarjs/no-nested-template-literals as an error"
+    },
+    {
+      "name": "ratchet",
+      "status": "passed",
+      "evidence": "reverting merged fix e6d31c4 in a throwaway worktree makes ESLint fail on sonarjs/no-nested-template-literals"
+    },
+    {
+      "name": "full suite",
+      "status": "failed",
+      "evidence": "37 of 223 tests failed on main: notes-editor.spec.ts › links › clicking a link shows the link card instead of opening it, notes-editor.spec.ts › links › the link card's address opens the page in a new tab, notes-editor.spec.ts › links › ⌘/Ctrl-click opens the link, notes-editor.spec.ts › links › copy, edit and remove from the card, notes-editor.spec.ts › links › ⌘K on selected text links it; on nothing inserts a new link"
+    }
+  ],
+  "prNumber": null
+}

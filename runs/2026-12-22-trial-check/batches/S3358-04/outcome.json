@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S3358",
+  "batchId": "S3358-04",
+  "idempotencyKey": "typescript:S3358:2e7dfd3a19e8",
+  "runId": "night-2026-12-22T03-20-07-050Z",
+  "tirionSessionId": "sess_64dbcf769ac63109",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.613416,
+  "subscriptionCoveredUsd": 0.613416,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/error.tsx",
+      "src/app/hosted/[quizId]/page.tsx",
+      "src/app/joinQuiz/page.tsx"
+    ],
+    "added": 79,
+    "removed": 67,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S3358-04-23814625",
+    "branch": "pawl/night-2026-12-22T03-20-07-050Z/S3358-04-23814625",
+    "baseSha": "d58f71cffe508e1f8d58c59f966234d441db998f",
+    "kept": true
+  },
+  "finalText": "I fixed all 9 nested ternaries in the three files. Each fix gives the same values as before. Checks pass: ESLint with its built-in `no-nested-ternary` rule (given on the command line, no config change) reports nothing, and `npx --no-install tsc --noEmit` passes. Vortex Guide and Vortex Verify weren't available in this session, so they didn't run.\n\nTwo things a reviewer should know:\n- **The view chain in `joinQuiz/page.tsx`** is now `(a && X) || (b && Y) || (c && Z) || W`. That pattern is less common than a ternary. I chose it so the screen picked at that spot stays one element: React keeps reusing the same element when the screen changes, as it did before. Splitting it into separate `&&` blocks would have restarted the `zg-rise` entrance animation on each change. Moving the JSX into an `if`/`else` would have re-indented about 170 lines.\n- **In `hosted/[quizId]/page.tsx`** the two \"quiz complete\" / \"not started\" cards are now built before `return`, even when they aren't shown. `stateCard` only returns JSX, so nothing visible changes.\n\nsrc/app/error.tsx: replaced the nested `reloading ? … : chunk ? … : …` heading text with a `title` variable set by `if`/`else if`.\nsrc/app/hosted/[quizId]/page.tsx: replaced the nested ternary for the timer `ring` colour with `if`/`else if`, and replaced the nested ended / not-started / lobby choice with an `idle` variable set by `if`/`else if`, rendered as `{inLobby ? lobby : live ?? idle}`.\nsrc/app/joinQuiz/page.tsx: rewrote `status` with `if`/`else if` plus the plain ternaries `reason` and `next`, moved the timer chip colour (`timerTone`) and the option tile style (`optionTone`) into `if`/`else if` variables, and changed the kicked-out / ended / question / lobby ternary chain to the `&&`/`||` chain described above."
+}
