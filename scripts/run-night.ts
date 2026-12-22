@@ -586,14 +586,18 @@ async function step(ctx: Context, queue: BatchQueue, spend: SpendGuard): Promise
     return { more: true };
   }
   ctx.io.out(`${job.batchId}: solving ${job.rule} in ${plural(job.files.length, "file")}`);
+  // A batch on a slow machine can outlast one lease: Tirion, the full test suite and a fresh analysis.
+  const stopRenewing = queue.keepAlive(lease.leaseId);
   try {
     const receipt = await runBatch(ctx, job, spend);
+    stopRenewing();
     queue.complete(lease.leaseId, { verdict: receipt.verdict, reason: receipt.reason ?? "" });
     const why = receipt.reason === null ? "" : `, ${ctx.scrub(receipt.reason)}`;
     ctx.io.out(`${job.batchId}: ${receipt.verdict}${why}`);
     if (receipt.verdict === "accepted") await prStep(ctx);
     return { more: true };
   } catch (error) {
+    stopRenewing();
     const message = ctx.scrub(error instanceof Error ? error.message : String(error));
     queue.fail(lease.leaseId, message, error instanceof SolverError || error instanceof VerifierError);
     ctx.io.out(`${job.batchId}: error, ${message}`);

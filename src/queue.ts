@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { z } from "zod";
 import type { JsonObject } from "@future-agi/omega-core";
-import { createWorkQueue, type WorkQueue, type WorkQueueItem } from "@future-agi/omega-core/harness-os-process-queue";
+import { createWorkQueue, WorkQueueError, type WorkQueue, type WorkQueueItem } from "@future-agi/omega-core/harness-os-process-queue";
 import type { Batch, PlannedRule } from "./planner.ts";
 
 export const QUEUE_FILE = "queue.jsonl";
@@ -94,14 +94,26 @@ function jobOf(item: WorkQueueItem): BatchJob {
   return parsed.data;
 }
 
+/** The worker that settles a batch whose first lease ran out. One crew holds the night's lock, so it is the same crew. */
+const LATE_WORKER = "late-finish";
+
+/** A lease that ran out or was swept back into the queue while its batch was still running. */
+function lostLease(error: unknown): boolean {
+  return error instanceof WorkQueueError && (error.code === "lease_expired" || error.code === "stale_lease");
+}
+
 export class BatchQueue {
   private readonly queue: WorkQueue;
+  private readonly leaseMs: number;
+  /** The batch key behind each lease this crew took, so a batch that outran its lease can still be settled. */
+  private readonly keys = new Map<string, string>();
 
   constructor(options: BatchQueueOptions = {}) {
+    this.leaseMs = options.leaseMs ?? DEFAULT_LEASE_MS;
     this.queue = createWorkQueue({
       ...(options.filePath === undefined ? { durable: false } : { filePath: options.filePath }),
       ...(options.now === undefined ? {} : { now: options.now }),
-      leaseVisibilityMs: options.leaseMs ?? DEFAULT_LEASE_MS,
+      leaseVisibilityMs: this.leaseMs,
     });
   }
 
@@ -132,6 +144,7 @@ export class BatchQueue {
     this.queue.expireLeases();
     const leased = this.queue.lease(workerId, { kind: BATCH_KIND, ...(key === undefined ? {} : { idempotencyKey: key }) });
     if (leased === undefined) return undefined;
+    this.keys.set(leased.leaseId, leased.item.idempotencyKey);
     return { leaseId: leased.leaseId, itemId: leased.item.id, attempts: leased.item.attempts, job: jobOf(leased.item) };
   }
 
@@ -147,13 +160,54 @@ export class BatchQueue {
     this.queue.renewLease(leaseId);
   }
 
+  /**
+   * Renews a lease every quarter of its length while its batch runs, so a slow batch keeps it.
+   * Call the returned function when the batch is done. Renewal stops by itself if the lease is lost.
+   */
+  keepAlive(leaseId: string): () => void {
+    const timer = setInterval(() => {
+      try {
+        this.renew(leaseId);
+      } catch (error) {
+        clearInterval(timer);
+        if (!lostLease(error)) throw error;
+      }
+    }, Math.max(1, Math.floor(this.leaseMs / 4)));
+    timer.unref();
+    return () => {
+      clearInterval(timer);
+    };
+  }
+
   complete(leaseId: string, result: JsonObject): void {
-    this.queue.complete(leaseId, { result });
+    this.settle(leaseId, (id) => {
+      this.queue.complete(id, { result });
+    });
   }
 
   /** A retryable failure goes back in the queue until MAX_FAILURES, then to the dead letter list. */
   fail(leaseId: string, error: string, retryable = true): void {
-    this.queue.fail(leaseId, error, { retryable, retryInMs: 0 });
+    this.settle(leaseId, (id) => {
+      this.queue.fail(id, error, { retryable, retryInMs: 0 });
+    });
+  }
+
+  /**
+   * Settles a batch. When its lease ran out while it ran, the batch is leased again by its key and
+   * settled with that lease, so a slow batch never crashes the night. Nothing happens if it was settled already.
+   */
+  private settle(leaseId: string, done: (leaseId: string) => void): void {
+    const key = this.keys.get(leaseId);
+    this.keys.delete(leaseId);
+    try {
+      done(leaseId);
+      return;
+    } catch (error) {
+      if (!lostLease(error) || key === undefined) throw error;
+    }
+    this.queue.expireLeases();
+    const again = this.queue.lease(LATE_WORKER, { kind: BATCH_KIND, idempotencyKey: key });
+    if (again !== undefined) done(again.leaseId);
   }
 
   dead(): DeadBatch[] {
