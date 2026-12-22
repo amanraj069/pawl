@@ -356,6 +356,8 @@ function realProve(ctx: Context): NonNullable<NightIo["prove"]> {
 /** Inside the window: proves at most one cleared rule ready to switch on. */
 async function activationStep(ctx: Context): Promise<void> {
   try {
+    // A night that was started again keeps the proofs it made. The proof runs the whole test suite, so it runs once.
+    if ((await readProofs<ActivationProof>(join(ctx.state, ACTIVATION_DIR))).length > 0) return;
     const candidates = activationCandidates(await loadLadder(ctx.ladderPath));
     if (candidates.length === 0) return;
     if ((await ctx.github.openKeys()).some((k) => k.endsWith(":activate"))) {

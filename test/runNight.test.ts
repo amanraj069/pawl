@@ -803,8 +803,15 @@ describe("rule activation", () => {
       ...over,
     });
     expect(await main(["--trial", "30", "--runs", runs], io)).toBe(0);
-    return { s, seen, night: join(runs, "2026-12-19-trial") };
+    return { s, seen, io, runs, night: join(runs, "2026-12-19-trial") };
   }
+
+  it("does not prove a rule again when the same night is started again", async () => {
+    const { seen, io, runs } = await trial();
+    expect(seen).toHaveLength(1);
+    expect(await main(["--trial", "30", "--runs", runs], io)).toBe(0);
+    expect(seen).toHaveLength(1);
+  });
 
   it("proves a cleared rule inside the window and opens its activation PR after it", async () => {
     const { s, seen, night } = await trial();
