@@ -162,6 +162,14 @@ describe("mergeLadders", () => {
     expect(merged.rules["typescript:S1854"]?.state).toBe("probation");
     expect(mergeLadders(merged, merged)).toEqual(merged);
   });
+
+  it("keeps main's order and puts the crew's new reviews after it", () => {
+    const start = ensureRule(emptyLadder(), RULE, new Date("2026-12-19T03:00:00.000Z"));
+    const remote: Ladder = { ...start, rules: { [RULE]: { state: "probation", reviews: [review("late", "accepted", "2026-12-21T02:00:00Z"), review("early", "accepted", "2026-12-20T02:00:00Z")] } } };
+    const local: Ladder = { ...start, rules: { [RULE]: { state: "probation", reviews: [review("early", "accepted", "2026-12-20T02:00:00Z"), review("new", "accepted", "2026-12-20T01:00:00Z")] } } };
+    expect(mergeLadders(local, remote).rules[RULE]?.reviews.map((r) => r.fix)).toEqual(["late", "early", "new"]);
+    expect(mergeLadders(emptyLadder(), remote)).toEqual(parseLadder(remote));
+  });
 });
 
 describe("fetchMainLadder", () => {

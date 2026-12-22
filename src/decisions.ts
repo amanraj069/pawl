@@ -132,14 +132,15 @@ function moveKey(m: Move): string {
 
 /**
  * Joins the crew's local ladder with the one on main, which holds your recorded decisions.
- * Reviews and moves are joined without repeats, and each rule's state follows its latest move.
+ * Main's rules, reviews and moves keep their order and the crew's new ones follow, without repeats,
+ * so a logs PR shows only what the crew added. Each rule's state follows its latest move.
  */
 export function mergeLadders(local: Ladder, remote: Ladder): Ladder {
-  const moves = [...new Map([...local.moves, ...remote.moves].map((m) => [moveKey(m), m])).values()].sort((a, b) => a.at.localeCompare(b.at));
+  const moves = [...new Map([...remote.moves, ...local.moves].map((m) => [moveKey(m), m])).values()].sort((a, b) => a.at.localeCompare(b.at));
   const rules: Ladder["rules"] = {};
-  for (const rule of new Set([...Object.keys(local.rules), ...Object.keys(remote.rules)])) {
-    const reviews = [...(local.rules[rule]?.reviews ?? []), ...(remote.rules[rule]?.reviews ?? [])];
-    const unique = [...new Map(reviews.map((r) => [reviewKey(r), r])).values()].sort((a, b) => a.decidedAt.localeCompare(b.decidedAt));
+  for (const rule of new Set([...Object.keys(remote.rules), ...Object.keys(local.rules)])) {
+    const reviews = [...(remote.rules[rule]?.reviews ?? []), ...(local.rules[rule]?.reviews ?? [])];
+    const unique = [...new Map(reviews.map((r) => [reviewKey(r), r])).values()];
     const last = moves.filter((m) => m.rule === rule).at(-1);
     const state = last?.to ?? local.rules[rule]?.state ?? remote.rules[rule]?.state ?? "probation";
     rules[rule] = { state, reviews: unique };
