@@ -9,7 +9,7 @@
 //   --night <dir> --plan <p>   a few batches by hand, with --batches N
 //   --night <dir> --prs-only   reruns only the PR step
 import { realpathSync } from "node:fs";
-import { access, mkdir, mkdtemp, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,6 +38,7 @@ import { phoneFromEnv, sendPhoneSummary } from "../src/notify.ts";
 import { applyTrajectory, evaluateTrajectory, measureTrajectory, readTirionResult, thresholdsFrom, type TrajectoryResult } from "../src/evals/trajectory.ts";
 import { canFix, demoteForFailedCheck, ensureRule, LADDER_FILE, loadLadder, movesBetween, reviewBetweenNights, saveLadder, stateOf, trustFor, type Ladder } from "../src/ladder.ts";
 import { Ledger, LEDGER_FILE } from "../src/ledger.ts";
+import { linkModules } from "../src/modules.ts";
 import { PLAN_FILE, plural } from "../src/planner.ts";
 import { GitHubClient, openActivationPr, openBatchPr, repoSlug, type FileChange, type OpenPrResult } from "../src/prs.ts";
 import { BatchQueue, jobsFromPlan, type BatchJob } from "../src/queue.ts";
@@ -736,12 +737,6 @@ async function report(ctx: Context, window: NightWindow, lastStart: WindowSummar
   });
   if (sent.status === "sent") ctx.io.out("Phone summary sent");
   if (sent.status === "failed") await sideStepFailed(ctx, "phone summary", new Error(sent.error), "Phone summary not sent");
-}
-
-/** Links the clone's node_modules into a checkout, when the clone has them. */
-async function linkModules(repo: string, dir: string): Promise<void> {
-  const modules = join(repo, "node_modules");
-  if (await exists(modules)) await symlink(modules, join(dir, "node_modules"), "dir");
 }
 
 function realRefresh(ctx: Context): () => Promise<Refreshed> {
