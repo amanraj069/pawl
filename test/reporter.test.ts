@@ -100,7 +100,7 @@ describe("what went wrong", () => {
       "* The refresh step failed and the night went on without it: scanner exited with code 1",
       "* The local SonarQube was down, so the crew waited for it: fetch failed",
       "* The crew was started again 2 times and went on from its last saved step",
-      "* Limit hit. Budget: rule budget spent",
+      "* Limit hit. rule budget spent",
       "* Limit hit. Firewall denied github.pr.create",
     ]) expect(md).toContain(line);
   });

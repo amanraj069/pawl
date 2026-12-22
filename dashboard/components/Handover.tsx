@@ -1,0 +1,78 @@
+// The morning handover: what got done, the one thing that needs you, what went wrong and how the shift went.
+// Every line is written by src/handover.ts from the receipts and the log, the same words as the phone message.
+import Link from "next/link";
+import { CopyText } from "@/components/CopyText";
+import { GitHubButton } from "@/components/GitHubButton";
+import { Glyph, type GlyphKind } from "@/components/Glyph";
+import { Logo } from "@/components/Logo";
+import { clock, num, ZONE_LABEL } from "@/lib/format";
+import { nightLabel, type NightView } from "@/lib/site";
+
+function Line({ glyph, label, tone, children }: { readonly glyph: GlyphKind; readonly label: string; readonly tone?: "needs"; readonly children: React.ReactNode }) {
+  return (
+    <div className={tone === "needs" ? "handover-line handover-needs" : "handover-line"}>
+      <dt>
+        <Glyph kind={glyph} />
+        {label}
+      </dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
+/** Up to `shown` problems, biggest first, then a link to the rest. */
+function WentWrong({ night, shown, more }: { readonly night: NightView; readonly shown: number; readonly more: string }) {
+  const { problems } = night.handover;
+  if (problems.length === 0) return <>Nothing. Every batch passed or was turned down with a reason.</>;
+  const rest = problems.length - shown;
+  return (
+    <>
+      <ul className="handover-problems">
+        {problems.slice(0, shown).map((p) => (
+          <li key={p.text}>{p.text}</li>
+        ))}
+      </ul>
+      {rest > 0 ? <Link href={more}>{`And ${String(rest)} more`}</Link> : null}
+    </>
+  );
+}
+
+export function Handover({ night, compact = false }: { readonly night: NightView; readonly compact?: boolean }) {
+  const h = night.handover;
+  const morning = compact ? "/morning/" : "#refusals";
+  return (
+    <section className="handover" aria-labelledby="handover-title">
+      <div className="handover-head">
+        <span className="handover-brand">
+          <Logo />
+          <span id="handover-title">Morning handover</span>
+        </span>
+        <span className="handover-when num">{`${nightLabel(night)}, closed ${clock(night.closedAt)} ${ZONE_LABEL}`}</span>
+      </div>
+      <div className="handover-body">
+        <p className="handover-greeting">{h.greeting}</p>
+        <dl className="handover-lines">
+          <Line glyph={night.numbers.accepted > 0 ? "accepted" : "pending"} label="Done">{h.done}</Line>
+          <Line glyph="probation" label="Needs you" tone="needs">{h.needsYou}</Line>
+          <Line glyph={h.problems.length > 0 ? "refused" : "accepted"} label="Went wrong">
+            <WentWrong night={night} shown={compact ? 2 : 4} more={compact ? "/morning/" : morning} />
+          </Line>
+          {h.ladder.length === 0 ? null : (
+            <Line glyph={h.ladder.some((m) => m.to === "demoted") ? "demoted" : "promoted"} label="Ladder">
+              {h.ladder.map((m) => `${m.rule} ${m.to}`).join(", ")}
+            </Line>
+          )}
+          <Line glyph="enforced" label="Shift">
+            {h.shift}.{" "}
+            <Link href="/log/">{night.chain.ok ? `Log chain verified, ${num(night.chain.entries)} entries` : "Log chain broken, see the log"}</Link>
+          </Line>
+        </dl>
+      </div>
+      <div className="handover-foot">
+        <GitHubButton href={night.reportUrl} primary>Open the morning report</GitHubButton>
+        <CopyText text={h.phone}>Copy for Slack or Discord</CopyText>
+        {compact ? <Link className="button" href="/morning/">See every fix</Link> : null}
+      </div>
+    </section>
+  );
+}

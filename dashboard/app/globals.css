@@ -115,7 +115,8 @@ pre,
   text-decoration: none;
 }
 
-.logo svg {
+.logo svg,
+.handover-brand svg {
   color: var(--brand);
 }
 
@@ -343,6 +344,139 @@ td.what {
   background: var(--surface);
   border: 1px solid var(--rule);
   border-radius: 6px;
+}
+
+/* Morning handover: one panel, a header bar, then a line per thing you need to know */
+
+.handover {
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+}
+
+.handover-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 20px;
+  background: var(--surface-sunk);
+  border-bottom: 1px solid var(--rule);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  line-height: 16px;
+}
+
+.handover-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.handover-brand svg {
+  width: 20px;
+  height: 20px;
+}
+
+.handover-when {
+  color: var(--ink-2);
+}
+
+.handover-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 20px 8px;
+}
+
+.handover-greeting {
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 26px;
+}
+
+.handover-lines {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.handover-line {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 4px 16px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.handover-line:first-child {
+  border-top-color: transparent;
+}
+
+.handover-line dt {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  line-height: 22px;
+}
+
+.handover-line dt .glyph {
+  flex: none;
+  margin-top: 5px;
+}
+
+.handover-line dd {
+  margin: 0;
+  line-height: 22px;
+}
+
+.handover-needs {
+  background: var(--wait-bg);
+  border-top-color: transparent;
+  border-radius: 4px;
+}
+
+.handover-needs + .handover-line {
+  border-top-color: transparent;
+}
+
+.handover-needs dt {
+  color: var(--wait);
+}
+
+.handover-needs dd {
+  font-weight: 600;
+}
+
+.handover-problems {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 16px;
+}
+
+.handover-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 20px 16px;
+}
+
+@media (max-width: 640px) {
+  .handover-line {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Tables */

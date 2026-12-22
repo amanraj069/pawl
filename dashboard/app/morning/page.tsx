@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ScoreMeter } from "@/components/Charts";
 import { Empty, LoadError, Problems } from "@/components/Empty";
-import { GitHubButton } from "@/components/GitHubButton";
+import { Handover } from "@/components/Handover";
 import { StateWord } from "@/components/Glyph";
 import { Stat } from "@/components/Stat";
 import { Timeline } from "@/components/Timeline";
-import { clock, date, hoursMinutes, limitLine, num, plural, usd, verdictBody, ZONE_LABEL } from "@/lib/format";
+import { clock, date, hoursMinutes, limitLine, num, plural, usd, ZONE_LABEL } from "@/lib/format";
 import { decisionFor, latestNight, loadSite, nightLabel, rulePath, type ActivationView, type BatchView, type DecisionView, type NightView, type Site } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Morning" };
@@ -219,11 +219,8 @@ export default function Morning() {
       <header className="page-head">
         <span className="label">{`${nightLabel(night)}, closed at ${clock(night.closedAt)} ${ZONE_LABEL}`}</span>
         <h1 className="page-title">{headline}</h1>
-        <p className="quiet">{`The report at close said: ${verdictBody(night.verdict)}`}</p>
-        <div className="row" style={{ marginTop: 8 }}>
-          <GitHubButton href={night.reportUrl} primary>Open the morning report on GitHub</GitHubButton>
-        </div>
       </header>
+      <Handover night={night} />
       <Problems problems={loaded.site.problems} />
       <div className="split">
         <div className="stack-lg">

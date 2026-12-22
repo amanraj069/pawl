@@ -149,6 +149,26 @@ export interface NightNumbers {
   readonly reviewMinutes: number;
 }
 
+/** One line of what went wrong. The same problem many times is one line with its count. */
+export interface Problem {
+  readonly text: string;
+  readonly count: number;
+}
+
+/** The morning handover of a night, written once by src/handover.ts so every place tells it the same way. */
+export interface HandoverView {
+  readonly greeting: string;
+  readonly done: string;
+  readonly needsYou: string;
+  readonly problems: readonly Problem[];
+  readonly ladder: readonly { readonly rule: string; readonly to: "promoted" | "demoted" }[];
+  readonly shift: string;
+  /** The Telegram message, ready to paste into Slack or Discord too. */
+  readonly phone: string;
+  /** What the voice note says. */
+  readonly voice: string;
+}
+
 export interface NightView {
   readonly name: string;
   readonly trial: boolean;
@@ -176,6 +196,7 @@ export interface NightView {
   readonly humanInputs: number;
   readonly stretches: readonly RunStretchView[];
   readonly log: readonly LogEntryView[];
+  readonly handover: HandoverView;
 }
 
 /** A human decision on one fix, as the record decisions workflow writes it to ladder.json. */
