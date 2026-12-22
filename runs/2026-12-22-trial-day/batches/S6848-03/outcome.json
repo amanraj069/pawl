@@ -1,0 +1,39 @@
+{
+  "verdict": "refused",
+  "reason": "Tirion failed: incomplete",
+  "rule": "typescript:S6848",
+  "batchId": "S6848-03",
+  "idempotencyKey": "typescript:S6848:2e7e0add8497",
+  "runId": "night-2026-12-22T09-37-52-263Z",
+  "tirionSessionId": "sess_291c87514e5781e4",
+  "exitCode": 1,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.48444,
+  "subscriptionCoveredUsd": 0.48444,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/notes/NotesGrid.tsx",
+      "src/app/dashboard/notes/NotesList.tsx",
+      "src/app/dashboard/notes/NotesSidebar.tsx"
+    ],
+    "added": 53,
+    "removed": 3,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S6848-03-14156da0",
+    "branch": "pawl/night-2026-12-22T09-37-52-263Z/S6848-03-14156da0",
+    "baseSha": "ecd464b6a0590ed3c20c6aae878ffc840de9c7e1",
+    "kept": true
+  },
+  "finalText": "The combined check still fails, and the cause is outside this task, so I made no further code changes.\n\n- **ESLint** on the three changed files passes (exit 0).\n- **`tsc --noEmit`** fails with 8 errors, none in the files I changed:\n  - Seven are TS2307 \"Cannot find module\" errors in `src/app/dashboard/notes/extensions/index.ts` and `src/lib/liveNote.ts`. `yjs`, `y-protocols`, `@tiptap/extension-collaboration` and `@tiptap/extension-collaboration-caret` are listed in `package.json` but not installed in this worktree's `node_modules`.\n  - The eighth is TS2339 at `src/lib/liveNote.ts:639` (\"Property 'user' does not exist on type '{}'\"). It is most likely a side effect of the missing `yjs` types, but I didn't confirm that.\n  - I can't install packages under the task rules, so this check can't pass here. It should pass once someone runs `npm install`.\n\nThe S6848 fixes from earlier are unchanged:\n\n`src/app/dashboard/notes/NotesGrid.tsx`: added `role=\"presentation\"` to the two click-away backdrop `div`s, and `role=\"button\"`, `tabIndex={0}` and `onKeyDown={activateOnKey}` to the note card `div`, so these are no longer plain `div`s with click handlers.\n`src/app/dashboard/notes/NotesList.tsx`: added `role=\"button\"`, `tabIndex={0}` and `onKeyDown={activateOnKey}` to the note row `div`, plus the small `activateOnKey` helper (Enter/Space activates the element), so the clickable `div` is now a keyboard-usable button.\n`src/app/dashboard/notes/NotesSidebar.tsx`: added `role=\"button\"`, `tabIndex={0}` and `onKeyDown={activateOnKey}` to the Categories header `div`, the add-category `span`, the category and Uncategorised row `div`s, and the restore, delete and trash `span`s, plus the helper, so each clickable element now has a button role."
+}

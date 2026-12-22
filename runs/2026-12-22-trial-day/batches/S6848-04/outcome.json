@@ -1,0 +1,39 @@
+{
+  "verdict": "refused",
+  "reason": "Tirion failed: incomplete",
+  "rule": "typescript:S6848",
+  "batchId": "S6848-04",
+  "idempotencyKey": "typescript:S6848:d3cd1664d205",
+  "runId": "night-2026-12-22T09-37-52-263Z",
+  "tirionSessionId": "sess_8cd578aaa2dba026",
+  "exitCode": 1,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.459,
+  "subscriptionCoveredUsd": 0.459,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/quizzes/create/CreateQuizContent.tsx",
+      "src/app/dashboard/quizzes/create/page.tsx",
+      "src/app/profile/page.tsx"
+    ],
+    "added": 8,
+    "removed": 0,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S6848-04-6159238f",
+    "branch": "pawl/night-2026-12-22T09-37-52-263Z/S6848-04-6159238f",
+    "baseSha": "ecd464b6a0590ed3c20c6aae878ffc840de9c7e1",
+    "kept": true
+  },
+  "finalText": "The S6848 fixes are unchanged. The combined check still fails, but only at the `tsc` step, and the errors don't come from this turn's edits.\n\n**What I did:** I added ARIA roles to the four elements the rule flagged. None of their handlers or other code changed.\n- **`CreateQuizContent.tsx`:** the clickable answer-option row now has `role=\"radio\"` and `aria-checked`.\n- **`quizzes/create/page.tsx`:** the clickable AI question card now has `role=\"checkbox\"` and `aria-checked`.\n- **`profile/page.tsx`:** the backdrop and inner dialog `div`s of both picker modals now have `role=\"presentation\"`.\n\n**What the checks show:**\n- **ESLint:** run on its own on the three changed files, it passes (exit 0, nothing reported).\n- **`tsc --noEmit`:** it fails with 8 errors, all in `src/app/dashboard/notes/extensions/index.ts` and `src/lib/liveNote.ts`, which I didn't touch.\n  - Seven are TS2307 \"Cannot find module\" errors. `package.json` lists `yjs`, `y-protocols`, `@tiptap/y-tiptap` and `@tiptap/extension-collaboration*` as dependencies, but `yjs`, `y-protocols` and `@tiptap/y-tiptap` are missing from `node_modules` in this worktree.\n  - The eighth (TS2339 at `liveNote.ts:639`) is in the same file, which depends on the missing `yjs` and `y-protocols` packages. I haven't confirmed that's its cause.\n  - Installing packages isn't allowed in this task, so I left these errors alone. Running `npm install` in this worktree should clear the seven missing-module errors; the eighth may need a look of its own.\n\nThe Vortex Guide and Vortex Verify tools aren't available in this session, so I couldn't run them.\n\nsrc/app/dashboard/quizzes/create/CreateQuizContent.tsx: added `role=\"radio\"` and `aria-checked` to the clickable option row `div`, so the element with `onClick` now has an interactive role.\nsrc/app/dashboard/quizzes/create/page.tsx: added `role=\"checkbox\"` and `aria-checked` to the clickable AI question card `div`, so the element with `onClick` now has an interactive role.\nsrc/app/profile/page.tsx: added `role=\"presentation\"` to the modal backdrop and inner dialog `div`s that carry `onClick`, marking them as wrappers with no meaning of their own, which the rule accepts."
+}

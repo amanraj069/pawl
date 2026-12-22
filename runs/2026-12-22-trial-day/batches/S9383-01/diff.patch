@@ -1,0 +1,39 @@
+diff --git a/src/app/admin/quizzes/[quizId]/page.tsx b/src/app/admin/quizzes/[quizId]/page.tsx
+index 6239bb9..1d8c43b 100644
+--- a/src/app/admin/quizzes/[quizId]/page.tsx
++++ b/src/app/admin/quizzes/[quizId]/page.tsx
+@@ -21,7 +21,7 @@ export default function AdminQuizDetailPage() {
+ 
+   useEffect(() => {
+     if (!isAdmin || !quizId) return;
+-    (async () => {
++    void (async () => {
+       const res = await adminQuizDetails(quizId);
+       if (res?.success) setDetails(res);
+     })();
+diff --git a/src/app/admin/quizzes/page.tsx b/src/app/admin/quizzes/page.tsx
+index fc7e305..83c9e56 100644
+--- a/src/app/admin/quizzes/page.tsx
++++ b/src/app/admin/quizzes/page.tsx
+@@ -19,7 +19,7 @@ export default function AdminQuizzesPage() {
+ 
+   useEffect(() => {
+     if (!isAdmin) return;
+-    (async () => {
++    void (async () => {
+       setLoading(true);
+       const res = await adminListPastQuizzes({ search, page, limit });
+       if (res?.success) {
+diff --git a/src/app/badges/page.tsx b/src/app/badges/page.tsx
+index 9a078ba..37a1d62 100644
+--- a/src/app/badges/page.tsx
++++ b/src/app/badges/page.tsx
+@@ -224,7 +224,7 @@ export default function BadgesPage() {
+     if (authLoading) return;
+     if (isLoggedIn && !user) return;
+     setLoading(true);
+-    (isLoggedIn ? fetchBadgeProgress() : fetchBadgePreview()).then((data) => {
++    void (isLoggedIn ? fetchBadgeProgress() : fetchBadgePreview()).then((data) => {
+       setBadgeData(data);
+       setLoading(false);
+     });

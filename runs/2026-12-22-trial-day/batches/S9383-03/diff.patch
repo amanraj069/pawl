@@ -1,0 +1,39 @@
+diff --git a/src/app/dashboard/page.tsx b/src/app/dashboard/page.tsx
+index 9a8f9b6..df38e06 100644
+--- a/src/app/dashboard/page.tsx
++++ b/src/app/dashboard/page.tsx
+@@ -113,7 +113,7 @@ export default function Dashboard() {
+           console.error("Error checking streak restore:", err);
+         }
+       };
+-      checkStreakRestore();
++      void checkStreakRestore();
+     }
+   }, [isLoggedIn, authLoading, user, router]);
+ 
+diff --git a/src/app/dashboard/quizzes/create/CreateQuizContent.tsx b/src/app/dashboard/quizzes/create/CreateQuizContent.tsx
+index 845e7be..4c72ac8 100644
+--- a/src/app/dashboard/quizzes/create/CreateQuizContent.tsx
++++ b/src/app/dashboard/quizzes/create/CreateQuizContent.tsx
+@@ -566,7 +566,7 @@ export default function CreateQuizContent({
+                       maxMarks: 100,
+                     },
+                   ];
+-                  navigator.clipboard.writeText(
++                  void navigator.clipboard.writeText(
+                     JSON.stringify(format, null, 2),
+                   );
+                   showToast(
+diff --git a/src/app/dashboard/quizzes/create/page.tsx b/src/app/dashboard/quizzes/create/page.tsx
+index 37f84db..14e8d22 100644
+--- a/src/app/dashboard/quizzes/create/page.tsx
++++ b/src/app/dashboard/quizzes/create/page.tsx
+@@ -1014,7 +1014,7 @@ ${JSON.stringify(questions, null, 2)}
+ 
+ 
+ Give me the final combined JSON array with the new questions added:`;
+-                  navigator.clipboard.writeText(prompt);
++                  void navigator.clipboard.writeText(prompt);
+                   showToast("Prompt with current questions copied to clipboard! Paste it to an LLM.", "success");
+                 }}
+               >

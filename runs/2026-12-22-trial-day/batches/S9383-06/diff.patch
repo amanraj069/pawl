@@ -1,0 +1,59 @@
+diff --git a/src/app/leaderboard/[quizId]/page.tsx b/src/app/leaderboard/[quizId]/page.tsx
+index 93351e4..b65dd1e 100644
+--- a/src/app/leaderboard/[quizId]/page.tsx
++++ b/src/app/leaderboard/[quizId]/page.tsx
+@@ -55,7 +55,7 @@ export default function LeaderboardPage() {
+   useEffect(() => {
+     if (!quizId) return;
+ 
+-    (async () => {
++    void (async () => {
+       setLoading(true);
+       setFailed(false);
+       try {
+@@ -79,7 +79,7 @@ export default function LeaderboardPage() {
+ 
+     // Fallback polling only while the socket is down; live updates come over the socket
+     pollingRef.current = setInterval(() => {
+-      if (!getSocket().connected) fetchLeaderboard();
++      if (!getSocket().connected) void fetchLeaderboard();
+     }, 5000);
+ 
+     return () => {
+@@ -102,7 +102,7 @@ export default function LeaderboardPage() {
+       if (voteRefreshTimer) return;
+       voteRefreshTimer = setTimeout(() => {
+         voteRefreshTimer = null;
+-        fetchLeaderboard();
++        void fetchLeaderboard();
+       }, 1000);
+     };
+ 
+diff --git a/src/app/leaderboard/page.tsx b/src/app/leaderboard/page.tsx
+index a84b105..23e1045 100644
+--- a/src/app/leaderboard/page.tsx
++++ b/src/app/leaderboard/page.tsx
+@@ -185,7 +185,7 @@ export default function Leaderboard() {
+ 
+   useEffect(() => {
+     if (!authLoading && !isLoggedIn) router.push("/login");
+-    else if (isLoggedIn) fetchLeaderboard();
++    else if (isLoggedIn) void fetchLeaderboard();
+   }, [isLoggedIn, authLoading, router]);
+ 
+   if (authLoading || loading) return <LeaderboardSkeleton />;
+diff --git a/src/app/profile/[userId]/page.tsx b/src/app/profile/[userId]/page.tsx
+index c66e596..1e7b290 100644
+--- a/src/app/profile/[userId]/page.tsx
++++ b/src/app/profile/[userId]/page.tsx
+@@ -59,8 +59,8 @@ export default function PublicProfile() {
+     if (!authLoading && !isLoggedIn) {
+       router.push("/login");
+     } else if (isLoggedIn && userId) {
+-      fetchProfile();
+-      fetchBadgeProgress().then(setBadgeData);
++      void fetchProfile();
++      void fetchBadgeProgress().then(setBadgeData);
+     }
+   }, [isLoggedIn, authLoading, userId, router, fetchProfile]);
+ 

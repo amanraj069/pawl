@@ -1,0 +1,52 @@
+{
+  "rule": "typescript:S7773",
+  "batch": "S7773-02",
+  "files": [
+    "src/app/dashboard/quizzes/practice/generate/page.tsx",
+    "src/components/ActivityGraph.tsx",
+    "src/components/goals/AddGoalForm.tsx"
+  ],
+  "idempotencyKey": "typescript:S7773:1d3d4f1ef757",
+  "verdict": "refused",
+  "reason": "Tirion failed: incomplete",
+  "checks": [
+    {
+      "name": "trajectory",
+      "status": "passed",
+      "evidence": "score 1: 0 files outside the batch, no removed violation counted, 0 retries, 0 Vortex rounds, 0 denied calls"
+    }
+  ],
+  "sonarAnalysisId": null,
+  "sonarTaskIds": {
+    "before": null,
+    "after": null
+  },
+  "violations": {
+    "before": null,
+    "after": null
+  },
+  "prGate": "none",
+  "prNumber": null,
+  "omegaRunId": "night-2026-12-22T09-37-52-263Z",
+  "verifiedTreeRunId": null,
+  "observeTraceId": null,
+  "tirionSessionId": "sess_af185b34499f45e4",
+  "model": "claude-opus-5-5",
+  "vortex": {
+    "phase": "off",
+    "introduced": null,
+    "solvedByVortex": null,
+    "leftAfterFreshAnalysis": null
+  },
+  "tests": null,
+  "trajectoryScore": 1,
+  "costUsd": 0.088637,
+  "diff": {
+    "added": 9,
+    "removed": 9
+  },
+  "pending": [
+    "observeTraceId"
+  ],
+  "createdAt": "2026-12-22T10:35:18.483Z"
+}

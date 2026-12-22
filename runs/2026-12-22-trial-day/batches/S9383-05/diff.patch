@@ -1,0 +1,39 @@
+diff --git a/src/app/dashboard/quizzes/sessions/[quizId]/[sessionId]/page.tsx b/src/app/dashboard/quizzes/sessions/[quizId]/[sessionId]/page.tsx
+index 8f69d7e..b235353 100644
+--- a/src/app/dashboard/quizzes/sessions/[quizId]/[sessionId]/page.tsx
++++ b/src/app/dashboard/quizzes/sessions/[quizId]/[sessionId]/page.tsx
+@@ -41,7 +41,7 @@ export default function SessionDetailPage() {
+ 
+   useEffect(() => {
+     if (!quizId || !sessionId) return;
+-    (async () => {
++    void (async () => {
+       try {
+         const res = await getSessionDetails(quizId, sessionId);
+         if (res?.success) {
+diff --git a/src/app/hosted/[quizId]/page.tsx b/src/app/hosted/[quizId]/page.tsx
+index a63905e..bfa5ed6 100644
+--- a/src/app/hosted/[quizId]/page.tsx
++++ b/src/app/hosted/[quizId]/page.tsx
+@@ -50,7 +50,7 @@ export default function HostedQuizPage() {
+ 
+   useEffect(() => {
+     if (!quizId) return;
+-    (async () => {
++    void (async () => {
+       const q = await getQuiz(quizId);
+       if (q?.success) {
+         setQuiz(q.quiz);
+diff --git a/src/app/joinQuiz/page.tsx b/src/app/joinQuiz/page.tsx
+index cb3613e..9e325e1 100644
+--- a/src/app/joinQuiz/page.tsx
++++ b/src/app/joinQuiz/page.tsx
+@@ -362,7 +362,7 @@ function JoinQuizContent() {
+     s.on("participant:left", onParticipantRemoved);
+ 
+     // On mount, also fetch current state in case we refreshed mid-question
+-    (async () => {
++    void (async () => {
+       const invalidateLocalSession = () => {
+         if (timerRef.current) {
+           clearInterval(timerRef.current);
