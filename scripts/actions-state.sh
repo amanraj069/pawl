@@ -2,7 +2,8 @@
 # Carries a night between the two parts of the Night workflow, and publishes what the crew wrote.
 #   pack     encrypts runs/$NIGHT and ladder.json for the second part, and says whether the report is out
 #   unpack   restores them on the fresh machine
-#   publish  commits them to a branch and opens a PR, after checking for tokens and the target's name
+#   publish  commits them to a branch from the latest main, with the crew's ladder joined to main's,
+#            and opens a PR, after checking for tokens and the target's name
 # Artifacts of a public repo can be downloaded by anyone, so the state is encrypted with PAWL_STATE_KEY.
 set -euo pipefail
 
@@ -36,7 +37,15 @@ case "${1:-}" in
     branch="night-$NIGHT"
     git config user.name "github-actions[bot]"
     git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-    git switch --quiet -c "$branch"
+    # Main may have moved while the crew ran: the hourly recorder writes decisions and promotions to
+    # ladder.json. Start the branch from the latest main and join the crew's ladder with that one, so
+    # the PR never takes a decision or promotion back.
+    crew_ladder="$RUNNER_TEMP/crew-ladder.json"
+    cp ladder.json "$crew_ladder"
+    git checkout --quiet -- ladder.json
+    git fetch --quiet origin main
+    git switch --quiet -c "$branch" origin/main
+    node --disable-warning=ExperimentalWarning scripts/join-ladder.ts "$crew_ladder" ladder.json
     # .state holds raw state and is ignored by git, so only what the crew scrubbed is added.
     git add "$dir" ladder.json
     if git diff --cached --quiet; then
