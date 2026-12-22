@@ -2,7 +2,7 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { access, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -15,6 +15,7 @@ import {
   type JsonObject,
 } from "@future-agi/omega-core";
 import type { Ledger } from "./ledger.ts";
+import { linkModules } from "./modules.ts";
 import type { BatchJob } from "./queue.ts";
 import { ToolDeniedError, type ToolFirewall } from "./workflow.ts";
 
@@ -361,7 +362,7 @@ export interface WorktreeInput {
   readonly baseRef: string;
   /** Fetches this remote branch first, for example ["origin", "main"]. */
   readonly fetch?: readonly [string, string];
-  /** Links the repo's node_modules into the worktree, so offline type checks work. */
+  /** Links the packages main's lockfile names into the worktree, so offline type checks work. */
   readonly linkNodeModules?: boolean;
 }
 
@@ -369,15 +370,7 @@ export async function createWorktree(input: WorktreeInput): Promise<Worktree> {
   if (input.fetch !== undefined) await git(input.repo, ["fetch", "--quiet", ...input.fetch]);
   await mkdir(dirname(input.dir), { recursive: true });
   await git(input.repo, ["worktree", "add", "--quiet", "-b", input.branch, input.dir, input.baseRef]);
-  if (input.linkNodeModules === true) {
-    const modules = join(input.repo, "node_modules");
-    try {
-      await access(modules);
-      await symlink(modules, join(input.dir, "node_modules"), "dir");
-    } catch {
-      // No node_modules in the repo, so nothing to link.
-    }
-  }
+  if (input.linkNodeModules === true) await linkModules(input.repo, input.dir);
   return { dir: input.dir, branch: input.branch, baseSha: (await git(input.dir, ["rev-parse", "HEAD"])).trim() };
 }
 

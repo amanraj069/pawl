@@ -1,7 +1,7 @@
 // Every check from the plan, run as one Omega verified task tree. A batch counts only when every check passes.
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { access, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { connect } from "node:net";
 import { availableParallelism, tmpdir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -10,6 +10,7 @@ import { runVerifiedTaskTree, type CertifyResult, type JsonObject, type TaskNode
 import { checkGaming, formatViolation } from "./antiGaming.ts";
 import type { PawlConfig } from "./config.ts";
 import type { Ledger } from "./ledger.ts";
+import { linkModules } from "./modules.ts";
 import { isAllowedPath, plural } from "./planner.ts";
 import type { BatchJob } from "./queue.ts";
 import { pollAnalysis, SonarApiError, startAnalysis, type AnalysisTask, type PollOptions, type SonarIssue, type SonarSource } from "./sonar/client.ts";
@@ -381,12 +382,7 @@ export async function withBaseCheckout<T>(repo: string, baseSha: string, dir: st
   }
   await git(repo, ["worktree", "add", "--quiet", "--detach", dir, baseSha]);
   try {
-    try {
-      await access(join(repo, "node_modules"));
-      await symlink(join(repo, "node_modules"), join(dir, "node_modules"), "dir");
-    } catch {
-      // No node_modules to link.
-    }
+    await linkModules(repo, dir);
     return await fn(dir);
   } finally {
     await git(repo, ["worktree", "remove", "--force", dir]);
