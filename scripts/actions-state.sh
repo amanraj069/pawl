@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Carries a night between the two parts of the Night workflow, and publishes what the crew wrote.
-#   pack     encrypts runs/$NIGHT and ladder.json for the second part, and says whether the report is out
+#   pack     encrypts runs/$NIGHT, ladder.json and Omega's store key for the second part, and says whether
+#            the report is out
 #   unpack   restores them on the fresh machine
 #   publish  commits them to a branch from the latest main, with the crew's ladder joined to main's,
 #            and opens a PR, after checking for tokens and the target's name
@@ -11,6 +12,7 @@ set -euo pipefail
 dir="runs/$NIGHT"
 state="$RUNNER_TEMP/night-state.enc"
 cipher=(-aes-256-cbc -pbkdf2 -iter 200000 -md sha256)
+store_key=.omega/store.key
 
 case "${1:-}" in
   pack)
@@ -19,12 +21,22 @@ case "${1:-}" in
     if [[ -f "$dir/morning-report.md" ]]; then reported=true; fi
     echo "reported=$reported" >> "$GITHUB_OUTPUT"
     mkdir -p "$dir"
-    tar -czf - "$dir" ladder.json | openssl enc -e "${cipher[@]}" -salt -pass env:PAWL_STATE_KEY -out "$state"
+    # Omega encrypts the crew's stored sessions with this machine's store key. The second part needs the
+    # same key to resume a batch that was under way at the hand off.
+    key=()
+    if [[ -f "$HOME/$store_key" ]]; then key=(-C "$HOME" "$store_key"); fi
+    tar -czf - "$dir" ladder.json ${key[@]+"${key[@]}"} | openssl enc -e "${cipher[@]}" -salt -pass env:PAWL_STATE_KEY -out "$state"
     echo "Saved $dir for the second part, report written: $reported"
     ;;
   unpack)
     : "${PAWL_STATE_KEY:?PAWL_STATE_KEY is not set. Add a long random repository secret.}"
     openssl enc -d "${cipher[@]}" -pass env:PAWL_STATE_KEY -in "$state" | tar -xzf -
+    if [[ -f "$store_key" ]]; then
+      mkdir -p "$HOME/.omega"
+      mv -f "$store_key" "$HOME/$store_key"
+      chmod 600 "$HOME/$store_key"
+      rmdir .omega
+    fi
     echo "Restored $dir"
     ;;
   publish)
