@@ -503,27 +503,40 @@ describe("defaultPorts", () => {
     const results = await p.runSpecs(dir, ["e2e/inbox.spec.ts"]);
     expect([...results]).toEqual([["inbox.spec.ts › works", "flaky"]]);
     expect(await portOpen(port)).toBe(false);
+    // With no retries the same test passes on its one try.
+    expect([...(await p.runSpecs(dir, ["e2e/inbox.spec.ts"], 0))]).toEqual([["inbox.spec.ts › works", "passed"]]);
     await rm(dir, { recursive: true, force: true });
   });
 
-  it("gives a whole suite more time than a few specs", () => {
-    expect(playwrightTimeoutMs(1)).toBe(15 * 60_000);
-    expect(playwrightTimeoutMs(2)).toBe(15 * 60_000);
-    expect(playwrightTimeoutMs(13)).toBe(78 * 60_000);
+  it("gives every try of every test its time, spread over the workers", () => {
+    expect(playwrightTimeoutMs(7, 2, 2)).toBe(15 * 60_000);
+    // 47 tests in 3 specs that already fail on main used up 18 minutes on a GitHub runner.
+    expect(playwrightTimeoutMs(47, 2, 2)).toBe(47 * 60_000);
+    expect(playwrightTimeoutMs(37, 0, 2)).toBe(15 * 60_000);
+    expect(playwrightTimeoutMs(223, 2, 2)).toBe(223 * 60_000);
+    expect(playwrightTimeoutMs(30, 2, 0)).toBe(60 * 60_000);
   });
 
   it("says what Playwright printed when it wrote no report", async () => {
     const dir = await fakeProject();
     // A Playwright that stops before it writes anything, as one killed at its time limit does.
-    await writeFile(join(dir, "node_modules", ".bin", "playwright"), "#!/bin/sh\necho 'Running 223 tests using 2 workers'\nexit 1\n");
+    await writeFile(join(dir, "node_modules", ".bin", "playwright"), "#!/bin/sh\ncase \"$*\" in *--list*) echo 'Total: 7 tests in 1 file'; exit 0;; esac\necho 'Running 7 tests using 2 workers'\nexit 1\n");
     const probe = createServer();
     await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
     const address = probe.address();
     const port = typeof address === "object" && address !== null ? address.port : 0;
     await new Promise<void>((resolve) => probe.close(() => { resolve(); }));
     const p = defaultPorts({ env: withNodeOnPath(process.env), sonar: { source: fakeSonar({}, []), hostUrl: "h", token: "t", project: "v" }, stateDir: join(dir, ".state"), devPort: port });
-    await expect(p.runSpecs(dir, ["e2e/inbox.spec.ts"])).rejects.toThrow("Playwright wrote no report for 1 spec within 15 minutes: Running 223 tests using 2 workers");
+    await expect(p.runSpecs(dir, ["e2e/inbox.spec.ts"])).rejects.toThrow("Playwright wrote no report for 7 tests in 1 spec within 15 minutes: Running 7 tests using 2 workers");
     expect(await portOpen(port)).toBe(false);
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it("says so when it cannot count the tests it would run", async () => {
+    const dir = await fakeProject();
+    await writeFile(join(dir, "node_modules", ".bin", "playwright"), "#!/bin/sh\necho 'Error: no tests found'\nexit 1\n");
+    const p = defaultPorts({ env: withNodeOnPath(process.env), sonar: { source: fakeSonar({}, []), hostUrl: "h", token: "t", project: "v" }, stateDir: join(dir, ".state"), devPort: 0 });
+    await expect(p.runSpecs(dir, ["e2e/inbox.spec.ts"])).rejects.toThrow("could not count the Playwright tests in 1 spec: Error: no tests found");
     await rm(dir, { recursive: true, force: true });
   });
 

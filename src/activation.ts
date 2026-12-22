@@ -143,7 +143,7 @@ export interface ActivationPorts {
   restore(dir: string): Promise<void>;
   /** Every Playwright test of the target app. */
   fullSuite(dir: string): Promise<SpecResults>;
-  /** Runs again the spec files that hold these test ids. */
+  /** Runs again, once each with no retries, the spec files that hold these test ids. */
   rerun(dir: string, testIds: readonly string[]): Promise<SpecResults>;
 }
 
@@ -393,7 +393,8 @@ export function defaultActivationPorts(options: DefaultActivationOptions): Activ
       // A test id starts with its spec file, relative to the test folder.
       const files = new Set(testIds.map((id) => id.split(" › ")[0] ?? ""));
       const specs = (await options.tests.specFiles(dir)).filter((spec) => [...files].some((f) => f !== "" && (spec === f || spec.endsWith(`/${f}`))));
-      return options.tests.runSpecs(dir, specs);
+      // One try is enough: a test that fails once without the rule's fixes fails without Pawl.
+      return options.tests.runSpecs(dir, specs, 0);
     },
   };
 }
