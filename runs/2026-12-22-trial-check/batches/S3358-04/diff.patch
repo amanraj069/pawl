@@ -1,0 +1,242 @@
+diff --git a/src/app/error.tsx b/src/app/error.tsx
+index 9fbb75e..373be23 100644
+--- a/src/app/error.tsx
++++ b/src/app/error.tsx
+@@ -11,6 +11,9 @@ import { isChunkLoadError, reloadOnceForChunk } from "@/lib/chunkReload";
+ export default function PageError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+   const chunk = isChunkLoadError(error);
+   const [reloading, setReloading] = useState(false);
++  let title = "Something went wrong";
++  if (reloading) title = "Reloading…";
++  else if (chunk) title = "This page didn't finish loading";
+ 
+   useEffect(() => {
+     console.error(error);
+@@ -24,7 +27,7 @@ export default function PageError({ error, reset }: { error: Error & { digest?:
+           {reloading ? <RotateCw className="h-5 w-5 animate-spin" /> : <AlertTriangle className="h-5 w-5" />}
+         </span>
+         <h1 className="text-lg font-medium text-gray-900 dark:text-white">
+-          {reloading ? "Reloading…" : chunk ? "This page didn't finish loading" : "Something went wrong"}
++          {title}
+         </h1>
+         <p className="mt-1.5 text-sm leading-relaxed text-gray-500 dark:text-gray-400">
+           {chunk
+diff --git a/src/app/hosted/[quizId]/page.tsx b/src/app/hosted/[quizId]/page.tsx
+index a63905e..67a30d5 100644
+--- a/src/app/hosted/[quizId]/page.tsx
++++ b/src/app/hosted/[quizId]/page.tsx
+@@ -445,7 +445,9 @@ export default function HostedQuizPage() {
+     const left = Math.max(0, Math.min(1, limit > 0 ? currentQuestionTimeLeft / limit : 0));
+     const urgent = isQuestionActive && currentQuestionTimeLeft <= 10;
+     const soon = isQuestionActive && currentQuestionTimeLeft <= 30;
+-    const ring = urgent ? "text-red-500" : soon ? "text-amber-500" : "text-gray-900 dark:text-white";
++    let ring = "text-gray-900 dark:text-white";
++    if (urgent) ring = "text-red-500";
++    else if (soon) ring = "text-amber-500";
+     const R = 44;
+     const C = 2 * Math.PI * R;
+     const hasNext = currentIndex + 1 < questions.length;
+@@ -593,44 +595,44 @@ export default function HostedQuizPage() {
+     );
+   }
+ 
++  let idle: React.ReactNode = lobby;
++  if (quizStatus === "ended") {
++    idle = stateCard(
++      <EmptyState
++        icon={CheckCircle2}
++        title="Quiz complete"
++        description="Every question is done. See the final standings on the leaderboard."
++        action={
++          <div className="flex flex-wrap justify-center gap-2">
++            <button type="button" onClick={handleViewLeaderboard} className={btnPrimary}>
++              View leaderboard
++            </button>
++            <button type="button" onClick={handleBackToPortal} className={btnSecondary}>
++              Back to portal
++            </button>
++          </div>
++        }
++      />,
++    );
++  } else if (!isActive) {
++    idle = stateCard(
++      <EmptyState
++        icon={Clock}
++        title="Quiz not started"
++        description="Start the quiz from the portal, then run it from here."
++        action={
++          <button type="button" onClick={handleBackToPortal} className={btnPrimary}>
++            Back to portal
++          </button>
++        }
++      />,
++    );
++  }
++
+   return frame(
+     <>
+       {titleRow}
+-      {inLobby
+-        ? lobby
+-        : live ??
+-          (quizStatus === "ended"
+-            ? stateCard(
+-                <EmptyState
+-                  icon={CheckCircle2}
+-                  title="Quiz complete"
+-                  description="Every question is done. See the final standings on the leaderboard."
+-                  action={
+-                    <div className="flex flex-wrap justify-center gap-2">
+-                      <button type="button" onClick={handleViewLeaderboard} className={btnPrimary}>
+-                        View leaderboard
+-                      </button>
+-                      <button type="button" onClick={handleBackToPortal} className={btnSecondary}>
+-                        Back to portal
+-                      </button>
+-                    </div>
+-                  }
+-                />,
+-              )
+-            : !isActive
+-              ? stateCard(
+-                  <EmptyState
+-                    icon={Clock}
+-                    title="Quiz not started"
+-                    description="Start the quiz from the portal, then run it from here."
+-                    action={
+-                      <button type="button" onClick={handleBackToPortal} className={btnPrimary}>
+-                        Back to portal
+-                      </button>
+-                    }
+-                  />,
+-                )
+-              : lobby)}
++      {inLobby ? lobby : live ?? idle}
+     </>,
+   );
+ }
+diff --git a/src/app/joinQuiz/page.tsx b/src/app/joinQuiz/page.tsx
+index cb3613e..1bd77ee 100644
+--- a/src/app/joinQuiz/page.tsx
++++ b/src/app/joinQuiz/page.tsx
+@@ -844,17 +844,29 @@ function JoinQuizContent() {
+       ? picked.key
+       : null;
+   const closed = hasAnswered || isTimeUp;
+-  const status = hasAnswered
+-    ? lastQuestion
++  let status = "";
++  if (hasAnswered) {
++    status = lastQuestion
+       ? "Answer in. That was the last question: your host has the results."
+-      : "Answer in. Waiting for the host to send the next question."
+-    : isTimeUp
+-      ? `${stoppedByHost ? "The host stopped taking answers." : "Time's up."} ${
+-          lastQuestion
+-            ? "That was the last question."
+-            : "Waiting for the next question."
+-        }`
+-      : "";
++      : "Answer in. Waiting for the host to send the next question.";
++  } else if (isTimeUp) {
++    const reason = stoppedByHost
++      ? "The host stopped taking answers."
++      : "Time's up.";
++    const next = lastQuestion
++      ? "That was the last question."
++      : "Waiting for the next question.";
++    status = `${reason} ${next}`;
++  }
++  let timerTone =
++    "border-gray-200 bg-gray-50 text-gray-800 dark:border-white/10 dark:bg-white/[0.04] dark:text-gray-200";
++  if (closed) {
++    timerTone = chipTone.neutral;
++  } else if (timeLeft <= 10) {
++    timerTone = chipTone.red;
++  } else if (timeLeft <= 30) {
++    timerTone = chipTone.amber;
++  }
+ 
+   return (
+     <LiveQuizFrame>
+@@ -882,7 +894,7 @@ function JoinQuizContent() {
+         )}
+       </div>
+ 
+-      {showKickedOut ? (
++      {(showKickedOut && (
+         <div
+           className={`${card} zg-rise flex flex-1 items-center justify-center px-4 py-10`}
+         >
+@@ -897,7 +909,7 @@ function JoinQuizContent() {
+             }
+           />
+         </div>
+-      ) : showQuizEnded ? (
++      )) || (showQuizEnded && (
+         <div
+           className={`${card} zg-rise flex flex-1 items-center justify-center px-4 py-10`}
+         >
+@@ -912,7 +924,7 @@ function JoinQuizContent() {
+             }
+           />
+         </div>
+-      ) : currentQuestion ? (
++      )) || (currentQuestion && (
+         <div className={`${card} zg-rise flex flex-1 flex-col overflow-hidden`}>
+           {/* Question, its number and the time left */}
+           <div className="shrink-0 border-b border-gray-100 p-4 dark:border-white/[0.06] sm:p-6">
+@@ -921,15 +933,7 @@ function JoinQuizContent() {
+                 Question {currentQuestionIndex + 1} of {totalQuestions}
+               </p>
+               <span
+-                className={`inline-flex h-8 min-w-[4rem] items-center justify-center rounded-lg border px-3 text-sm font-semibold tabular-nums ${
+-                  closed
+-                    ? chipTone.neutral
+-                    : timeLeft <= 10
+-                      ? chipTone.red
+-                      : timeLeft <= 30
+-                        ? chipTone.amber
+-                        : "border-gray-200 bg-gray-50 text-gray-800 dark:border-white/10 dark:bg-white/[0.04] dark:text-gray-200"
+-                }`}
++                className={`inline-flex h-8 min-w-[4rem] items-center justify-center rounded-lg border px-3 text-sm font-semibold tabular-nums ${timerTone}`}
+                 aria-label="Time left"
+               >
+                 {Math.floor(timeLeft / 60)}:
+@@ -945,16 +949,19 @@ function JoinQuizContent() {
+           <div className="grid flex-1 grid-cols-1 gap-3 p-4 sm:p-6 md:auto-rows-fr md:grid-cols-2">
+             {currentQuestion.options.map((o) => {
+               const chosen = pickedKey === o.key;
++              let optionTone =
++                "border-gray-200 bg-white dark:border-white/10 dark:bg-[#131313] [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:border-gray-400 dark:[@media(hover:hover)]:hover:border-white/25";
++              if (chosen) {
++                optionTone =
++                  "border-green-400 bg-green-50 dark:border-green-500/50 dark:bg-green-500/10";
++              } else if (closed) {
++                optionTone =
++                  "border-gray-200 bg-white opacity-40 dark:border-white/10 dark:bg-[#131313]";
++              }
+               return (
+                 <button
+                   key={o.key}
+-                  className={`group flex min-h-16 w-full items-center gap-3.5 rounded-xl border px-4 py-3.5 text-left transition-[border-color,background-color,opacity,transform] duration-200 disabled:cursor-default sm:px-5 sm:py-4 ${
+-                    chosen
+-                      ? "border-green-400 bg-green-50 dark:border-green-500/50 dark:bg-green-500/10"
+-                      : closed
+-                        ? "border-gray-200 bg-white opacity-40 dark:border-white/10 dark:bg-[#131313]"
+-                        : "border-gray-200 bg-white dark:border-white/10 dark:bg-[#131313] [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:border-gray-400 dark:[@media(hover:hover)]:hover:border-white/25"
+-                  }`}
++                  className={`group flex min-h-16 w-full items-center gap-3.5 rounded-xl border px-4 py-3.5 text-left transition-[border-color,background-color,opacity,transform] duration-200 disabled:cursor-default sm:px-5 sm:py-4 ${optionTone}`}
+                   onClick={() => sendAnswer(o.key)}
+                   disabled={closed}
+                   aria-pressed={chosen}
+@@ -1000,7 +1007,7 @@ function JoinQuizContent() {
+             </p>
+           )}
+         </div>
+-      ) : (
++      )) || (
+         /* The lobby: everyone who has joined, until the host sends the first question */
+         <div className={`${card} zg-rise flex flex-1 flex-col overflow-hidden`}>
+           <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-4 py-3.5 dark:border-white/[0.06] sm:px-5">
