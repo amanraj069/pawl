@@ -18,6 +18,7 @@ import {
   trajectoryByRule,
   vortexLine,
 } from "../src/site.ts";
+import { main as morningVoice } from "../scripts/morning-voice.ts";
 import { main as siteData } from "../scripts/site-data.ts";
 import { solveOutcome, verification } from "./fixtures.ts";
 
@@ -282,5 +283,68 @@ describe("site-data script", () => {
     await writeFile(join(root, "plug-test.json"), "{}");
     expect(await siteData(["--root", root, "--repo", REPO, "--out", join(root, "s.json")], io)).toBe(0);
     expect(lines.at(-1)).toMatch(/^\* plug-test.json could not be read/);
+  });
+});
+
+describe("morning-voice script", () => {
+  const ENV = { REPORT_REPO: REPO, PIPER_VOICE: "alba.onnx", TELEGRAM_BOT_TOKEN: "1:token", TELEGRAM_CHAT_ID: "42" };
+  const fakeRun = async (file: string, args: readonly string[]): Promise<void> => {
+    if (file === "ffmpeg") await writeFile(args.at(-1) ?? "", "OggS");
+  };
+
+  function io(env: Record<string, string>, at = "2026-12-20T04:00:00.000Z", fetchFn?: typeof fetch) {
+    const lines: string[] = [];
+    return { lines, io: { out: (l: string) => lines.push(l), env, now: () => new Date(at), run: fakeRun, sleep: () => Promise.resolve(), ...(fetchFn === undefined ? {} : { fetch: fetchFn }) } };
+  }
+
+  it("prints the handover script, and says when there is no night to read", async () => {
+    const root = await repoRoot();
+    const empty = io(ENV);
+    expect(await morningVoice(["--root", root], empty.io)).toBe(1);
+    expect(empty.lines[0]).toContain("No night has a morning report yet");
+    await night(root, "2026-12-20");
+    const text = io(ENV);
+    expect(await morningVoice(["--root", root, "--text-only"], text.io)).toBe(0);
+    expect(text.lines[0]).toMatch(/^Handover of 2026-12-20: Good morning\. This is Pawl with the handover from last night's shift\./);
+    const missing = io(ENV);
+    expect(await morningVoice(["--root", root, "--night", "2026-12-01"], missing.io)).toBe(1);
+    expect(missing.lines[0]).toBe("Night 2026-12-01 has no morning report in runs/.");
+    const noVoice = io({ REPORT_REPO: REPO });
+    expect(await morningVoice(["--root", root], noVoice.io)).toBe(1);
+    expect(noVoice.lines.at(-1)).toContain("Set PIPER_VOICE");
+  });
+
+  it("makes the voice note and sends it only in the morning", async () => {
+    const root = await repoRoot();
+    await night(root, "2026-12-20");
+    await writeFile(join(root, "pawl.config.yaml"), CONFIG.replace("allow: [sonar.read]", "allow: [sonar.read], morningOnly: [notify.phone]"));
+    const out = join(root, "handover.ogg");
+    const made = io(ENV);
+    expect(await morningVoice(["--root", root, "--out", out], made.io)).toBe(0);
+    expect(made.lines.at(-1)).toBe(`Wrote ${out}, 0 KB`);
+    expect(await readFile(out, "utf8")).toBe("OggS");
+    const dir = join(root, "public", "voice");
+    expect(await morningVoice(["--root", root, "--out-dir", dir], io(ENV).io)).toBe(0);
+    expect(await readFile(join(dir, "2026-12-20.ogg"), "utf8")).toBe("OggS");
+
+    const captions: string[] = [];
+    const telegram: typeof fetch = (_url, init) => {
+      captions.push((init?.body as FormData).get("caption") as string);
+      return Promise.resolve(Response.json({ ok: true, result: { message_id: 5 } }));
+    };
+    const sent = io(ENV, "2026-12-20T04:00:00.000Z", telegram);
+    expect(await morningVoice(["--root", root, "--night", "2026-12-20", "--out", out, "--send"], sent.io)).toBe(0);
+    expect(sent.lines.at(-1)).toBe("Voice note sent to Telegram.");
+    expect(captions[0]).toMatch(/^Pawl handover, Night 2026-12-20\n/);
+
+    const night1 = io(ENV, "2026-12-19T20:00:00.000Z", telegram);
+    expect(await morningVoice(["--root", root, "--out", out, "--send"], night1.io)).toBe(0);
+    expect(night1.lines.at(-1)).toContain("still the night window");
+    const off = io({ REPORT_REPO: REPO, PIPER_VOICE: "alba.onnx" });
+    expect(await morningVoice(["--root", root, "--out", out, "--send"], off.io)).toBe(0);
+    expect(off.lines.at(-1)).toBe("Telegram is not set up, so the voice note was not sent.");
+    const failed = io(ENV, "2026-12-20T04:00:00.000Z", () => Promise.resolve(Response.json({ ok: false, description: "Forbidden" }, { status: 403 })));
+    expect(await morningVoice(["--root", root, "--out", out, "--send"], failed.io)).toBe(1);
+    expect(failed.lines.at(-1)).toBe("The voice note was not sent: Telegram answered 403: Forbidden");
   });
 });

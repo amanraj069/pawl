@@ -48,3 +48,6 @@ claude.md
 design.md
 plan.md
 .claude/
+
+# voice notes made for the dashboard at build time
+dashboard/public/voice/

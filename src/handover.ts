@@ -212,6 +212,7 @@ export function spokenReason(reason: string): string {
   const r = reason.toLowerCase();
   if (r.includes("time limit") || /within \d+ minutes/.test(r)) return "they ran out of time";
   if (r.includes("permission")) return "Tirion asked for a permission nobody can give at night";
+  if (r.includes("incomplete")) return "Tirion stopped before it could finish the job";
   if (r.includes("tsc") || r.includes("type check") || r.includes("typecheck")) return "the type check kept failing";
   if (r.includes("outside") || r.includes("scope")) return "they reached outside their own files";
   if (r.includes("budget")) return "the budget ran out";
@@ -233,7 +234,9 @@ export function voiceScript(facts: HandoverFacts): string {
       ? `I worked ${spokenDuration(facts.unattendedMs)} on my own, and nobody had to step in.`
       : `I worked ${spokenDuration(facts.unattendedMs)} on my own. I crashed ${plural(facts.crashes, "time")} and picked up from my own notes each time.`,
   );
-  const review = facts.decided === 0 ? "They are waiting for your review." : "You have already looked at some of them.";
+  let review = "They are waiting for your review.";
+  if (facts.decided >= facts.fixes) review = "You have already decided on every one.";
+  else if (facts.decided > 0) review = "You have already decided on some of them.";
   lines.push(
     facts.fixes === 0
       ? "I could not prove a single fix this time, so I shipped nothing."

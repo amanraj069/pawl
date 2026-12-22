@@ -1,0 +1,95 @@
+name: Morning voice note
+
+# After a night, Pawl reads its handover aloud and sends it to Telegram as a voice note, a minute
+# after the written report. It runs the voice code on main, reads the night's files from the PR branch
+# the crew opened, and sends nothing inside the night window, because the firewall keeps notify.phone
+# morning only.
+on:
+  workflow_run:
+    workflows: [Night]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      night:
+        description: "Night folder to read, such as 2026-12-23. Empty means the newest night."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: morning-voice
+  cancel-in-progress: false
+
+jobs:
+  voice:
+    # A Night run that the time gate turned away did no work, so it has nothing to read aloud.
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPORT_REPO: ${{ github.repository }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Find the night
+        id: night
+        env:
+          EVENT: ${{ github.event_name }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          STARTED: ${{ github.event.workflow_run.run_started_at }}
+          WANTED: ${{ inputs.night }}
+        run: |
+          if [ "$EVENT" = "workflow_run" ]; then
+            ran=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" --jq '[.jobs[] | select(.name == "first" and .conclusion != "skipped")] | length')
+            if [ "$ran" = "0" ]; then
+              echo "The time gate turned this Night run away, so there is no new night to read."
+              exit 0
+            fi
+          fi
+          git fetch --quiet origin '+refs/heads/night-*:refs/remotes/origin/night-*' || true
+          if [ -n "$WANTED" ]; then
+            branch="origin/night-$WANTED"
+          else
+            branch=$(git for-each-ref --sort=-committerdate --format='%(refname:short)' 'refs/remotes/origin/night-*' | head -1)
+          fi
+          if [ -n "$branch" ] && git rev-parse --verify --quiet "$branch" >/dev/null; then
+            if [ "$EVENT" = "workflow_run" ] && [ "$(git log -1 --format=%ct "$branch")" -lt "$(date -d "$STARTED" +%s)" ]; then
+              echo "The newest night branch $branch is older than this Night run, so this run wrote no new night."
+              exit 0
+            fi
+            name="${branch#origin/night-}"
+            # Only the night's own files, beside the voice code on main.
+            git checkout "$branch" -- "runs/$name" ladder.json
+          elif [ -n "$WANTED" ] && [ -d "runs/$WANTED" ]; then
+            name="$WANTED"
+          else
+            echo "::error::No night branch or runs folder found for '${WANTED:-the newest night}'."
+            exit 1
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "Reading the handover of $name"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.night.outputs.name != ''
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - if: steps.night.outputs.name != ''
+        run: npm ci
+
+      - name: Install the voice tools
+        if: steps.night.outputs.name != ''
+        run: scripts/voice-setup.sh
+
+      - name: Read the handover aloud and send it
+        if: steps.night.outputs.name != ''
+        env:
+          NIGHT: ${{ steps.night.outputs.name }}
+        run: node scripts/morning-voice.ts --night "$NIGHT" --out "$RUNNER_TEMP/pawl-handover.ogg" --send
