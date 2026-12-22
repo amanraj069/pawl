@@ -465,7 +465,7 @@ interface Attempt {
 }
 
 /** Why a run that did not finish cleanly is refused. */
-export function refusalReason(attempt: Pick<Attempt, "exitCode" | "timedOut" | "stderr" | "result">, timeoutSeconds: number): string {
+export function refusalReason(attempt: Pick<Attempt, "exitCode" | "timedOut" | "stderr" | "result"> & Partial<Pick<Attempt, "stdout">>, timeoutSeconds: number): string {
   if (attempt.timedOut || attempt.exitCode === EXIT_TERMINATED) return `Tirion stopped at the ${timeoutSeconds} s time limit`;
   if (attempt.exitCode === EXIT_PROVIDER_LOST) return "The model provider was unreachable on the first try and on the retry";
   if (attempt.result?.incompleteReason === "fail_on_ask") {
@@ -473,8 +473,41 @@ export function refusalReason(attempt: Pick<Attempt, "exitCode" | "timedOut" | "
     const what = asked === undefined ? "" : `: ${asked.replace(/^permission:\s*/, "")}`;
     return `Tirion asked for a permission and fail on ask refused it${what}`;
   }
+  const gaveUp = checkStillFailing({ stderr: attempt.stderr, stdout: attempt.stdout ?? "" });
+  if (gaveUp !== null) return gaveUp;
   const detail = attempt.result?.error ?? attempt.result?.classification ?? `exit code ${attempt.exitCode}`;
   return `Tirion failed: ${detail}`;
+}
+
+/** The first error a failed check printed, such as a TS2307 line from tsc. */
+function firstError(output: string): string | null {
+  const lines = output.split("\n").map((l) => l.trim()).filter((l) => l !== "");
+  // A real error has a message after its code, unlike a summary such as "Top codes: TS2307 (7x)".
+  return lines.find((l) => /\bTS\d{4}:? [A-Z]/.test(l)) ?? lines.find((l) => /error/i.test(l) && !/^TypeScript:/.test(l)) ?? null;
+}
+
+/**
+ * Tirion stops when its own completion check still fails after it tried to recover, and only says incomplete.
+ * The check is named in its warning and its output is in the event stream, so the refusal says which check
+ * failed and the first error it printed.
+ */
+function checkStillFailing(attempt: Pick<Attempt, "stderr" | "stdout">): string | null {
+  const check = /The check `([^`]+)` still fails/.exec(attempt.stderr)?.[1];
+  if (check === undefined) return null;
+  let error: string | null = null;
+  for (const line of attempt.stdout.split("\n")) {
+    try {
+      const event = JSON.parse(line) as { type?: string; data?: { status?: string; content?: { command?: string; stdout?: string; stderr?: string } } };
+      const content = event.data?.content;
+      if (event.type === "tool_call_completed" && event.data?.status === "Error" && content?.command?.includes(check) === true) {
+        error = firstError(`${content.stdout ?? ""}\n${content.stderr ?? ""}`) ?? error;
+      }
+    } catch {
+      // Not an event line.
+    }
+  }
+  const first = error === null ? "" : `: ${error}`;
+  return `Tirion gave up because its check \`${check}\` still failed${first}`;
 }
 
 function redact(text: string, secrets: readonly string[]): string {

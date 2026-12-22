@@ -3,6 +3,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { parseConfig } from "./config.ts";
+import { stepProblemsIn } from "./handover.ts";
 import { loadLadder, movesBetween, type Ladder, type Move } from "./ladder.ts";
 import { LEDGER_FILE, Ledger, summarizeLedger, type RunStretch } from "./ledger.ts";
 import { RECEIPTS_DIR, readReceipts, type Receipt } from "./receipts.ts";
@@ -305,6 +306,7 @@ export async function buildNight(ctx: NightContext, runsDir: string, name: strin
     numbers,
     batches,
     limits: limitsIn(entries, numbers.accepted, ctx.prCap),
+    stepProblems: stepProblemsIn(entries),
     activations: await activationsOf(nightDir),
     moves,
     vortex: vortexLine(receipts),

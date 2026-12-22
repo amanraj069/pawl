@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { OmegaAuditLogEntry } from "@future-agi/omega-core";
 import type { Ladder, Move } from "./ladder.ts";
+import { firstThing, labelOf, phoneText, problemsOf, stepProblemsIn, type HandoverFacts } from "./handover.ts";
 import { plural } from "./planner.ts";
 import type { GitHubClient } from "./prs.ts";
 import type { Receipt } from "./receipts.ts";
@@ -113,9 +114,7 @@ function numbers(input: ReportInput): Numbers {
 }
 
 function nightLabel(window: NightWindow): string {
-  if (!window.trial) return `Night ${window.name}`;
-  const [, day = window.name, label] = /^(.*?)-trial(?:-([a-z0-9]+))?$/.exec(window.name) ?? [];
-  return label === undefined ? `Trial ${day}` : `Trial ${day} ${label}`;
+  return labelOf(window.name, window.trial);
 }
 
 export function verdictLine(input: ReportInput): string {
@@ -285,27 +284,33 @@ export function wholeNight(summary: WindowSummary, ledger: readonly OmegaAuditLo
   return { ...summary, openedAt, steps: summary.steps + earlier };
 }
 
-function text(value: unknown, fallback: string): string {
-  return typeof value === "string" && value !== "" ? value : fallback;
+/** The night as handover facts, so the report, the phone message and the voice note tell it the same way. */
+export function factsOf(input: ReportInput): HandoverFacts {
+  const n = numbers(input);
+  const all = input.activations ?? [];
+  return {
+    label: nightLabel(input.window),
+    trial: input.window.trial,
+    fixes: n.accepted.length,
+    removed: n.removed,
+    rules: n.rules,
+    refusals: n.refused,
+    costUsd: n.cost,
+    unattendedMs: Math.max(0, Date.parse(input.summary.closedAt) - Date.parse(input.summary.openedAt)),
+    crashes: input.ledger.filter((e) => e.authorization.action === "run.failed").length,
+    reviewMinutes: n.accepted.reduce((s, r) => s + reviewMinutes(r), 0),
+    ready: readyRules(input).map((a) => ({ rule: a.rule, prNumber: a.prNumber ?? 0 })),
+    held: all.filter((a) => !a.ready).map((a) => ({ rule: a.rule, reason: a.reason })),
+    promoted: input.moves.filter((m) => m.to === "promoted").map((m) => m.rule),
+    demoted: input.moves.filter((m) => m.to === "demoted").map((m) => m.rule),
+    limits: limitsHit(input, n.accepted.length),
+    stepProblems: stepProblemsIn(input.ledger),
+  };
 }
 
-/** Every problem of the night in plain words: refusals, limits, crashes, failed steps and what was not measured. */
-function wentWrong(input: ReportInput, n: Numbers, limits: readonly string[]): string[] {
-  const out = n.refused.map((r) => `Refused ${r.batch} for \`${r.rule}\`: ${r.reason ?? "no reason recorded"}`);
-  out.push(...limits.map((l) => `Limit hit. ${l}`));
-  let resumes = 0;
-  for (const entry of input.ledger) {
-    const { action, metadata } = entry.authorization;
-    const step = text(metadata?.step, "a step");
-    const reason = text(metadata?.reason, "no reason recorded");
-    if (action === "run.failed") out.push(`The crew stopped with an error: ${reason}`);
-    else if (action === "run.resumed") resumes += 1;
-    else if (action === "step.completed" && metadata?.outcome === "failed") out.push(`The ${step} step failed and the night went on without it: ${reason}`);
-    else if (action === "step.completed" && step === "sonar check" && metadata?.outcome === "waiting") out.push(`The local SonarQube was down, so the crew waited for it: ${reason}`);
-  }
-  // A start after a planned hand off goes on by design. Only the others went wrong.
-  const unplanned = resumes - stepsOf(input.ledger, "handoff").length;
-  if (unplanned > 0) out.push(`The crew was started again ${plural(unplanned, "time")} and went on from its last saved step`);
+/** Every problem of the night in plain words, the same problem many times on one line, plus what was not measured. */
+function wentWrong(input: ReportInput, facts: HandoverFacts): string[] {
+  const out = problemsOf(facts).map((p) => p.text);
   // Vortex left off on purpose is not a problem. Vortex asked for and not available is.
   const unmeasured = input.receipts.filter((r) => r.vortex.introduced === null && r.vortex.phase !== "off");
   const phases = [...new Set(unmeasured.map((r) => r.vortex.phase))];
@@ -360,18 +365,19 @@ function details(summary: string, lines: readonly string[]): string[] {
 
 export function buildReport(input: ReportInput): Report {
   const n = numbers(input);
-  const verdict = verdictLine(input);
-  const limits = limitsHit(input, n.accepted.length);
+  const facts = factsOf(input);
   const markdown = [
-    `**${verdict}**`,
+    `**${verdictLine(input)}**`,
     "",
     storyOf(input),
+    "",
+    `**Needs you:** ${firstThing(facts)}`,
     "",
     ...decideSection(input, n),
     "",
     ...numbersSection(n),
     "",
-    ...wentWrongSection(wentWrong(input, n, limits)),
+    ...wentWrongSection(wentWrong(input, facts)),
     "",
     ...details("Trust", trustSection(input)),
     ...details("Agent quality", qualitySection(input)),
@@ -379,17 +385,7 @@ export function buildReport(input: ReportInput): Report {
     `<!-- ${REPORT_MARKER} ${input.window.name} -->`,
     "",
   ].join("\n");
-  const ms = Date.parse(input.summary.closedAt) - Date.parse(input.summary.openedAt);
-  const minutes = n.accepted.reduce((s, r) => s + reviewMinutes(r), 0);
-  const crashes = input.ledger.filter((e) => e.authorization.action === "run.failed").length;
-  const phone = [
-    `Pawl, ${nightLabel(input.window).toLowerCase()}: ${plural(n.accepted.length, "fix", "fixes")} verified, ${n.refused.length} refused`,
-    `Ready to switch on: ${readyRules(input).map((a) => a.rule + " (" + (a.eslintRule ?? "no ESLint rule") + ")").join(", ") || "none yet"}`,
-    `${plural(n.accepted.length, "probation fix", "probation fixes")} wait for you (about ${plural(minutes, "minute")})`,
-    `Cost ${money(n.cost)}, ${duration(ms)} unattended, ${plural(crashes, "crash", "crashes")}`,
-    "Report: <issue link>",
-  ].join("\n");
-  return { title: `Pawl morning report ${input.window.name}: ${plural(n.accepted.length, "fix", "fixes")} verified, ${n.refused.length} refused`, markdown, phone };
+  return { title: `Pawl morning report ${input.window.name}: ${plural(n.accepted.length, "fix", "fixes")} verified, ${n.refused.length} refused`, markdown, phone: phoneText(facts) };
 }
 
 export async function writeReportFile(nightDir: string, report: Report): Promise<string> {

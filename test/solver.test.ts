@@ -320,6 +320,21 @@ describe("refusalReason", () => {
     const withClass = parseTirionResult(JSON.stringify(tirionResult({ exit_code: 1, exit_classification: "step_limit" })));
     expect(refusalReason({ ...plain, result: withClass }, 900)).toBe("Tirion failed: step_limit");
   });
+
+  it("names the check Tirion gave up on and the first real error it printed", () => {
+    const stderr = "warning: stopped early. The check `npx --no-install tsc --noEmit` still fails, continue it in the session\n";
+    const failed = (command: string, stdout: string) => JSON.stringify({ type: "tool_call_completed", data: { status: "Error", content: { command, stdout } } });
+    const stdout = [
+      "not json",
+      JSON.stringify({ type: "tool_call_completed", data: { status: "Success", content: { command: "npx --no-install tsc --noEmit", stdout: "fine" } } }),
+      failed("npx --no-install tsc --noEmit 2>&1 | tail -20", "TypeScript: 8 errors in 2 files\nTop codes: TS2307 (7x)\n\nsrc/a.ts (5 errors)\n  L4:70 TS2307 Cannot find module 'yjs' or its corresponding type declarations."),
+      failed("npm test", "error TS9999 Not this one"),
+    ].join("\n");
+    expect(refusalReason({ ...plain, stderr, stdout }, 900)).toBe("Tirion gave up because its check `npx --no-install tsc --noEmit` still failed: L4:70 TS2307 Cannot find module 'yjs' or its corresponding type declarations.");
+    // An error line without a code, and no output at all.
+    expect(refusalReason({ ...plain, stderr, stdout: failed("npx --no-install tsc --noEmit", "Error: out of memory") }, 900)).toBe("Tirion gave up because its check `npx --no-install tsc --noEmit` still failed: Error: out of memory");
+    expect(refusalReason({ ...plain, stderr }, 900)).toBe("Tirion gave up because its check `npx --no-install tsc --noEmit` still failed");
+  });
 });
 
 // The real solver, with real git and Omega's supervisor, around a fake Tirion.
