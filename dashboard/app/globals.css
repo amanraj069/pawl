@@ -465,6 +465,32 @@ td.what {
   padding-left: 16px;
 }
 
+.handover-voice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 20px 0;
+  padding: 12px;
+  background: var(--surface-sunk);
+  border-radius: 4px;
+}
+
+.handover-voice audio {
+  width: 100%;
+  max-width: 480px;
+  height: 36px;
+}
+
+.handover-voice summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.handover-voice details p {
+  margin-top: 8px;
+  color: var(--ink-2);
+}
+
 .handover-foot {
   display: flex;
   flex-wrap: wrap;

@@ -1,5 +1,7 @@
 // The morning handover: what got done, the one thing that needs you, what went wrong and how the shift went.
 // Every line is written by src/handover.ts from the receipts and the log, the same words as the phone message.
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import Link from "next/link";
 import { CopyText } from "@/components/CopyText";
 import { GitHubButton } from "@/components/GitHubButton";
@@ -37,9 +39,31 @@ function WentWrong({ night, shown, more }: { readonly night: NightView; readonly
   );
 }
 
+/** The voice note the deploy made for this night, if there is one. Built at build time, so the check is a file. */
+function voiceOf(name: string): string | null {
+  const file = join(process.cwd(), "public", "voice", `${name}.ogg`);
+  return existsSync(file) ? `${process.env.PAGES_BASE_PATH ?? ""}/voice/${name}.ogg` : null;
+}
+
+function Voice({ src, transcript }: { readonly src: string; readonly transcript: string }) {
+  return (
+    <div className="handover-voice">
+      <span className="label">Hear the handover</span>
+      {/* The transcript below stands in for captions. */}
+      <audio controls preload="none" src={src} aria-label="The handover read aloud" />
+      <details>
+        <summary>Transcript</summary>
+        <p>{transcript}</p>
+      </details>
+      <span className="label quiet">Read aloud on the runner by Piper with the Alba voice, CC BY 4.0</span>
+    </div>
+  );
+}
+
 export function Handover({ night, compact = false }: { readonly night: NightView; readonly compact?: boolean }) {
   const h = night.handover;
   const morning = compact ? "/morning/" : "#refusals";
+  const voice = voiceOf(night.name);
   return (
     <section className="handover" aria-labelledby="handover-title">
       <div className="handover-head">
@@ -68,6 +92,7 @@ export function Handover({ night, compact = false }: { readonly night: NightView
           </Line>
         </dl>
       </div>
+      {voice === null ? null : <Voice src={voice} transcript={h.voice} />}
       <div className="handover-foot">
         <GitHubButton href={night.reportUrl} primary>Open the morning report</GitHubButton>
         <CopyText text={h.phone}>Copy for Slack or Discord</CopyText>

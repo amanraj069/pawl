@@ -169,7 +169,8 @@ describe("the voice note", () => {
     expect(script).toContain("One more thing went wrong");
     expect(voiceScript(QUIET)).toContain("I worked a few seconds on my own");
     const partly = voiceScript({ ...NIGHT, decided: 2 });
-    expect(partly).toContain("You have already looked at some of them.");
+    expect(partly).toContain("You have already decided on some of them.");
+    expect(voiceScript({ ...NIGHT, decided: 5 })).toContain("You have already decided on every one.");
     expect(voiceScript({ ...NIGHT, decided: 5 })).not.toContain("Reviewing them takes");
     expect(voiceScript({ ...QUIET, unattendedMs: 5 * 60_000 })).toContain("I worked 5 minutes on my own");
   });
@@ -183,6 +184,7 @@ describe("the voice note", () => {
     expect(spokenReason("tests: 1 test passed before the fix and fail after it")).toBe("tests failed");
     expect(spokenReason("sonarqube: 2 violations left")).toBe("SonarQube did not confirm the fix");
     expect(spokenReason("The model provider was unreachable")).toBe("the model could not be reached");
+    expect(spokenReason("Tirion failed: incomplete")).toBe("Tirion stopped before it could finish the job");
     expect(spokenReason("anti-gaming: a suppression comment")).toBe("they did not pass every check");
   });
 });
