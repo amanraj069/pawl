@@ -1,42 +1,42 @@
 /* Tokens from the design file. Components use only these variables. Raw colours live in this block alone. */
 :root {
   color-scheme: light;
-  --bg: #f4f2ee;
-  --surface: #fbfaf7;
-  --surface-sunk: #ece9e3;
-  --ink: #1c1b19;
-  --ink-2: #57534c;
-  --ink-3: #6f6a62;
-  --rule: #d9d5cd;
-  --rule-strong: #b9b3a8;
+  --bg: #f3f4f8;
+  --surface: #fafbfd;
+  --surface-sunk: #e9ebf2;
+  --ink: #171a26;
+  --ink-2: #4a4f63;
+  --ink-3: #5f6580;
+  --rule: #d8dbe6;
+  --rule-strong: #b3b8ca;
   --pass: #2f6b3f;
-  --wait: #7a5600;
+  --wait: #1c5f9e;
   --fail: #a42b2b;
-  --brand: #4b4acf;
-  --pass-bg: #e3ede4;
-  --wait-bg: #f3eadb;
-  --fail-bg: #f5e3e1;
-  --paper-text: #fbfaf7;
+  --brand: #3d4fb8;
+  --pass-bg: #e2efe6;
+  --wait-bg: #e1ecf8;
+  --fail-bg: #f6e4e4;
+  --paper-text: #fafbfd;
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #141412;
-  --surface: #1b1b19;
-  --surface-sunk: #10100f;
-  --ink: #ece8e1;
-  --ink-2: #b3ada3;
-  --ink-3: #8f8a80;
-  --rule: #2e2d2a;
-  --rule-strong: #46443f;
+  --bg: #12131a;
+  --surface: #191b24;
+  --surface-sunk: #0d0e13;
+  --ink: #e7e9f2;
+  --ink-2: #aeb3c6;
+  --ink-3: #8c92a8;
+  --rule: #2a2d3a;
+  --rule-strong: #424659;
   --pass: #7bc28e;
-  --wait: #d9a441;
+  --wait: #72b4f0;
   --fail: #e5736a;
-  --brand: #9b9cff;
-  --pass-bg: #1d2a20;
-  --wait-bg: #2c2414;
-  --fail-bg: #2f1c1a;
-  --paper-text: #141412;
+  --brand: #8fa2ff;
+  --pass-bg: #1b2a22;
+  --wait-bg: #13243a;
+  --fail-bg: #2f1c1e;
+  --paper-text: #12131a;
 }
 
 * {

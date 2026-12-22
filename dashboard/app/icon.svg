@@ -1,12 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <style>.b{fill:#4B4ACF;stroke:#4B4ACF}.v{fill:#FFFFFF}@media (prefers-color-scheme:dark){.b{fill:#9B9CFF;stroke:#9B9CFF}.v{fill:#141412}}</style>
-  <path class="b" fill="none" stroke-width="1.7" stroke-linecap="round" d="M 12 7.6 L 15.7 3.6"/>
-  <circle class="b" stroke="none" cx="16.4" cy="2.9" r="1.6"/>
-  <rect class="b" stroke="none" x="1" y="11.6" width="2.8" height="5" rx="1.4"/>
-  <rect class="b" stroke="none" x="20.2" y="11.6" width="2.8" height="5" rx="1.4"/>
-  <rect class="b" stroke="none" x="2.8" y="7" width="18.4" height="14.6" rx="5"/>
-  <rect class="v" x="5.4" y="9.7" width="13.2" height="8.6" rx="3.6"/>
-  <circle class="b" stroke="none" cx="9.5" cy="13.4" r="1.55"/>
-  <circle class="b" stroke="none" cx="14.5" cy="13.4" r="1.55"/>
-  <path class="b" fill="none" stroke-width="1.2" stroke-linecap="round" d="M 10.3 16 Q 12 17.3 13.7 16"/>
+  <style>.b{fill:#3D4FB8}.v{fill:#FFFFFF}@media (prefers-color-scheme:dark){.b{fill:#8FA2FF}.v{fill:#12131A}}</style>
+  <path class="b" d="M4.2 9.4 L4.8 3.6 L8.9 6.6 Q12 5.5 15.1 6.6 L19.2 3.6 L19.8 9.4 V14.6 A7.8 7.8 0 0 1 4.2 14.6 Z"/>
+  <circle class="v" cx="8.7" cy="11.4" r="3.1"/>
+  <circle class="v" cx="15.3" cy="11.4" r="3.1"/>
+  <circle class="b" cx="9.2" cy="11.6" r="1.45"/>
+  <circle class="b" cx="14.8" cy="11.6" r="1.45"/>
+  <path class="v" d="M10.9 14.6 H13.1 L12 16.5 Z"/>
 </svg>
