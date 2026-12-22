@@ -985,6 +985,24 @@ describe("work hours and hand off", () => {
     expect(paced).toEqual(["2026-12-21T20:30:00.000Z", "2026-12-21T22:30:00.000Z"]);
   });
 
+  it("paces a trial when asked and keeps that pace after a hand over", async () => {
+    const { s, io, clock, runs } = await night("2026-12-21T04:00:00.000Z"); // 09:30 IST, daytime
+    // Three batches over a six hour trial start at 0, 2 and 4 hours. The hand over comes after 2.5 hours.
+    expect(await main(["--trial", "360", "--label", "day", "--paced", "--runs", runs, "--hand-off-at", "2026-12-21T06:30:00.000Z"], io)).toBe(0);
+    expect(s.gh.pulls).toHaveLength(2);
+    expect(s.gh.issues).toHaveLength(0);
+    // The second start is a new, shorter trial window. The saved hours keep the third batch at 4 hours.
+    const left = Math.ceil((Date.parse("2026-12-21T10:00:00.000Z") - clock()) / 60_000);
+    expect(await main(["--trial", String(left), "--label", "day", "--paced", "--runs", runs], io)).toBe(0);
+    const dir = join(runs, "2026-12-21-trial-day");
+    expect((await readReceipts(dir)).map((r) => r.batch)).toEqual(["S3358-01", "S3358-02", "S3358-03"]);
+    expect(s.gh.issues).toHaveLength(1);
+    const ledger = await new Ledger(join(dir, "ledger.json")).entries();
+    const paced = ledger.filter((e) => e.authorization.metadata?.["step"] === "paced").map((e) => e.authorization.metadata?.["until"]);
+    expect(paced).toEqual(["2026-12-21T06:00:00.000Z", "2026-12-21T08:00:00.000Z"]);
+    expect(ledger.filter((e) => e.authorization.decision === "deny")).toHaveLength(0);
+  });
+
   it("starts inside the quiet hours without touching the ladder", async () => {
     const { s, io, runs } = await night("2026-12-21T17:45:00.000Z", false); // 23:15 IST
     await saveLadder(join(s.dir, "ladder.json"), ensureRule(emptyLadder(), "typescript:S3358", new Date("2026-12-20T10:00:00.000Z")));

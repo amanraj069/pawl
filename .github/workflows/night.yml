@@ -1,13 +1,16 @@
 name: Night
 
 # The crew's night on GitHub's machines, so no laptop has to stay awake. A job may run six hours at
-# most, so a night runs in two parts. The first works from 00:00 IST and hands the night over before
+# most, so a night runs in two parts. The first works from 23:00 IST and hands the night over before
 # its limit. The second goes on from the saved state on a fresh machine, posts the report at 07:00 IST
 # and opens a PR with what the crew wrote. A manual run with trial minutes is a supervised trial.
 on:
   schedule:
-    # 22:30 IST, before the quiet hours, so the changes between nights still run.
-    - cron: "0 17 * * *"
+    # 21:00, 22:00 and 23:00 IST. GitHub may start a scheduled run hours late, so there are three tries.
+    # The first one to start runs the night. The gate job below turns away one that starts after it.
+    - cron: "30 15 * * *"
+    - cron: "30 16 * * *"
+    - cron: "30 17 * * *"
   workflow_dispatch:
     inputs:
       trial_minutes:
@@ -18,6 +21,11 @@ on:
         description: Trial label, 1 to 12 lowercase letters or digits
         required: false
         default: gh
+      paced:
+        description: Spread the trial's batches over its minutes, as a real night does
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -28,7 +36,7 @@ concurrency:
 
 env:
   # Work hours inside the quiet hours of 23:00 to 07:00 IST.
-  NIGHT_START: "00:00"
+  NIGHT_START: "23:00"
   NIGHT_END: "06:00"
   TZ: Asia/Kolkata
   PW_CHROME: /usr/bin/google-chrome
@@ -37,6 +45,7 @@ env:
   SONAR_LOCAL_VERIFY_PROJECT_KEY: target-app-verify
   TRIAL_MINUTES: ${{ inputs.trial_minutes }}
   TRIAL_LABEL: ${{ inputs.label }}
+  PACED: ${{ inputs.paced && '--paced' || '' }}
   # Secrets, so their values and the target's name stay masked in the public log.
   TARGET_REPO: ${{ secrets.TARGET_REPO }}
   GITHUB_TOKEN: ${{ secrets.PAWL_GITHUB_TOKEN }}
@@ -50,7 +59,30 @@ env:
   TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 
 jobs:
+  # A scheduled start is good from 20:30 to 05:00 IST. Outside that the night is over or a day away,
+  # so the run ends here. A run started by hand always goes on.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      - name: Check the time
+        id: check
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          now=$((10#$(date +%H%M)))
+          if [ "$EVENT" != "schedule" ] || [ "$now" -ge 2030 ] || [ "$now" -lt 500 ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            echo "Started at $(date +%H:%M) IST, outside 20:30 to 05:00. Tonight's night ran already or is not due yet."
+          fi
+
   first:
+    needs: gate
+    if: ${{ needs.gate.outputs.go == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     outputs:
@@ -95,7 +127,7 @@ jobs:
         timeout-minutes: 335
         run: |
           if [ -n "$TRIAL_MINUTES" ]; then
-            npm run night -- --trial "$TRIAL_MINUTES" --label "$TRIAL_LABEL" --hand-off-at "$HAND_OFF_AT"
+            npm run night -- --trial "$TRIAL_MINUTES" --label "$TRIAL_LABEL" $PACED --hand-off-at "$HAND_OFF_AT"
           else
             npm run night -- --scheduled --hand-off-at "$HAND_OFF_AT"
           fi
@@ -126,7 +158,7 @@ jobs:
   second:
     needs: first
     # Runs after a hand off and after a crash. Not when the first part already wrote the report.
-    if: ${{ !cancelled() && needs.first.outputs.reported != 'true' }}
+    if: ${{ !cancelled() && needs.first.result != 'skipped' && needs.first.outputs.reported != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     permissions:
@@ -169,7 +201,7 @@ jobs:
         run: |
           if [ -n "$TRIAL_MINUTES" ]; then
             left=$(( (ENDS - $(date -u +%s) + 59) / 60 ))
-            npm run night -- --trial "$(( left > 1 ? left : 1 ))" --label "$TRIAL_LABEL"
+            npm run night -- --trial "$(( left > 1 ? left : 1 ))" --label "$TRIAL_LABEL" $PACED
           else
             npm run night -- --scheduled
           fi
