@@ -1,0 +1,1331 @@
+diff --git a/src/app/dashboard/notes/NoteEditor.tsx b/src/app/dashboard/notes/NoteEditor.tsx
+index 6df2f9a..b926db8 100644
+--- a/src/app/dashboard/notes/NoteEditor.tsx
++++ b/src/app/dashboard/notes/NoteEditor.tsx
+@@ -133,6 +133,52 @@ function clearFormatting(ed: Editor) {
+     .run();
+ }
+ 
++type ListItemType = "taskItem" | "listItem" | null;
++
++/** The list item type the cursor is in (task items and bullets nest differently) */
++function getListItemType(ed: Editor): ListItemType {
++  if (ed.isActive("taskItem")) {
++    return "taskItem";
++  } else if (ed.isActive("listItem")) {
++    return "listItem";
++  }
++  return null;
++}
++
++/** Backspace at the start of an empty list item lifts it out of the list */
++function handleListBackspace(ed: Editor, event: KeyboardEvent, itemType: ListItemType): boolean {
++  if (event.key !== "Backspace" || !itemType) return false;
++  const { selection } = ed.state;
++  if (
++    selection.empty &&
++    selection.$anchor.parentOffset === 0 &&
++    selection.$anchor.parent.textContent.length === 0
++  ) {
++    event.preventDefault();
++    ed.chain().focus().liftListItem(itemType).run();
++    return true;
++  }
++  return false;
++}
++
++/** Tab indents list items or inserts spaces; Shift-Tab outdents */
++function handleTabKey(ed: Editor, event: KeyboardEvent, itemType: ListItemType): boolean {
++  if (itemType) {
++    event.preventDefault();
++    if (event.shiftKey) ed.chain().focus().liftListItem(itemType).run();
++    else ed.chain().focus().sinkListItem(itemType).run();
++    // Keep focus in the note even when the item can't move further
++    return true;
++  }
++  // Tables move between cells, code blocks indent: let their own keymaps run
++  if (ed.isActive("table") || ed.isActive("codeBlock")) return false;
++  event.preventDefault();
++  if (!event.shiftKey) {
++    ed.chain().focus().insertContent("\u00A0\u00A0\u00A0\u00A0").run();
++  }
++  return true;
++}
++
+ interface NoteEditorProps {
+   note: Note | null;
+   onChange: (id: string, changes: Partial<Note>) => void;
+@@ -327,42 +373,12 @@ export default function NoteEditor({
+           return true;
+         }
+ 
+-        // The list item type the cursor is in (task items and bullets nest differently)
+-        let itemType: "taskItem" | "listItem" | null = null;
+-        if (ed.isActive("taskItem")) {
+-          itemType = "taskItem";
+-        } else if (ed.isActive("listItem")) {
+-          itemType = "listItem";
+-        }
++        const itemType = getListItemType(ed);
+ 
+-        if (event.key === "Backspace" && itemType) {
+-          const { selection } = ed.state;
+-          if (
+-            selection.empty &&
+-            selection.$anchor.parentOffset === 0 &&
+-            selection.$anchor.parent.textContent.length === 0
+-          ) {
+-            event.preventDefault();
+-            ed.chain().focus().liftListItem(itemType).run();
+-            return true;
+-          }
+-        }
++        if (handleListBackspace(ed, event, itemType)) return true;
+ 
+         if (event.key === "Tab" && !mod && !event.altKey) {
+-          if (itemType) {
+-            event.preventDefault();
+-            if (event.shiftKey) ed.chain().focus().liftListItem(itemType).run();
+-            else ed.chain().focus().sinkListItem(itemType).run();
+-            // Keep focus in the note even when the item can't move further
+-            return true;
+-          }
+-          // Tables move between cells, code blocks indent: let their own keymaps run
+-          if (ed.isActive("table") || ed.isActive("codeBlock")) return false;
+-          event.preventDefault();
+-          if (!event.shiftKey) {
+-            ed.chain().focus().insertContent("\u00A0\u00A0\u00A0\u00A0").run();
+-          }
+-          return true;
++          return handleTabKey(ed, event, itemType);
+         }
+         return false;
+       },
+@@ -797,6 +813,538 @@ export default function NoteEditor({
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [editor, editor?.state]);
+ 
++  // ─── Toolbar pickers ──────────────────────────────────────
++  const renderTablePicker = () => {
++    const isTableActive = editor?.isActive("table");
++    return (
++      <div key="table-picker" className="relative" ref={tableRef}>
++        <button
++          onClick={(e) => {
++            const rect = e.currentTarget.getBoundingClientRect();
++            if (isTableActive) {
++              setTableMenuAt((m) => (m ? null : { top: rect.bottom + 4, left: rect.left }));
++              return;
++            }
++            setTablePos({ top: rect.bottom + 4, left: rect.left });
++            setShowTablePicker((s) => !s);
++            setShowHighlightPicker(false);
++            setShowTextColorPicker(false);
++            setShowLineSpacing(false);
++            setHoveredTableGrid({ rows: 0, cols: 0 });
++          }}
++          className={`p-1.5 rounded transition-colors flex-shrink-0 flex items-center gap-0.5 ${
++            isTableActive || showTablePicker
++              ? "text-blue-500 bg-blue-50 dark:bg-blue-900/20"
++              : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-800"
++          }`}
++          title={isTableActive ? "Table options — rows, columns, merge, delete (or right-click a cell)" : "Insert table — Hover to choose dimensions"}
++        >
++          <Table size={14} />
++          <ChevronDown size={10} />
++        </button>
++        {showTablePicker && !isTableActive && (
++          <>
++            <div
++              className="fixed inset-0 left-[var(--shell-left)] z-40"
++              onClick={() => setShowTablePicker(false)}
++            />
++            <div
++              className="fixed z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl p-2.5 w-[210px] select-none"
++              style={{ top: tablePos.top, left: tablePos.left }}
++            >
++              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 px-1 pb-2">
++                Insert table
++              </p>
++              <div className="flex flex-col gap-1.5 p-1 bg-gray-50 dark:bg-gray-900/50 rounded-md border border-gray-100 dark:border-gray-800/80">
++                {Array.from({ length: 10 }).map((_, rIdx) => (
++                  <div key={rIdx} className="flex gap-1.5 justify-center">
++                    {Array.from({ length: 10 }).map((_, cIdx) => {
++                      const isHighlighted =
++                        rIdx < hoveredTableGrid.rows &&
++                        cIdx < hoveredTableGrid.cols;
++                      return (
++                        <div
++                          key={cIdx}
++                          onMouseEnter={() =>
++                            setHoveredTableGrid({
++                              rows: rIdx + 1,
++                              cols: cIdx + 1,
++                            })
++                          }
++                          onClick={() => {
++                            editor
++                              ?.chain()
++                              .focus()
++                              .insertTable({
++                                rows: rIdx + 1,
++                                cols: cIdx + 1,
++                                withHeaderRow: true,
++                              })
++                              .run();
++                            setShowTablePicker(false);
++                          }}
++                          className={`w-3 h-3 border rounded-sm transition-all duration-75 cursor-pointer ${
++                            isHighlighted
++                              ? "bg-blue-500 border-blue-600 scale-105"
++                              : "bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500"
++                          }`}
++                        />
++                      );
++                    })}
++                  </div>
++                ))}
++              </div>
++              <div className="text-center text-[11px] font-medium text-gray-500 dark:text-gray-400 pt-2 mt-1.5 border-t border-gray-100 dark:border-gray-700">
++                {hoveredTableGrid.rows > 0 && hoveredTableGrid.cols > 0
++                  ? `Insert ${hoveredTableGrid.rows} × ${hoveredTableGrid.cols} table`
++                  : "Hover grid to set size"}
++              </div>
++            </div>
++          </>
++        )}
++      </div>
++    );
++  };
++
++  const renderFontSizePicker = () => {
++    const setSize = editor?.getAttributes("textStyle").fontSize as string | undefined;
++    const headingLevel = editor?.getAttributes("heading").level as number | undefined;
++    let current: number;
++    if (setSize) {
++      current = parseInt(setSize, 10);
++    } else if (editor?.isActive("heading") && headingLevel) {
++      current = HEADING_SIZES[headingLevel];
++    } else {
++      current = DEFAULT_FONT_SIZE;
++    }
++    return (
++      <div key="font-size-picker" className="relative" ref={fontSizeRef}>
++        <button
++          onClick={(e) => {
++            const rect = e.currentTarget.getBoundingClientRect();
++            setFontSizePos({ top: rect.bottom + 4, left: rect.left });
++            setShowFontSize((v) => !v);
++            setShowHighlightPicker(false);
++            setShowTextColorPicker(false);
++            setShowLineSpacing(false);
++          }}
++          className={`h-7 px-1.5 rounded transition-colors flex-shrink-0 flex items-center gap-1 text-xs tabular-nums ${
++            showFontSize
++              ? "text-gray-900 bg-gray-200 dark:text-white dark:bg-gray-800"
++              : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-800"
++          }`}
++          title="Font size"
++          aria-label={`Font size ${current}`}
++        >
++          <span className="w-5 text-center">{current}</span>
++          <ChevronDown size={10} />
++        </button>
++        {showFontSize && (
++          <>
++            <div
++              className="fixed inset-0 left-[var(--shell-left)] z-40"
++              onClick={() => setShowFontSize(false)}
++            />
++            <div
++              className="fixed z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl p-1 w-[96px] max-h-[320px] overflow-y-auto"
++              style={{ top: fontSizePos.top, left: fontSizePos.left }}
++              data-font-size-menu
++            >
++              {FONT_SIZES.map((size) => (
++                <button
++                  key={size}
++                  onClick={() => {
++                    if (size === DEFAULT_FONT_SIZE) {
++                      editor?.chain().focus().unsetFontSize().run();
++                    } else {
++                      editor?.chain().focus().setFontSize(`${size}px`).run();
++                    }
++                    setShowFontSize(false);
++                  }}
++                  className={`w-full flex items-center justify-between px-2.5 py-1.5 text-xs rounded tabular-nums transition-colors ${
++                    current === size
++                      ? "bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white font-medium"
++                      : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
++                  }`}
++                >
++                  {size}
++                  {current === size && <Check size={12} />}
++                </button>
++              ))}
++            </div>
++          </>
++        )}
++      </div>
++    );
++  };
++
++  const renderHighlightPicker = () => (
++    <div
++      key="highlight-picker"
++      className="relative"
++      ref={highlightRef}
++    >
++      <button
++        onClick={(e) => {
++          const rect = e.currentTarget.getBoundingClientRect();
++          setPickerPos({ top: rect.bottom + 4, left: rect.left });
++          setShowHighlightPicker((s) => !s);
++          setShowTextColorPicker(false);
++          setShowLineSpacing(false);
++        }}
++        className={`p-1.5 rounded transition-colors flex-shrink-0 flex items-center gap-0.5 ${
++          editor?.isActive("highlight")
++            ? "text-blue-500 bg-blue-50 dark:bg-blue-900/20"
++            : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-800"
++        }`}
++        title="Highlight color — Add background color to text"
++      >
++        <Highlighter size={14} />
++        <ChevronDown size={10} />
++      </button>
++      {showHighlightPicker && (
++        <>
++          <div
++            className="fixed inset-0 left-[var(--shell-left)] z-40"
++            onClick={() => setShowHighlightPicker(false)}
++          />
++          <div
++            className="fixed z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl p-2.5 w-[200px]"
++            style={{ top: pickerPos.top, left: pickerPos.left }}
++          >
++            <p className="text-xs font-medium text-gray-500 dark:text-gray-400 px-1 pb-2">
++              Highlight colour
++            </p>
++            <div className="grid grid-cols-4 gap-1.5">
++              {HIGHLIGHT_COLORS.map((c) => (
++                <button
++                  key={c.name}
++                  onClick={() => {
++                    editor
++                      ?.chain()
++                      .focus()
++                      .toggleHighlight({ color: c.color })
++                      .run();
++                    setShowHighlightPicker(false);
++                  }}
++                  className="w-9 h-9 rounded-md border-2 border-transparent hover:border-gray-400 dark:hover:border-gray-300 hover:scale-110 transition-all relative"
++                  style={{ backgroundColor: c.color }}
++                  title={c.name}
++                >
++                  {editor?.isActive("highlight", {
++                    color: c.color,
++                  }) && (
++                    <Check
++                      size={16}
++                      className="absolute inset-0 m-auto text-gray-800"
++                      strokeWidth={3}
++                    />
++                  )}
++                </button>
++              ))}
++            </div>
++            {editor?.isActive("highlight") && (
++              <button
++                onClick={() => {
++                  editor?.chain().focus().unsetHighlight().run();
++                  setShowHighlightPicker(false);
++                }}
++                className="w-full mt-2 text-[11px] text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 py-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded border border-gray-200 dark:border-gray-600"
++              >
++                Remove highlight
++              </button>
++            )}
++          </div>
++        </>
++      )}
++    </div>
++  );
++
++  const renderTextColorPicker = () => (
++    <div
++      key="text-color-picker"
++      className="relative"
++      ref={textColorRef}
++    >
++      <button
++        onClick={(e) => {
++          const rect = e.currentTarget.getBoundingClientRect();
++          setTextColorPos({
++            top: rect.bottom + 4,
++            left: rect.left,
++          });
++          setShowTextColorPicker((s) => !s);
++          setShowHighlightPicker(false);
++          setShowLineSpacing(false);
++        }}
++        className={`p-1.5 rounded transition-colors flex-shrink-0 flex items-center gap-0.5 ${
++          editor?.getAttributes("textStyle").color
++            ? "text-blue-500 bg-blue-50 dark:bg-blue-900/20"
++            : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-800"
++        }`}
++        title="Text color — Change text color"
++      >
++        <Palette size={14} />
++        <ChevronDown size={10} />
++      </button>
++      {showTextColorPicker && (
++        <>
++          <div
++            className="fixed inset-0 left-[var(--shell-left)] z-40"
++            onClick={() => setShowTextColorPicker(false)}
++          />
++          <div
++            className="fixed z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl p-2.5 w-[200px]"
++            style={{
++              top: textColorPos.top,
++              left: textColorPos.left,
++            }}
++          >
++            <p className="text-xs font-medium text-gray-500 dark:text-gray-400 px-1 pb-2">
++              Text colour
++            </p>
++            <div className="grid grid-cols-5 gap-1.5">
++              {TEXT_COLORS.map((c) => (
++                <button
++                  key={c.name}
++                  onClick={() => {
++                    if (c.color === "") {
++                      editor?.chain().focus().unsetColor().run();
++                    } else {
++                      editor
++                        ?.chain()
++                        .focus()
++                        .setColor(c.color)
++                        .run();
++                    }
++                    setShowTextColorPicker(false);
++                  }}
++                  className="w-9 h-9 rounded-md border-2 border-transparent hover:border-gray-400 dark:hover:border-gray-300 hover:scale-110 transition-all relative flex items-center justify-center"
++                  style={{
++                    backgroundColor:
++                      c.color === ""
++                        ? "transparent"
++                        : c.color + "20",
++                  }}
++                  title={c.name}
++                >
++                  <Type
++                    size={16}
++                    style={{
++                      color: c.color === "" ? undefined : c.color,
++                    }}
++                    className={
++                      c.color === ""
++                        ? "text-gray-600 dark:text-gray-300"
++                        : ""
++                    }
++                  />
++                </button>
++              ))}
++            </div>
++          </div>
++        </>
++      )}
++    </div>
++  );
++
++  const renderVerticalAlignPicker = () => {
++    const isTableActive = editor?.isActive("table");
++    const currentVal =
++      editor?.getAttributes("tableCell").verticalAlign ||
++      editor?.getAttributes("tableHeader").verticalAlign ||
++      "top";
++    let verticalAlignButtonClass: string;
++    if (!isTableActive) {
++      verticalAlignButtonClass = "text-gray-300 dark:text-gray-600 cursor-not-allowed opacity-50";
++    } else if (showVerticalAlign) {
++      verticalAlignButtonClass = "text-blue-500 bg-blue-50 dark:bg-blue-900/20";
++    } else {
++      verticalAlignButtonClass = "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-800";
++    }
++
++    return (
++      <div key="vertical-align-picker" className="relative" ref={verticalAlignRef}>
++        <button
++          onClick={(e) => {
++            if (!isTableActive) return;
++            const rect = e.currentTarget.getBoundingClientRect();
++            setVerticalAlignPos({
++              top: rect.bottom + 4,
++              left: rect.left,
++            });
++            setShowVerticalAlign((s) => !s);
++            setShowHighlightPicker(false);
++            setShowTextColorPicker(false);
++            setShowLineSpacing(false);
++          }}
++          disabled={!isTableActive}
++          className={`p-1.5 rounded transition-colors flex-shrink-0 flex items-center gap-0.5 ${verticalAlignButtonClass}`}
++          title={
++            isTableActive
++              ? "Vertical alignment — Align cell content (Top, Middle, Bottom)"
++              : "Vertical alignment (Only available inside tables)"
++          }
++        >
++          <AlignCenterVertical size={14} />
++          {isTableActive && <ChevronDown size={10} />}
++        </button>
++        {showVerticalAlign && isTableActive && (
++          <>
++            <div
++              className="fixed inset-0 left-[var(--shell-left)] z-40"
++              onClick={() => setShowVerticalAlign(false)}
++            />
++            <div
++              className="fixed z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl p-2 w-[140px]"
++              style={{
++                top: verticalAlignPos.top,
++                left: verticalAlignPos.left,
++              }}
++            >
++              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 px-2 pb-1.5">
++                Vertical alignment
++              </p>
++              {[
++                { label: "Align Top", value: "top", icon: AlignStartVertical },
++                { label: "Align Middle", value: "middle", icon: AlignCenterVertical },
++                { label: "Align Bottom", value: "bottom", icon: AlignEndVertical },
++              ].map((opt) => {
++                const Icon = opt.icon;
++                return (
++                  <button
++                    key={opt.value}
++                    onClick={() => {
++                      editor
++                        ?.chain()
++                        .focus()
++                        .setCellAttribute("verticalAlign", opt.value)
++                        .run();
++                      setShowVerticalAlign(false);
++                    }}
++                    className={`w-full flex items-center gap-2 text-left px-3 py-1.5 text-xs rounded transition-colors ${
++                      currentVal === opt.value
++                        ? "bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 font-medium"
++                        : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
++                    }`}
++                  >
++                    <Icon size={13} />
++                    {opt.label}
++                  </button>
++                );
++              })}
++            </div>
++          </>
++        )}
++      </div>
++    );
++  };
++
++  const renderLineSpacingPicker = () => {
++    const currentLineHeight =
++      editor?.getAttributes("paragraph").lineHeight ||
++      editor?.getAttributes("heading").lineHeight ||
++      null;
++    return (
++      <div key="line-spacing-picker" className="relative" ref={lineSpacingRef}>
++        <button
++          onClick={(e) => {
++            const rect = e.currentTarget.getBoundingClientRect();
++            setLineSpacingPos({
++              top: rect.bottom + 4,
++              left: rect.left,
++            });
++            setShowLineSpacing((s) => !s);
++            setShowHighlightPicker(false);
++            setShowTextColorPicker(false);
++          }}
++          className={`p-1.5 rounded transition-colors flex-shrink-0 flex items-center gap-0.5 ${
++            currentLineHeight
++              ? "text-blue-500 bg-blue-50 dark:bg-blue-900/20"
++              : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-800"
++          }`}
++          title="Line spacing — Adjust distance between lines"
++        >
++          <ALargeSmall size={14} />
++          <ChevronDown size={10} />
++        </button>
++        {showLineSpacing && (
++          <>
++            <div
++              className="fixed inset-0 left-[var(--shell-left)] z-40"
++              onClick={() => setShowLineSpacing(false)}
++            />
++            <div
++              className="fixed z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl p-2 w-[140px]"
++              style={{
++                top: lineSpacingPos.top,
++                left: lineSpacingPos.left,
++              }}
++            >
++              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 px-2 pb-1.5">
++                Line spacing
++              </p>
++              {LINE_SPACING_OPTIONS.map((opt) => (
++                <button
++                  key={opt.value}
++                  onClick={() => {
++                    editor
++                      ?.chain()
++                      .focus()
++                      .setLineHeight(opt.value)
++                      .run();
++                    setShowLineSpacing(false);
++                  }}
++                  className={`w-full text-left px-3 py-1.5 text-xs rounded transition-colors ${
++                    currentLineHeight === opt.value
++                      ? "bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 font-medium"
++                      : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
++                  }`}
++                >
++                  {opt.label}
++                </button>
++              ))}
++              {currentLineHeight && (
++                <button
++                  onClick={() => {
++                    editor?.chain().focus().unsetLineHeight().run();
++                    setShowLineSpacing(false);
++                  }}
++                  className="w-full mt-1.5 text-[11px] text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 py-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded border border-gray-200 dark:border-gray-600"
++                >
++                  Reset to default
++                </button>
++              )}
++            </div>
++          </>
++        )}
++      </div>
++    );
++  };
++
++  const renderToolbarButton = (btn: Exclude<TBBtn, { type: string }>, idx: number) => {
++    const Icon = btn.icon;
++    let buttonStateClass: string;
++    if (btn.isActive) {
++      buttonStateClass = "text-blue-500 bg-blue-50 dark:bg-blue-900/20";
++    } else if (btn.disabled) {
++      buttonStateClass = "text-gray-300 dark:text-gray-600 cursor-not-allowed opacity-50";
++    } else {
++      buttonStateClass = "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-800";
++    }
++    return (
++      <button
++        key={idx}
++        onClick={btn.action}
++        disabled={btn.disabled}
++        className={`p-1.5 rounded transition-colors flex-shrink-0 ${buttonStateClass}`}
++        title={btn.title}
++      >
++        <Icon size={14} />
++      </button>
++    );
++  };
++
+   // ─── Empty state ──────────────────────────────────────────
+   if (!note) {
+     return null;
+@@ -1079,7 +1627,10 @@ export default function NoteEditor({
+           }}
+         >
+           {toolbarButtons.map((btn, idx) => {
+-            if ("type" in btn && btn.type === "divider") {
++            // Regular button
++            if (!("type" in btn)) return renderToolbarButton(btn, idx);
++
++            if (btn.type === "divider") {
+               return (
+                 <div
+                   key={`div-${idx}`}
+@@ -1089,546 +1640,22 @@ export default function NoteEditor({
+             }
+ 
+             // Table Grid Picker
+-            if ("type" in btn && btn.type === "table-picker") {
+-              const isTableActive = editor?.isActive("table");
+-              return (
+-                <div key="table-picker" className="relative" ref={tableRef}>
+-                  <button
+-                    onClick={(e) => {
+-                      const rect = e.currentTarget.getBoundingClientRect();
+-                      if (isTableActive) {
+-                        setTableMenuAt((m) => (m ? null : { top: rect.bottom + 4, left: rect.left }));
+-                        return;
+-                      }
+-                      setTablePos({ top: rect.bottom + 4, left: rect.left });
+-                      setShowTablePicker((s) => !s);
+-                      setShowHighlightPicker(false);
+-                      setShowTextColorPicker(false);
+-                      setShowLineSpacing(false);
+-                      setHoveredTableGrid({ rows: 0, cols: 0 });
+-                    }}
+-                    className={`p-1.5 rounded transition-colors flex-shrink-0 flex items-center gap-0.5 ${
+-                      isTableActive || showTablePicker
+-                        ? "text-blue-500 bg-blue-50 dark:bg-blue-900/20"
+-                        : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-800"
+-                    }`}
+-                    title={isTableActive ? "Table options — rows, columns, merge, delete (or right-click a cell)" : "Insert table — Hover to choose dimensions"}
+-                  >
+-                    <Table size={14} />
+-                    <ChevronDown size={10} />
+-                  </button>
+-                  {showTablePicker && !isTableActive && (
+-                    <>
+-                      <div
+-                        className="fixed inset-0 left-[var(--shell-left)] z-40"
+-                        onClick={() => setShowTablePicker(false)}
+-                      />
+-                      <div
+-                        className="fixed z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl p-2.5 w-[210px] select-none"
+-                        style={{ top: tablePos.top, left: tablePos.left }}
+-                      >
+-                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 px-1 pb-2">
+-                          Insert table
+-                        </p>
+-                        <div className="flex flex-col gap-1.5 p-1 bg-gray-50 dark:bg-gray-900/50 rounded-md border border-gray-100 dark:border-gray-800/80">
+-                          {Array.from({ length: 10 }).map((_, rIdx) => (
+-                            <div key={rIdx} className="flex gap-1.5 justify-center">
+-                              {Array.from({ length: 10 }).map((_, cIdx) => {
+-                                const isHighlighted =
+-                                  rIdx < hoveredTableGrid.rows &&
+-                                  cIdx < hoveredTableGrid.cols;
+-                                return (
+-                                  <div
+-                                    key={cIdx}
+-                                    onMouseEnter={() =>
+-                                      setHoveredTableGrid({
+-                                        rows: rIdx + 1,
+-                                        cols: cIdx + 1,
+-                                      })
+-                                    }
+-                                    onClick={() => {
+-                                      editor
+-                                        ?.chain()
+-                                        .focus()
+-                                        .insertTable({
+-                                          rows: rIdx + 1,
+-                                          cols: cIdx + 1,
+-                                          withHeaderRow: true,
+-                                        })
+-                                        .run();
+-                                      setShowTablePicker(false);
+-                                    }}
+-                                    className={`w-3 h-3 border rounded-sm transition-all duration-75 cursor-pointer ${
+-                                      isHighlighted
+-                                        ? "bg-blue-500 border-blue-600 scale-105"
+-                                        : "bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500"
+-                                    }`}
+-                                  />
+-                                );
+-                              })}
+-                            </div>
+-                          ))}
+-                        </div>
+-                        <div className="text-center text-[11px] font-medium text-gray-500 dark:text-gray-400 pt-2 mt-1.5 border-t border-gray-100 dark:border-gray-700">
+-                          {hoveredTableGrid.rows > 0 && hoveredTableGrid.cols > 0
+-                            ? `Insert ${hoveredTableGrid.rows} × ${hoveredTableGrid.cols} table`
+-                            : "Hover grid to set size"}
+-                        </div>
+-                      </div>
+-                    </>
+-                  )}
+-                </div>
+-              );
+-            }
++            if (btn.type === "table-picker") return renderTablePicker();
+ 
+             // Font size picker
+-            if ("type" in btn && btn.type === "font-size-picker") {
+-              const setSize = editor?.getAttributes("textStyle").fontSize as string | undefined;
+-              const headingLevel = editor?.getAttributes("heading").level as number | undefined;
+-              let current: number;
+-              if (setSize) {
+-                current = parseInt(setSize, 10);
+-              } else if (editor?.isActive("heading") && headingLevel) {
+-                current = HEADING_SIZES[headingLevel];
+-              } else {
+-                current = DEFAULT_FONT_SIZE;
+-              }
+-              return (
+-                <div key="font-size-picker" className="relative" ref={fontSizeRef}>
+-                  <button
+-                    onClick={(e) => {
+-                      const rect = e.currentTarget.getBoundingClientRect();
+-                      setFontSizePos({ top: rect.bottom + 4, left: rect.left });
+-                      setShowFontSize((v) => !v);
+-                      setShowHighlightPicker(false);
+-                      setShowTextColorPicker(false);
+-                      setShowLineSpacing(false);
+-                    }}
+-                    className={`h-7 px-1.5 rounded transition-colors flex-shrink-0 flex items-center gap-1 text-xs tabular-nums ${
+-                      showFontSize
+-                        ? "text-gray-900 bg-gray-200 dark:text-white dark:bg-gray-800"
+-                        : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-800"
+-                    }`}
+-                    title="Font size"
+-                    aria-label={`Font size ${current}`}
+-                  >
+-                    <span className="w-5 text-center">{current}</span>
+-                    <ChevronDown size={10} />
+-                  </button>
+-                  {showFontSize && (
+-                    <>
+-                      <div
+-                        className="fixed inset-0 left-[var(--shell-left)] z-40"
+-                        onClick={() => setShowFontSize(false)}
+-                      />
+-                      <div
+-                        className="fixed z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl p-1 w-[96px] max-h-[320px] overflow-y-auto"
+-                        style={{ top: fontSizePos.top, left: fontSizePos.left }}
+-                        data-font-size-menu
+-                      >
+-                        {FONT_SIZES.map((size) => (
+-                          <button
+-                            key={size}
+-                            onClick={() => {
+-                              if (size === DEFAULT_FONT_SIZE) {
+-                                editor?.chain().focus().unsetFontSize().run();
+-                              } else {
+-                                editor?.chain().focus().setFontSize(`${size}px`).run();
+-                              }
+-                              setShowFontSize(false);
+-                            }}
+-                            className={`w-full flex items-center justify-between px-2.5 py-1.5 text-xs rounded tabular-nums transition-colors ${
+-                              current === size
+-                                ? "bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white font-medium"
+-                                : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+-                            }`}
+-                          >
+-                            {size}
+-                            {current === size && <Check size={12} />}
+-                          </button>
+-                        ))}
+-                      </div>
+-                    </>
+-                  )}
+-                </div>
+-              );
+-            }
++            if (btn.type === "font-size-picker") return renderFontSizePicker();
+ 
+             // Highlight color picker
+-            if ("type" in btn && btn.type === "highlight-picker") {
+-              return (
+-                <div
+-                  key="highlight-picker"
+-                  className="relative"
+-                  ref={highlightRef}
+-                >
+-                  <button
+-                    onClick={(e) => {
+-                      const rect = e.currentTarget.getBoundingClientRect();
+-                      setPickerPos({ top: rect.bottom + 4, left: rect.left });
+-                      setShowHighlightPicker((s) => !s);
+-                      setShowTextColorPicker(false);
+-                      setShowLineSpacing(false);
+-                    }}
+-                    className={`p-1.5 rounded transition-colors flex-shrink-0 flex items-center gap-0.5 ${
+-                      editor?.isActive("highlight")
+-                        ? "text-blue-500 bg-blue-50 dark:bg-blue-900/20"
+-                        : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-800"
+-                    }`}
+-                    title="Highlight color — Add background color to text"
+-                  >
+-                    <Highlighter size={14} />
+-                    <ChevronDown size={10} />
+-                  </button>
+-                  {showHighlightPicker && (
+-                    <>
+-                      <div
+-                        className="fixed inset-0 left-[var(--shell-left)] z-40"
+-                        onClick={() => setShowHighlightPicker(false)}
+-                      />
+-                      <div
+-                        className="fixed z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl p-2.5 w-[200px]"
+-                        style={{ top: pickerPos.top, left: pickerPos.left }}
+-                      >
+-                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 px-1 pb-2">
+-                          Highlight colour
+-                        </p>
+-                        <div className="grid grid-cols-4 gap-1.5">
+-                          {HIGHLIGHT_COLORS.map((c) => (
+-                            <button
+-                              key={c.name}
+-                              onClick={() => {
+-                                editor
+-                                  ?.chain()
+-                                  .focus()
+-                                  .toggleHighlight({ color: c.color })
+-                                  .run();
+-                                setShowHighlightPicker(false);
+-                              }}
+-                              className="w-9 h-9 rounded-md border-2 border-transparent hover:border-gray-400 dark:hover:border-gray-300 hover:scale-110 transition-all relative"
+-                              style={{ backgroundColor: c.color }}
+-                              title={c.name}
+-                            >
+-                              {editor?.isActive("highlight", {
+-                                color: c.color,
+-                              }) && (
+-                                <Check
+-                                  size={16}
+-                                  className="absolute inset-0 m-auto text-gray-800"
+-                                  strokeWidth={3}
+-                                />
+-                              )}
+-                            </button>
+-                          ))}
+-                        </div>
+-                        {editor?.isActive("highlight") && (
+-                          <button
+-                            onClick={() => {
+-                              editor?.chain().focus().unsetHighlight().run();
+-                              setShowHighlightPicker(false);
+-                            }}
+-                            className="w-full mt-2 text-[11px] text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 py-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded border border-gray-200 dark:border-gray-600"
+-                          >
+-                            Remove highlight
+-                          </button>
+-                        )}
+-                      </div>
+-                    </>
+-                  )}
+-                </div>
+-              );
+-            }
++            if (btn.type === "highlight-picker") return renderHighlightPicker();
+ 
+             // Text color picker
+-            if ("type" in btn && btn.type === "text-color-picker") {
+-              return (
+-                <div
+-                  key="text-color-picker"
+-                  className="relative"
+-                  ref={textColorRef}
+-                >
+-                  <button
+-                    onClick={(e) => {
+-                      const rect = e.currentTarget.getBoundingClientRect();
+-                      setTextColorPos({
+-                        top: rect.bottom + 4,
+-                        left: rect.left,
+-                      });
+-                      setShowTextColorPicker((s) => !s);
+-                      setShowHighlightPicker(false);
+-                      setShowLineSpacing(false);
+-                    }}
+-                    className={`p-1.5 rounded transition-colors flex-shrink-0 flex items-center gap-0.5 ${
+-                      editor?.getAttributes("textStyle").color
+-                        ? "text-blue-500 bg-blue-50 dark:bg-blue-900/20"
+-                        : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-800"
+-                    }`}
+-                    title="Text color — Change text color"
+-                  >
+-                    <Palette size={14} />
+-                    <ChevronDown size={10} />
+-                  </button>
+-                  {showTextColorPicker && (
+-                    <>
+-                      <div
+-                        className="fixed inset-0 left-[var(--shell-left)] z-40"
+-                        onClick={() => setShowTextColorPicker(false)}
+-                      />
+-                      <div
+-                        className="fixed z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl p-2.5 w-[200px]"
+-                        style={{
+-                          top: textColorPos.top,
+-                          left: textColorPos.left,
+-                        }}
+-                      >
+-                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 px-1 pb-2">
+-                          Text colour
+-                        </p>
+-                        <div className="grid grid-cols-5 gap-1.5">
+-                          {TEXT_COLORS.map((c) => (
+-                            <button
+-                              key={c.name}
+-                              onClick={() => {
+-                                if (c.color === "") {
+-                                  editor?.chain().focus().unsetColor().run();
+-                                } else {
+-                                  editor
+-                                    ?.chain()
+-                                    .focus()
+-                                    .setColor(c.color)
+-                                    .run();
+-                                }
+-                                setShowTextColorPicker(false);
+-                              }}
+-                              className="w-9 h-9 rounded-md border-2 border-transparent hover:border-gray-400 dark:hover:border-gray-300 hover:scale-110 transition-all relative flex items-center justify-center"
+-                              style={{
+-                                backgroundColor:
+-                                  c.color === ""
+-                                    ? "transparent"
+-                                    : c.color + "20",
+-                              }}
+-                              title={c.name}
+-                            >
+-                              <Type
+-                                size={16}
+-                                style={{
+-                                  color: c.color === "" ? undefined : c.color,
+-                                }}
+-                                className={
+-                                  c.color === ""
+-                                    ? "text-gray-600 dark:text-gray-300"
+-                                    : ""
+-                                }
+-                              />
+-                            </button>
+-                          ))}
+-                        </div>
+-                      </div>
+-                    </>
+-                  )}
+-                </div>
+-              );
+-            }
++            if (btn.type === "text-color-picker") return renderTextColorPicker();
+ 
+             // Vertical alignment picker
+-            if ("type" in btn && btn.type === "vertical-align-picker") {
+-              const isTableActive = editor?.isActive("table");
+-              const currentVal =
+-                editor?.getAttributes("tableCell").verticalAlign ||
+-                editor?.getAttributes("tableHeader").verticalAlign ||
+-                "top";
+-              let verticalAlignButtonClass: string;
+-              if (!isTableActive) {
+-                verticalAlignButtonClass = "text-gray-300 dark:text-gray-600 cursor-not-allowed opacity-50";
+-              } else if (showVerticalAlign) {
+-                verticalAlignButtonClass = "text-blue-500 bg-blue-50 dark:bg-blue-900/20";
+-              } else {
+-                verticalAlignButtonClass = "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-800";
+-              }
+-                
+-              return (
+-                <div key="vertical-align-picker" className="relative" ref={verticalAlignRef}>
+-                  <button
+-                    onClick={(e) => {
+-                      if (!isTableActive) return;
+-                      const rect = e.currentTarget.getBoundingClientRect();
+-                      setVerticalAlignPos({
+-                        top: rect.bottom + 4,
+-                        left: rect.left,
+-                      });
+-                      setShowVerticalAlign((s) => !s);
+-                      setShowHighlightPicker(false);
+-                      setShowTextColorPicker(false);
+-                      setShowLineSpacing(false);
+-                    }}
+-                    disabled={!isTableActive}
+-                    className={`p-1.5 rounded transition-colors flex-shrink-0 flex items-center gap-0.5 ${verticalAlignButtonClass}`}
+-                    title={
+-                      isTableActive
+-                        ? "Vertical alignment — Align cell content (Top, Middle, Bottom)"
+-                        : "Vertical alignment (Only available inside tables)"
+-                    }
+-                  >
+-                    <AlignCenterVertical size={14} />
+-                    {isTableActive && <ChevronDown size={10} />}
+-                  </button>
+-                  {showVerticalAlign && isTableActive && (
+-                    <>
+-                      <div
+-                        className="fixed inset-0 left-[var(--shell-left)] z-40"
+-                        onClick={() => setShowVerticalAlign(false)}
+-                      />
+-                      <div
+-                        className="fixed z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl p-2 w-[140px]"
+-                        style={{
+-                          top: verticalAlignPos.top,
+-                          left: verticalAlignPos.left,
+-                        }}
+-                      >
+-                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 px-2 pb-1.5">
+-                          Vertical alignment
+-                        </p>
+-                        {[
+-                          { label: "Align Top", value: "top", icon: AlignStartVertical },
+-                          { label: "Align Middle", value: "middle", icon: AlignCenterVertical },
+-                          { label: "Align Bottom", value: "bottom", icon: AlignEndVertical },
+-                        ].map((opt) => {
+-                          const Icon = opt.icon;
+-                          return (
+-                            <button
+-                              key={opt.value}
+-                              onClick={() => {
+-                                editor
+-                                  ?.chain()
+-                                  .focus()
+-                                  .setCellAttribute("verticalAlign", opt.value)
+-                                  .run();
+-                                setShowVerticalAlign(false);
+-                              }}
+-                              className={`w-full flex items-center gap-2 text-left px-3 py-1.5 text-xs rounded transition-colors ${
+-                                currentVal === opt.value
+-                                  ? "bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 font-medium"
+-                                  : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+-                              }`}
+-                            >
+-                              <Icon size={13} />
+-                              {opt.label}
+-                            </button>
+-                          );
+-                        })}
+-                      </div>
+-                    </>
+-                  )}
+-                </div>
+-              );
+-            }
+- 
+-            // Line spacing picker
+-            if ("type" in btn && btn.type === "line-spacing-picker") {
+-              const currentLineHeight =
+-                editor?.getAttributes("paragraph").lineHeight ||
+-                editor?.getAttributes("heading").lineHeight ||
+-                null;
+-              return (
+-                <div key="line-spacing-picker" className="relative" ref={lineSpacingRef}>
+-                  <button
+-                    onClick={(e) => {
+-                      const rect = e.currentTarget.getBoundingClientRect();
+-                      setLineSpacingPos({
+-                        top: rect.bottom + 4,
+-                        left: rect.left,
+-                      });
+-                      setShowLineSpacing((s) => !s);
+-                      setShowHighlightPicker(false);
+-                      setShowTextColorPicker(false);
+-                    }}
+-                    className={`p-1.5 rounded transition-colors flex-shrink-0 flex items-center gap-0.5 ${
+-                      currentLineHeight
+-                        ? "text-blue-500 bg-blue-50 dark:bg-blue-900/20"
+-                        : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-800"
+-                    }`}
+-                    title="Line spacing — Adjust distance between lines"
+-                  >
+-                    <ALargeSmall size={14} />
+-                    <ChevronDown size={10} />
+-                  </button>
+-                  {showLineSpacing && (
+-                    <>
+-                      <div
+-                        className="fixed inset-0 left-[var(--shell-left)] z-40"
+-                        onClick={() => setShowLineSpacing(false)}
+-                      />
+-                      <div
+-                        className="fixed z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl p-2 w-[140px]"
+-                        style={{
+-                          top: lineSpacingPos.top,
+-                          left: lineSpacingPos.left,
+-                        }}
+-                      >
+-                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 px-2 pb-1.5">
+-                          Line spacing
+-                        </p>
+-                        {LINE_SPACING_OPTIONS.map((opt) => (
+-                          <button
+-                            key={opt.value}
+-                            onClick={() => {
+-                              editor
+-                                ?.chain()
+-                                .focus()
+-                                .setLineHeight(opt.value)
+-                                .run();
+-                              setShowLineSpacing(false);
+-                            }}
+-                            className={`w-full text-left px-3 py-1.5 text-xs rounded transition-colors ${
+-                              currentLineHeight === opt.value
+-                                ? "bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 font-medium"
+-                                : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+-                            }`}
+-                          >
+-                            {opt.label}
+-                          </button>
+-                        ))}
+-                        {currentLineHeight && (
+-                          <button
+-                            onClick={() => {
+-                              editor?.chain().focus().unsetLineHeight().run();
+-                              setShowLineSpacing(false);
+-                            }}
+-                            className="w-full mt-1.5 text-[11px] text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 py-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded border border-gray-200 dark:border-gray-600"
+-                          >
+-                            Reset to default
+-                          </button>
+-                        )}
+-                      </div>
+-                    </>
+-                  )}
+-                </div>
+-              );
+-            }
++            if (btn.type === "vertical-align-picker") return renderVerticalAlignPicker();
+ 
+-            // Regular button
+-            if (!("type" in btn)) {
+-              const Icon = btn.icon;
+-              let buttonStateClass: string;
+-              if (btn.isActive) {
+-                buttonStateClass = "text-blue-500 bg-blue-50 dark:bg-blue-900/20";
+-              } else if (btn.disabled) {
+-                buttonStateClass = "text-gray-300 dark:text-gray-600 cursor-not-allowed opacity-50";
+-              } else {
+-                buttonStateClass = "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-800";
+-              }
+-              return (
+-                <button
+-                  key={idx}
+-                  onClick={btn.action}
+-                  disabled={btn.disabled}
+-                  className={`p-1.5 rounded transition-colors flex-shrink-0 ${buttonStateClass}`}
+-                  title={btn.title}
+-                >
+-                  <Icon size={14} />
+-                </button>
+-              );
+-            }
++            // Line spacing picker
++            if (btn.type === "line-spacing-picker") return renderLineSpacingPicker();
+ 
+             return null;
+           })}
+diff --git a/src/app/dashboard/notes/NotesApp.tsx b/src/app/dashboard/notes/NotesApp.tsx
+index 947974e..ce5e8a8 100644
+--- a/src/app/dashboard/notes/NotesApp.tsx
++++ b/src/app/dashboard/notes/NotesApp.tsx
+@@ -50,6 +50,16 @@ function listUrl(view: SidebarView, category: string | null) {
+ 
+ const NOTE_PATH = /^\/dashboard\/notes\/([^/]+)$/;
+ 
++/** The server refused this change as invalid (e.g. too many images): retrying would fail
++ *  forever, so this returns the message to show. Returns null when a retry may succeed. */
++function rejectedChangeMessage(err: unknown): string | null {
++  const status = err instanceof NotesApiError ? err.status : 0;
++  if (status >= 400 && status < 500 && ![401, 408, 429].includes(status)) {
++    return err instanceof Error ? err.message : "Couldn't save this change.";
++  }
++  return null;
++}
++
+ interface NotesAppProps {
+   initialDocId?: string;
+ }
+@@ -265,9 +275,9 @@ export default function NotesApp({ initialDocId }: NotesAppProps = {}) {
+           console.error("Failed to save note:", err);
+           // The server refused this change as invalid (e.g. too many images): retrying would
+           // fail forever and hold up every later save of the note, so say why and drop it.
+-          const status = err instanceof NotesApiError ? err.status : 0;
+-          if (status >= 400 && status < 500 && ![401, 408, 429].includes(status)) {
+-            showToast(err instanceof Error ? err.message : "Couldn't save this change.", "error");
++          const rejectedMessage = rejectedChangeMessage(err);
++          if (rejectedMessage !== null) {
++            showToast(rejectedMessage, "error");
+             continue;
+           }
+           failed = true;
+diff --git a/src/app/dashboard/notes/extensions/ResizableImageComponent.tsx b/src/app/dashboard/notes/extensions/ResizableImageComponent.tsx
+index 98a1381..ea73cc3 100644
+--- a/src/app/dashboard/notes/extensions/ResizableImageComponent.tsx
++++ b/src/app/dashboard/notes/extensions/ResizableImageComponent.tsx
+@@ -6,6 +6,30 @@ import { AlignLeft, AlignCenter, AlignRight, Trash2, Loader2, Crop as CropIcon,
+ import ReactCrop, { Crop as CropType, PixelCrop } from "react-image-crop";
+ import "react-image-crop/dist/ReactCrop.css";
+ 
++type ImageAlignment = "left" | "center" | "right";
++
++/** Wrapper class and side margins for an image aligned left, center or right */
++function getAlignmentLayout(alignment: ImageAlignment) {
++  if (alignment === "center") {
++    return { alignmentClass: "block my-6 clear-both", marginLeft: "auto", marginRight: "auto" };
++  }
++  return {
++    alignmentClass:
++      alignment === "right"
++        ? "inline-block align-top float-right ml-4 mr-2 my-2 clear-none"
++        : "inline-block align-top float-left mr-4 ml-2 my-2 clear-none",
++    marginLeft: alignment === "right" ? "1rem" : "0.5rem",
++    marginRight: alignment === "left" ? "1rem" : "0.5rem",
++  };
++}
++
++/** Class of an alignment button in the image toolbar */
++function alignButtonClass(active: boolean) {
++  return `p-1.5 rounded text-gray-400 hover:text-white hover:bg-gray-800 transition-colors ${
++    active ? "text-blue-400 bg-gray-800" : ""
++  }`;
++}
++
+ export default function ResizableImageComponent({
+   node,
+   updateAttributes,
+@@ -114,21 +138,7 @@ export default function ResizableImageComponent({
+ 
+   const isCentered = alignment === "center";
+ 
+-  let alignmentClass: string;
+-  let marginLeft: string;
+-  let marginRight: string;
+-  if (isCentered) {
+-    alignmentClass = "block my-6 clear-both";
+-    marginLeft = "auto";
+-    marginRight = "auto";
+-  } else {
+-    alignmentClass =
+-      alignment === "right"
+-        ? "inline-block align-top float-right ml-4 mr-2 my-2 clear-none"
+-        : "inline-block align-top float-left mr-4 ml-2 my-2 clear-none";
+-    marginLeft = alignment === "right" ? "1rem" : "0.5rem";
+-    marginRight = alignment === "left" ? "1rem" : "0.5rem";
+-  }
++  const { alignmentClass, marginLeft, marginRight } = getAlignmentLayout(alignment);
+ 
+   return (
+     <NodeViewWrapper
+@@ -262,27 +272,21 @@ export default function ResizableImageComponent({
+               <>
+                 <button
+                   onClick={() => setAlignment("left")}
+-                  className={`p-1.5 rounded text-gray-400 hover:text-white hover:bg-gray-800 transition-colors ${
+-                    alignment === "left" ? "text-blue-400 bg-gray-800" : ""
+-                  }`}
++                  className={alignButtonClass(alignment === "left")}
+                   title="Align Left"
+                 >
+                   <AlignLeft size={14} />
+                 </button>
+                 <button
+                   onClick={() => setAlignment("center")}
+-                  className={`p-1.5 rounded text-gray-400 hover:text-white hover:bg-gray-800 transition-colors ${
+-                    alignment === "center" ? "text-blue-400 bg-gray-800" : ""
+-                  }`}
++                  className={alignButtonClass(alignment === "center")}
+                   title="Align Center"
+                 >
+                   <AlignCenter size={14} />
+                 </button>
+                 <button
+                   onClick={() => setAlignment("right")}
+-                  className={`p-1.5 rounded text-gray-400 hover:text-white hover:bg-gray-800 transition-colors ${
+-                    alignment === "right" ? "text-blue-400 bg-gray-800" : ""
+-                  }`}
++                  className={alignButtonClass(alignment === "right")}
+                   title="Align Right"
+                 >
+                   <AlignRight size={14} />
