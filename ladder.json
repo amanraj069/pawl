@@ -264,7 +264,7 @@
       ]
     },
     "typescript:S1854": {
-      "state": "probation",
+      "state": "enforced",
       "reviews": [
         {
           "fix": "typescript:S1854:fa33b3512707",
@@ -747,6 +747,21 @@
           105
         ],
         "promotionDecisionId": "promo_0f981755-f9fe-4d28-b4ee-a11d47bef015"
+      }
+    },
+    {
+      "rule": "typescript:S1854",
+      "from": "probation",
+      "to": "enforced",
+      "at": "2026-12-23T10:13:18.750Z",
+      "reason": "you merged activation PR #100",
+      "evidence": {
+        "fixes": [],
+        "receipts": [],
+        "prNumbers": [
+          100
+        ],
+        "promotionDecisionId": null
       }
     }
   ]
