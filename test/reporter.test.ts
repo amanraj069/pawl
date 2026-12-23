@@ -120,7 +120,7 @@ describe("what went wrong", () => {
 
   it("names a labelled trial by its day and label", () => {
     const md = buildReport(input({ window: trialWindow(new Date("2026-12-21T05:00:00.000Z"), 30, "b") })).markdown;
-    expect(md.split("\n")[0]).toMatch(/^\*\*Trial 2026-12-21 b: /);
+    expect(md.split("\n")[0]).toMatch(/^\*\*Day run 2026-12-21 b: /);
   });
 });
 
@@ -255,7 +255,7 @@ describe("buildReport", () => {
         ledger: [entry("run.failed"), entry("run.resumed"), entry("human.input")],
       }),
     );
-    expect(r.markdown.split("\n")[0]).toBe("**Trial 2026-12-19: no fix verified, no rule ready to switch on yet, 1 demoted, nothing needs you.**");
+    expect(r.markdown.split("\n")[0]).toBe("**Day run 2026-12-19: no fix verified, no rule ready to switch on yet, 1 demoted, nothing needs you.**");
     expect(r.markdown).toContain("Nothing to review tonight.");
     expect(r.markdown).toContain("3. Cost: **no verified fix**, $0.00 in total, cost unknown for 1 batch.");
     expect(r.markdown).toContain("* `typescript:S3358`: 1 of 2 accepted, 1 revert");

@@ -64,9 +64,9 @@ const NIGHT: HandoverFacts = {
 describe("handover helpers", () => {
   it("labels nights and trials, shortens rule keys, durations and long reasons", () => {
     expect(labelOf("2026-12-23", false)).toBe("Night 2026-12-23");
-    expect(labelOf("2026-12-22-trial-day", true)).toBe("Trial 2026-12-22 day");
-    expect(labelOf("2026-12-19-trial", true)).toBe("Trial 2026-12-19");
-    expect(labelOf("odd", true)).toBe("Trial odd");
+    expect(labelOf("2026-12-22-trial-day", true)).toBe("Day run 2026-12-22 day");
+    expect(labelOf("2026-12-19-trial", true)).toBe("Day run 2026-12-19");
+    expect(labelOf("odd", true)).toBe("Day run odd");
     expect(shortRule("typescript:S3358")).toBe("S3358");
     expect(shortDuration(375 * 60_000)).toBe("6h 15m");
     expect(shortDuration(45 * 60_000)).toBe("45m");
@@ -169,9 +169,9 @@ describe("what went wrong and what needs you", () => {
     const html = phoneText({ ...QUIET, refusals: [{ batch: "a", rule: "r", reason: "x < y & z" }] }, "https://example.test/1", true);
     expect(html.startsWith("<b>Pawl handover, Night 2026-12-23</b>\n\n<b>Done</b>\n")).toBe(true);
     expect(html).toContain("• a refused: x &lt; y &amp; z");
-    const day = { ...QUIET, trial: true, label: "Trial 2026-12-23 video" };
+    const day = { ...QUIET, trial: true, label: "Day run 2026-12-23 video" };
     expect(runName(day)).toBe("Day run 2026-12-23");
-    expect(runName({ ...day, label: "Trial" })).toBe("Day run");
+    expect(runName({ ...day, label: "Day run" })).toBe("Day run");
     expect(phoneText(day)).not.toMatch(/\b(trial|test|demo)\b/i);
   });
 
@@ -250,7 +250,7 @@ describe("factsFromNight", () => {
     } as unknown as NightView;
     expect(factsFromNight(night, new Set(["S1-03"]))).toEqual({
       name: "2026-12-22-trial-day",
-      label: "Trial 2026-12-22 day",
+      label: "Day run 2026-12-22 day",
       trial: true,
       fixes: 2,
       removed: 4,
@@ -283,6 +283,6 @@ describe("handoverView", () => {
     expect(view.shift).toBe("6h 15m unattended, 0 human inputs, 0 crashes, $3.22 in model cost");
     expect(view.phone.endsWith("Report\nhttps://example.test/r")).toBe(true);
     expect(view.voice).toContain("Good morning, this is Pawl");
-    expect(handoverView({ ...QUIET, trial: true }, "u", 1).greeting).toBe("Here is what the crew did in the trial run.");
+    expect(handoverView({ ...QUIET, trial: true }, "u", 1).greeting).toBe("Here is what the crew did in this day run.");
   });
 });

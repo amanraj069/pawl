@@ -431,7 +431,7 @@ describe("run-night", () => {
     expect(s.gh.issues).toHaveLength(1);
     expect(s.gh.issues[0]?.title).toBe("Pawl morning report 2026-12-19-trial: 3 fixes verified, 0 refused");
     const report = await readFile(join(night, "morning-report.md"), "utf8");
-    expect(report).toContain("Trial 2026-12-19: 15 violations of 1 rule fixed, pending your merge");
+    expect(report).toContain("Day run 2026-12-19: 15 violations of 1 rule fixed, pending your merge");
     expect(s.lines).toContain(`Morning report created: https://github.com/${REPO}/issues/901`);
     expect(s.lines.find((l) => l.startsWith("Pawl handover, Day run 2026-12-19"))?.split("\n\n")).toEqual([
       "Pawl handover, Day run 2026-12-19",
