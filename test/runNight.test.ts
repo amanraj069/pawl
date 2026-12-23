@@ -839,6 +839,29 @@ describe("rule activation", () => {
     expect((await readReceipts(off.night)).every((r) => r.observeTraceId === null)).toBe(true);
   });
 
+  it("goes on when a pull request cannot be opened, and opens it on the next pass", async () => {
+    let cleaned = 0;
+    const fake: { gh?: Setup["gh"] } = {};
+    const { s, night } = await trial(
+      {
+        // The batch is settled by the time its worktree is cleaned up. The next GitHub call is the PR step.
+        cleanup: () => {
+          cleaned += 1;
+          if (cleaned === 1 && fake.gh !== undefined) fake.gh.failNext = { status: 422, message: "Validation Failed" };
+          return Promise.resolve();
+        },
+      },
+      undefined,
+      (setupOfRun) => {
+        fake.gh = setupOfRun.gh;
+      },
+    );
+    expect(s.lines.some((l) => l.startsWith("A pull request was not opened and will be tried again"))).toBe(true);
+    expect(s.lines.some((l) => l.includes("is stale"))).toBe(false);
+    const receipts = await readReceipts(night);
+    expect(receipts.filter((r) => r.verdict === "accepted").every((r) => r.prNumber !== null)).toBe(true);
+  });
+
   it("does not prove a rule again when the same night is started again", async () => {
     const { seen, io, runs } = await trial();
     expect(seen).toHaveLength(1);
