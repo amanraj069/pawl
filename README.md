@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="https://www.youtube.com/watch?v=sDQ5FtTv0kM"><b>Watch the demo</b></a> ·
   <a href="https://amanraj069.github.io/pawl"><b>Live dashboard</b></a> ·
   <a href="https://sonarcloud.io/project/overview?id=amanraj069_pawl"><b>SonarQube Cloud</b></a> ·
   <a href="#judge-it-in-five-minutes">Judge it in five minutes</a> ·
@@ -33,11 +34,19 @@
   <a href="https://amanraj069.github.io/pawl"><img alt="The Pawl dashboard: the morning handover, the totals so far and the ratchet of rules" src="docs/dashboard.png" width="860"></a>
 </p>
 
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=sDQ5FtTv0kM"><b>Watch the demo video</b></a>, under three minutes: a night of the crew, the pull the plug test and the morning handover.
+</p>
+
 > **Honest by design.** Every fix is real work on a real backlog of a real app. Nothing is staged for the crew to fix. A number on code that is not merged yet is labelled pending. Every refusal, limit and failed night is in the morning report and in [`runs/`](runs), exactly as the crew wrote it.
 
 A pawl is the small catch in a ratchet that lets the wheel turn one way and never slip back. Each rule the crew clears stays cleared.
 
-**So far, as of 23 December 2026.** Across 8 runs on one real app the crew proved 47 fixes that clear 296 violations, and refused 17 batches it could not prove. 42 of those fixes are merged after review, 5 are still open and none was rejected. The model cost was $16.93 in total, about $0.36 a proven fix. Every number comes from [`runs/`](runs).
+**So far, as of 23 December 2026.** Across 9 runs on one real app the crew proved 50 fixes that clear 327 violations, and refused 20 batches it could not prove. 42 of those fixes are merged after review, 8 are still open and none was rejected. The first rule is now switched on for good: a person merged its activation PR, so CI fails any change that brings it back. The model cost was $18.30 in total, about $0.37 a proven fix. Every number comes from [`runs/`](runs).
+
+| 50 | 327 | 20 | 1 of 12 | $0.37 | 8h 41m |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| fixes proved | violations cleared | batches refused with a reason | rules enforced for good | model cost per proven fix | longest night with nobody touching it |
 
 ## Judge it in five minutes
 
@@ -48,6 +57,8 @@ Each claim has one place that proves it.
 | Six hours with nobody touching the crew | `npm run verify-log` reads the hash chained logs. The night of 2026-12-23 shows a longest unattended stretch of 8h 41m with 0 human input events. Its log is [`runs/2026-12-23/ledger.json`](runs/2026-12-23/ledger.json). |
 | It survives a pulled plug | [`plug-test.json`](plug-test.json) holds the last result, 20 clean runs out of 20. Run it yourself with `npm run plug-test`. The Night workflow also hands every night from one machine to a fresh one halfway through. |
 | Fixes are proven, not claimed | One receipt per batch in [`runs/2026-12-23/receipts`](runs/2026-12-23/receipts), each with the SonarQube analysis that counted the violations before and after. |
+| A rule is switched on for good | `typescript:S1854` is enforced in [`ladder.json`](ladder.json). The crew proved main was clear and opened the activation PR. A person merged it. The crew never merges its own work. |
+| It recovered from a real crash | In [the day run at noon on 2026-12-23](runs/2026-12-23-trial-noon/morning-report.md) the crew stopped with an error, was started again once, went on from its last saved step and said so under "What went wrong". |
 | The crew turns down its own work | [`S9383-01`](runs/2026-12-23/receipts/S9383-01.json) passed every other check, but its trajectory eval scored 0.75 against a threshold of 0.8 set before the night. The fix was refused and the rule lost a step on the trust ladder. |
 | It stops at its budget | In [the day run of 2026-12-22](runs/2026-12-22-trial-day/morning-report.md) one rule stopped at its $2.00 budget, because the next batch would have brought it to $2.09. |
 | The morning report is honest | [The report of 2026-12-23](https://github.com/amanraj069/pawl/issues/63) says what got done, what needs you first and what went wrong. |
@@ -92,7 +103,15 @@ Each of the five agents acts under its own Omega identity and may use only the t
 
 ## The morning handover
 
-You wake up to one message. It is the handover read aloud, with the same handover written under it. This is the one from the night of 2026-12-23. Report and Dashboard buttons sit under it.
+You wake up to one message. It is the handover read aloud, with the same handover written under it. This is the one from the night of 2026-12-23, as it arrived on Telegram. Report and Dashboard buttons sit under it.
+
+<p align="center">
+  <img alt="The morning handover on Telegram: a 43 second voice note, then Done, Needs you, Went wrong and Ladder, with Report and Dashboard buttons" src="docs/telegram.png" width="420">
+</p>
+
+**[Hear it and see it on the page of that night](https://amanraj069.github.io/pawl/night/2026-12-23/).** The page plays the voice note, shows the written handover and the message as the phone showed it, and lists every batch with its receipt.
+
+The same handover as text:
 
 ```text
 Pawl handover, Night 2026-12-23
@@ -121,12 +140,24 @@ S9383 demoted
 
 | What | Where |
 | --- | --- |
+| Demo video | https://www.youtube.com/watch?v=sDQ5FtTv0kM |
 | Dashboard with every night, receipt and log | https://amanraj069.github.io/pawl |
 | SonarQube Cloud project for this repo | https://sonarcloud.io/project/overview?id=amanraj069_pawl |
 | Morning reports | [The night of 2026-12-23](https://github.com/amanraj069/pawl/issues/63), and [every report](https://github.com/amanraj069/pawl/issues?q=is%3Aissue+%22Pawl+morning+report%22) |
 | Run logs, receipts and reports of every night | [`runs/`](runs) |
 | Night runs on GitHub Actions | [Night workflow](https://github.com/amanraj069/pawl/actions/workflows/night.yml) |
 | Trust state of every rule | [`ladder.json`](ladder.json) |
+
+### Screens
+
+Every screen is built from [`runs/`](runs), [`ladder.json`](ladder.json) and [`pawl.config.yaml`](pawl.config.yaml). Nothing on them is typed in by hand.
+
+| | |
+| --- | --- |
+| <a href="https://amanraj069.github.io/pawl/morning"><img alt="The Morning page: the handover card, the fixes waiting for a decision and the numbers of the run" src="docs/morning.png"></a><br>**Morning.** The handover, then one row per fix waiting for your decision. | <a href="https://amanraj069.github.io/pawl/night"><img alt="The Night page: a timeline of the run and one row per batch with its six checks, verdict and cost" src="docs/night.png"></a><br>**Night.** Every batch on a timeline, with its six checks, verdict and cost. |
+| <img alt="A receipt: the violation counts before and after, the SonarQube analysis, the Tirion session, the Omega run, the trace id and the cost" src="docs/receipt.png"><br>**Receipt.** The proof for one fix: counts before and after, the analysis, the Tirion session and the trace. | <a href="https://amanraj069.github.io/pawl/rules"><img alt="The Rules page: 12 rules on the trust ladder, 1 enforced, with the next step for each" src="docs/rules.png"></a><br>**Rules.** The trust ladder, and what each rule needs next. |
+| <a href="https://amanraj069.github.io/pawl/plug-test"><img alt="The Plug test page: 20 clean runs in a row, 100 kills with SIGKILL, and the pass table" src="docs/plug-test.png"></a><br>**Plug test.** Where the plug is pulled, and the pass table of the last run. | <a href="https://amanraj069.github.io/pawl/log"><img alt="The Log page: the hash chain of a run and the unattended stretch of every run" src="docs/log.png"></a><br>**Log.** The hash chain, and how long each run went with nobody touching it. |
+| <a href="https://amanraj069.github.io/pawl/settings"><img alt="The Safety file page: the tool firewall, the budgets and the eval thresholds" src="docs/safety.png"></a><br>**Safety file.** The tool firewall, the budgets and the quality bars, read only. | |
 
 ## The hard parts
 
