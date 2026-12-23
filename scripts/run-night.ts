@@ -614,20 +614,34 @@ async function step(ctx: Context, queue: BatchQueue, spend: SpendGuard): Promise
   ctx.io.out(`${job.batchId}: solving ${job.rule} in ${plural(job.files.length, "file")}`);
   // A batch on a slow machine can outlast one lease: Tirion, the full test suite and a fresh analysis.
   const stopRenewing = queue.keepAlive(lease.leaseId);
+  let accepted: boolean;
   try {
     const receipt = await runBatch(ctx, job, spend);
     stopRenewing();
     queue.complete(lease.leaseId, { verdict: receipt.verdict, reason: receipt.reason ?? "" });
     const why = receipt.reason === null ? "" : `, ${ctx.scrub(receipt.reason)}`;
     ctx.io.out(`${job.batchId}: ${receipt.verdict}${why}`);
-    if (receipt.verdict === "accepted") await prStep(ctx);
-    return { more: true };
+    accepted = receipt.verdict === "accepted";
   } catch (error) {
     stopRenewing();
     const message = ctx.scrub(error instanceof Error ? error.message : String(error));
     queue.fail(lease.leaseId, message, error instanceof SolverError || error instanceof VerifierError);
     ctx.io.out(`${job.batchId}: error, ${message}`);
     return { more: true };
+  }
+  if (accepted) await openPrs(ctx);
+  return { more: true };
+}
+
+/**
+ * Opens the PRs of proven fixes. The batch is already settled here, so a failure is not the batch's.
+ * It is logged, and the fix keeps its receipt without a PR number, so the next pass opens its PR.
+ */
+async function openPrs(ctx: Context): Promise<void> {
+  try {
+    await prStep(ctx);
+  } catch (error) {
+    await sideStepFailed(ctx, "open PRs", error, "A pull request was not opened and will be tried again");
   }
 }
 
