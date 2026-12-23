@@ -1,0 +1,35 @@
+{
+  "verdict": "no-change",
+  "reason": "Tirion finished without changing any file",
+  "rule": "typescript:S7773",
+  "batchId": "S7773-02",
+  "idempotencyKey": "typescript:S7773:1d3d4f1ef757",
+  "runId": "night-2026-12-23T05-06-11-879Z",
+  "tirionSessionId": "sess_de8513ee2b38a2ea",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-haiku-5-5",
+  "costUsd": 0.083562,
+  "subscriptionCoveredUsd": 0.083562,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [],
+    "added": 0,
+    "removed": 0,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S7773-02-e0bfe661",
+    "branch": "pawl/night-2026-12-23T05-06-11-879Z/S7773-02-e0bfe661",
+    "baseSha": "05a26776713112d8ec801ab623d196b9e2ec244e",
+    "kept": true
+  },
+  "finalText": "No changes made. None of the three files has a violation of typescript:S7773 left.\n\nI searched all three files for bare global `parseInt`, `parseFloat`, `isNaN`, `isFinite`, `NaN` and `Infinity` with a word-bounded pattern that excludes a preceding `.`. It found no matches.\n\n- `src/app/dashboard/quizzes/practice/generate/page.tsx: no change; line 110 already uses Number.parseInt.`\n- `src/components/ActivityGraph.tsx: no change; lines 47-48 already use Number.NaN and Number.isNaN.`\n- `src/components/goals/AddGoalForm.tsx: no change; the parseInt calls at lines 459-577 already use Number.parseInt.`\n\nThe git log shows two earlier commits (#104 and #105) with the same S7773 title, which likely fixed these already. I did not run tsc or the linter, since there was no edit to check."
+}

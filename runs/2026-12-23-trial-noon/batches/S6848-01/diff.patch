@@ -1,0 +1,60 @@
+diff --git a/src/app/dashboard/academia/[semesterId]/page.tsx b/src/app/dashboard/academia/[semesterId]/page.tsx
+index caa781c..2b86503 100644
+--- a/src/app/dashboard/academia/[semesterId]/page.tsx
++++ b/src/app/dashboard/academia/[semesterId]/page.tsx
+@@ -376,8 +376,18 @@ Assignment: 8/10
+         /* View Mode */
+         <>
+           <div
+-            className="flex items-start justify-between cursor-pointer"
++            role="button"
++            tabIndex={0}
++            aria-expanded={expandedCourses.has(course.courseId)}
++            className="flex items-start justify-between cursor-pointer press-none"
+             onClick={() => toggleCourseExpand(course.courseId)}
++            onKeyDown={(e) => {
++              if (e.target !== e.currentTarget) return;
++              if (e.key === "Enter" || e.key === " ") {
++                e.preventDefault();
++                toggleCourseExpand(course.courseId);
++              }
++            }}
+           >
+             <div className="flex-1 min-w-0">
+               <div className="flex items-center gap-3 mb-3">
+diff --git a/src/app/dashboard/academia/page.tsx b/src/app/dashboard/academia/page.tsx
+index aca0a47..4fe8d04 100644
+--- a/src/app/dashboard/academia/page.tsx
++++ b/src/app/dashboard/academia/page.tsx
+@@ -520,8 +520,18 @@ export default function AcademiaPage() {
+                             }
+                             handleNavigate(`/dashboard/academia/${semester.semesterId}`);
+                           }}
++                          onKeyDown={(e) => {
++                            if (e.target !== e.currentTarget) return;
++                            if (e.key === "Enter" || e.key === " ") {
++                              e.preventDefault();
++                              if (draggedSemesterId) return;
++                              handleNavigate(`/dashboard/academia/${semester.semesterId}`);
++                            }
++                          }}
+                           onMouseEnter={() => router.prefetch(`/dashboard/academia/${semester.semesterId}`)}
+-                          className="flex flex-col h-full cursor-pointer"
++                          role="button"
++                          tabIndex={0}
++                          className="flex flex-col h-full cursor-pointer press-none"
+                         >
+                           {navigatingTo === `/dashboard/academia/${semester.semesterId}` && (
+                             <div className="absolute inset-0 bg-white/50 dark:bg-surface/50 backdrop-blur-[1px] flex items-center justify-center rounded-xl z-30 transition-all">
+diff --git a/src/app/dashboard/notes/components/TableToolbar.tsx b/src/app/dashboard/notes/components/TableToolbar.tsx
+index 2034e48..6d2b4ba 100644
+--- a/src/app/dashboard/notes/components/TableToolbar.tsx
++++ b/src/app/dashboard/notes/components/TableToolbar.tsx
+@@ -81,6 +81,7 @@ export const TableMenu: React.FC<TableMenuProps> = ({ editor, anchor, onClose })
+   return (
+     <>
+       <div
++        role="presentation"
+         className="fixed inset-0 left-[var(--shell-left)] z-40"
+         onMouseDown={(e) => {
+           e.preventDefault();

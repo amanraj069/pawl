@@ -1,0 +1,35 @@
+{
+  "verdict": "no-change",
+  "reason": "Tirion finished without changing any file",
+  "rule": "typescript:S7773",
+  "batchId": "S7773-01",
+  "idempotencyKey": "typescript:S7773:87d71465e57a",
+  "runId": "night-2026-12-23T05-06-11-879Z",
+  "tirionSessionId": "sess_547efeb01de67f25",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.174693,
+  "subscriptionCoveredUsd": 0.174693,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [],
+    "added": 0,
+    "removed": 0,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S7773-01-0349be2c",
+    "branch": "pawl/night-2026-12-23T05-06-11-879Z/S7773-01-0349be2c",
+    "baseSha": "05a26776713112d8ec801ab623d196b9e2ec244e",
+    "kept": true
+  },
+  "finalText": "I made no changes, because there was nothing left to fix. A search of all three files for `parseInt`, `parseFloat`, `isNaN`, `isFinite`, `NaN` and `Infinity` found no global uses. Every match already uses the `Number.` form, and the worktree has no uncommitted changes. The latest commit on this branch, `05a2677` (\"Fix typescript:S7773 in 3 files…\", #105), looks like the one that already fixed them. I didn't run the type check or Vortex Verify, since there was no diff to check.\n\n- src/app/dashboard/notes/extensions/CodeBlockComponent.tsx: no change; line 92 already uses `Number.parseInt`.\n- src/app/dashboard/notes/NoteEditor.tsx: no change; line 1179 already uses `Number.parseInt`.\n- src/app/dashboard/quizzes/create/page.tsx: no change; lines 88, 139 and 140 already use `Number.parseInt`."
+}
