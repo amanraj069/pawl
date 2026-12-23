@@ -45,7 +45,7 @@ describe("voiceFromEnv", () => {
   it("is off until a voice model is set, and finds the programs on the path by default", () => {
     expect(voiceFromEnv({})).toBeNull();
     expect(voiceFromEnv({ PIPER_VOICE: " " })).toBeNull();
-    expect(voiceFromEnv({ PIPER_VOICE: " /v/alba.onnx " })).toEqual({ piper: "piper", model: "/v/alba.onnx", ffmpeg: "ffmpeg" });
+    expect(voiceFromEnv({ PIPER_VOICE: " /v/joe.onnx " })).toEqual({ piper: "piper", model: "/v/joe.onnx", ffmpeg: "ffmpeg" });
     expect(voiceFromEnv({ PIPER_VOICE: "a.onnx", PIPER_BIN: "/venv/bin/piper", FFMPEG_BIN: "/usr/bin/ffmpeg" })).toEqual({ piper: "/venv/bin/piper", model: "a.onnx", ffmpeg: "/usr/bin/ffmpeg" });
   });
 });
@@ -54,11 +54,11 @@ describe("makeVoiceNote", () => {
   it("reads the script to Piper, encodes MP3 with ffmpeg and cleans up after itself", async () => {
     const tools = fakeTools();
     const out = join(tmpdir(), `pawl-test-${String(Date.now())}.ogg`);
-    const size = await makeVoiceNote("Good morning.", out, { piper: "piper", model: "alba.onnx", ffmpeg: "ffmpeg", run: tools.run });
+    const size = await makeVoiceNote("Good morning.", out, { piper: "piper", model: "joe.onnx", ffmpeg: "ffmpeg", run: tools.run });
     expect(size).toBe("OggS voice".length);
     const [piper, ffmpeg] = tools.calls;
     expect(piper?.input).toBe("Good morning.");
-    expect(piper?.args.slice(0, 2)).toEqual(["--model", "alba.onnx"]);
+    expect(piper?.args.slice(0, 2)).toEqual(["--model", "joe.onnx"]);
     expect(ffmpeg?.args).toContain("libmp3lame");
     expect(ffmpeg?.args.at(-1)).toBe(out);
     expect(existsSync(workDir(tools.calls))).toBe(false);

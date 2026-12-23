@@ -200,7 +200,7 @@ describe("the voice note", () => {
     expect(script).not.toMatch(/\b(trial|test|demo)\b/i);
     expect(script).toContain("I crashed 2 times and picked up from my own notes.");
     expect(script).toContain("I could not prove a single fix, so I opened no pull requests.");
-    expect(script).toContain("I turned down 1 batch I could not prove, because they reached outside their own files.");
+    expect(script).toContain("I turned down 1 batch I could not prove, because the fix reached outside its own files.");
     expect(script).toContain("Rule S 1 and S 2 drops back to demoted, because one of its fixes failed a check.");
     expect(script).toContain("The big one: rule S 4 6 2 4 has no violations left on main. Merge pull request 9 and it is enforced for good.");
     expect(script).toContain("One other thing went wrong");
@@ -211,9 +211,10 @@ describe("the voice note", () => {
   });
 
   it("puts each kind of refusal in words a person would say", () => {
-    expect(spokenReason("trajectory: score 0.75 is below 0.8")).toBe("its work scored below the quality bar set before the night");
-    expect(spokenReason("Tirion stopped at the 900 s time limit")).toBe("they ran out of time");
-    expect(spokenReason("Playwright wrote no report within 18 minutes")).toBe("they ran out of time");
+    expect(spokenReason("trajectory: score 0.75 is below 0.8")).toBe("the work scored below the quality bar set before the night");
+    expect(spokenReason("Tirion stopped at the 900 s time limit")).toBe("time ran out");
+    expect(spokenReason("Tirion finished without changing any file")).toBe("Tirion found nothing it could safely change");
+    expect(spokenReason("Playwright wrote no report within 18 minutes")).toBe("time ran out");
     expect(spokenReason("Tirion asked for a permission and fail on ask refused it")).toBe("Tirion asked for a permission nobody can give at night");
     expect(spokenReason("build: typecheck failed")).toBe("the type check kept failing");
     expect(spokenReason("Limit hit. Budget: rule budget spent")).toBe("the budget ran out");
@@ -221,7 +222,7 @@ describe("the voice note", () => {
     expect(spokenReason("sonarqube: 2 violations left")).toBe("SonarQube did not confirm the fix");
     expect(spokenReason("The model provider was unreachable")).toBe("the model could not be reached");
     expect(spokenReason("Tirion failed: incomplete")).toBe("Tirion stopped before it could finish the job");
-    expect(spokenReason("anti-gaming: a suppression comment")).toBe("they did not pass every check");
+    expect(spokenReason("anti-gaming: a suppression comment")).toBe("a check did not pass");
   });
 });
 
