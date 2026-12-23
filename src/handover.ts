@@ -224,17 +224,18 @@ function spokenMoney(usd: number): string {
 /** A refusal reason as a person would say it, without the command lines and error codes. */
 export function spokenReason(reason: string): string {
   const r = reason.toLowerCase();
-  if (r.includes("trajectory")) return "its work scored below the quality bar set before the night";
-  if (r.includes("time limit") || /within \d+ minutes/.test(r)) return "they ran out of time";
+  if (r.includes("trajectory")) return "the work scored below the quality bar set before the night";
+  if (r.includes("without changing any file") || r.includes("no change")) return "Tirion found nothing it could safely change";
+  if (r.includes("time limit") || /within \d+ minutes/.test(r)) return "time ran out";
   if (r.includes("permission")) return "Tirion asked for a permission nobody can give at night";
   if (r.includes("incomplete")) return "Tirion stopped before it could finish the job";
   if (r.includes("tsc") || r.includes("type check") || r.includes("typecheck")) return "the type check kept failing";
-  if (r.includes("outside") || r.includes("scope")) return "they reached outside their own files";
+  if (r.includes("outside") || r.includes("scope")) return "the fix reached outside its own files";
   if (r.includes("budget")) return "the budget ran out";
   if (r.includes("test")) return "tests failed";
   if (r.includes("sonar") || r.includes("violation")) return "SonarQube did not confirm the fix";
   if (r.includes("provider") || r.includes("unreachable")) return "the model could not be reached";
-  return "they did not pass every check";
+  return "a check did not pass";
 }
 
 /**

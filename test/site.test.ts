@@ -287,7 +287,7 @@ describe("site-data script", () => {
 });
 
 describe("morning-voice script", () => {
-  const ENV = { REPORT_REPO: REPO, PIPER_VOICE: "alba.onnx", TELEGRAM_BOT_TOKEN: "1:token", TELEGRAM_CHAT_ID: "42" };
+  const ENV = { REPORT_REPO: REPO, PIPER_VOICE: "joe.onnx", TELEGRAM_BOT_TOKEN: "1:token", TELEGRAM_CHAT_ID: "42" };
   const fakeRun = async (file: string, args: readonly string[]): Promise<void> => {
     if (file === "ffmpeg") await writeFile(args.at(-1) ?? "", "ID3");
   };
@@ -352,7 +352,7 @@ describe("morning-voice script", () => {
     const night1 = io(ENV, "2026-12-19T20:00:00.000Z", services(ok));
     expect(await morningVoice(["--root", root, "--out", out, "--send"], night1.io)).toBe(0);
     expect(night1.lines.at(-1)).toContain("still the night window");
-    const off = io({ REPORT_REPO: REPO, PIPER_VOICE: "alba.onnx" });
+    const off = io({ REPORT_REPO: REPO, PIPER_VOICE: "joe.onnx" });
     expect(await morningVoice(["--root", root, "--out", out, "--send"], off.io)).toBe(0);
     expect(off.lines.at(-1)).toBe("Telegram is not set up, so the handover was not sent.");
     const failed = io(ENV, "2026-12-20T04:00:00.000Z", services(() => Response.json({ ok: false, description: "Forbidden" }, { status: 403 })));

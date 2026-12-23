@@ -11,6 +11,8 @@
 <p align="center">
   <a href="https://amanraj069.github.io/pawl"><b>Live dashboard</b></a> ·
   <a href="https://sonarcloud.io/project/overview?id=amanraj069_pawl"><b>SonarQube Cloud</b></a> ·
+  <a href="#judge-it-in-five-minutes">Judge it in five minutes</a> ·
+  <a href="#the-morning-handover">Morning handover</a> ·
   <a href="#how-a-night-runs">How a night runs</a> ·
   <a href="#the-hard-parts">The hard parts</a> ·
   <a href="#the-pull-the-plug-test">Pull the plug</a> ·
@@ -30,6 +32,22 @@
 > **Honest by design.** Every fix is real work on a real backlog of a real app. Nothing is staged for the crew to fix. A number on code that is not merged yet is labelled pending. Every refusal, limit and failed night is in the morning report and in [`runs/`](runs), exactly as the crew wrote it.
 
 A pawl is the small catch in a ratchet that lets the wheel turn one way and never slip back. Each rule the crew clears stays cleared.
+
+**So far, as of 23 December 2026.** Across 8 runs on one real app the crew proved 47 fixes that clear 296 violations, and refused 17 batches it could not prove. 42 of those fixes are merged after review, 5 are still open and none was rejected. The model cost was $16.93 in total, about $0.36 a proven fix. Every number comes from [`runs/`](runs).
+
+## Judge it in five minutes
+
+Each claim has one place that proves it.
+
+| Claim | Proof |
+| --- | --- |
+| Six hours with nobody touching the crew | `npm run verify-log` reads the hash chained logs. The night of 2026-12-23 shows a longest unattended stretch of 8h 41m with 0 human input events. Its log is [`runs/2026-12-23/ledger.json`](runs/2026-12-23/ledger.json). |
+| It survives a pulled plug | [`plug-test.json`](plug-test.json) holds the last result, 20 clean runs out of 20. Run it yourself with `npm run plug-test`. The Night workflow also hands every night from one machine to a fresh one halfway through. |
+| Fixes are proven, not claimed | One receipt per batch in [`runs/2026-12-23/receipts`](runs/2026-12-23/receipts), each with the SonarQube analysis that counted the violations before and after. |
+| The crew turns down its own work | [`S9383-01`](runs/2026-12-23/receipts/S9383-01.json) passed every other check, but its trajectory eval scored 0.75 against a threshold of 0.8 set before the night. The fix was refused and the rule lost a step on the trust ladder. |
+| It stops at its budget | In [the day run of 2026-12-22](runs/2026-12-22-trial-day/morning-report.md) one rule stopped at its $2.00 budget, because the next batch would have brought it to $2.09. |
+| The morning report is honest | [The report of 2026-12-23](https://github.com/amanraj069/pawl/issues/63) says what got done, what needs you first and what went wrong. |
+| This repo holds its own quality gate | [SonarQube Cloud](https://sonarcloud.io/project/overview?id=amanraj069_pawl) gates every push to main. |
 
 ## The problem
 
@@ -58,7 +76,7 @@ flowchart TD
 | **Planner** | Reads the open issues from SonarQube, ranks the candidate rules in [`sonar/candidates.yaml`](sonar/candidates.yaml) and cuts the work into batches of a few files. Rules a night can finish go first. |
 | **Solver** | Runs Tirion headless on one batch, in its own git worktree, under Omega's subagent supervisor. Tirion gets the task, the file list and the skill in [`skills/pawl-fix/SKILL.md`](skills/pawl-fix/SKILL.md). It gets no tokens. |
 | **Verifier** | Trusts nothing Tirion says. Sends a fresh SonarQube analysis of the changed code, runs the app's type check and tests, checks the quality gate and looks for gaming. Scores the run against thresholds written down in [`pawl.config.yaml`](pawl.config.yaml). |
-| **Reporter** | Writes a receipt for every batch, opens a draft pull request for each proven fix, then posts the morning report and a five line summary to your phone once the quiet hours end. |
+| **Reporter** | Writes a receipt for every batch, opens a draft pull request for each proven fix, then posts the morning report and sends the morning handover to your phone once the quiet hours end. |
 | **Keeper** | Proves a rule has no violations left on main, opens the activation PR and keeps the enforced rule profile in step with what you merged. |
 | **You** | Tick a box in the report, or merge or close the draft PR. Only your merge switches a rule on. |
 
@@ -68,13 +86,46 @@ Each of the five agents acts under its own Omega identity and may use only the t
 
 **The trust ladder.** Each decision you make is recorded as an accept or a reject for the rule in [`ladder.json`](ladder.json). Rules earn trust from accepted fixes and lose it from rejected ones. A rule with no violations left on main gets an activation PR that enforces it in CI.
 
+## The morning handover
+
+You wake up to one message. It is the handover read aloud, with the same handover written under it. This is the one from the night of 2026-12-23, exactly as the crew wrote it.
+
+```text
+Pawl handover, Night 2026-12-23
+
+Done
+9 fixes proved, clearing 55 violations of 4 rules, pending your merge.
+
+Needs you
+Merge target app PR #100 to switch S1854 on for good. Then review 9 fixes, about 15 minutes.
+
+Went wrong
+• S9383-01 refused: trajectory: score 0.75 is below 0.8
+
+Ladder
+S9383 demoted
+
+Shift
+7h 0m unattended, 0 crashes, $2.06
+
+Report
+https://github.com/amanraj069/pawl/issues/63
+```
+
+- **One handover, three places.** The report issue, the phone message and the card on the [dashboard](https://amanraj069.github.io/pawl) are built from the same facts in `src/handover.ts`, so they can never disagree.
+- **What needs you comes first.** A rule that is ready to switch on leads, then the fixes to review with the minutes they take.
+- **What went wrong is never hidden.** Refusals are grouped by reason, and limits, failed steps and restarts are listed in plain words. A quiet night says "Nothing".
+- **A voice note.** The crew reads the handover aloud in about 40 seconds, so you can hear it before you open a laptop. The speech is made on the runner by [Piper](https://github.com/OHF-Voice/piper1-gpl), an open source engine, with the Joe voice (CC0). No cloud speech service hears your report. The dashboard plays the same recording and shows its transcript.
+- **Morning only.** The firewall denies the phone tool during the quiet hours, so nothing can wake you. If the audio cannot be made, the written handover goes out on its own.
+- **Ready to paste.** The dashboard card has a copy button for Slack or Discord.
+
 ## See it
 
 | What | Where |
 | --- | --- |
 | Dashboard with every night, receipt and log | https://amanraj069.github.io/pawl |
 | SonarQube Cloud project for this repo | https://sonarcloud.io/project/overview?id=amanraj069_pawl |
-| Morning reports | [issues in this repo](https://github.com/amanraj069/pawl/issues?q=is%3Aissue+%22Pawl+morning+report%22) |
+| Morning reports | [The night of 2026-12-23](https://github.com/amanraj069/pawl/issues/63), and [every report](https://github.com/amanraj069/pawl/issues?q=is%3Aissue+%22Pawl+morning+report%22) |
 | Run logs, receipts and reports of every night | [`runs/`](runs) |
 | Night runs on GitHub Actions | [Night workflow](https://github.com/amanraj069/pawl/actions/workflows/night.yml) |
 | Trust state of every rule | [`ladder.json`](ladder.json) |
@@ -117,7 +168,7 @@ There are no invented issues, commits or gates. The app the crew works on is a p
 | **Audit log** | The hash chained run log in each night folder. |
 | **Verified task tree** | The verifier's checks run as a tree that must certify before a fix counts. |
 | **Promotion rules** | Decide when a rule moves up or down the trust ladder. |
-| **Gateway** | Sends the phone summary through Telegram. |
+| **Gateway** | Sends the written handover through Telegram. |
 
 Traces go to Future AGI Observe when `FI_API_KEY` and `FI_SECRET_KEY` are both set. Without them Pawl logs one line saying tracing is off and carries on.
 
@@ -131,6 +182,8 @@ Traces go to Future AGI Observe when `FI_API_KEY` and `FI_SECRET_KEY` are both s
 | **A fresh analysis per batch** | The proof that a fix removed the violations it claims, with nothing new added. |
 
 The agent's work is never accepted on its own word. A fix counts only when SonarQube says so.
+
+Vortex is optional and was off for the recorded runs, because it needs a paid SonarQube plan and every service Pawl uses stays on a free tier. With Vortex off, the fresh SonarQube analysis of each batch does the checking, and each pull request says so. Set `VORTEX_TOKEN` to turn it on.
 
 ## Safety
 

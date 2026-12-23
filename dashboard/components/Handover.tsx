@@ -55,7 +55,7 @@ function Voice({ src, transcript }: { readonly src: string; readonly transcript:
         <summary>Transcript</summary>
         <p>{transcript}</p>
       </details>
-      <span className="label quiet">Read aloud on the runner by Piper with the Alba voice, CC BY 4.0</span>
+      <span className="label quiet">Read aloud on the runner by Piper with the Joe voice, CC0</span>
     </div>
   );
 }
