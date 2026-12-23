@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S3358",
+  "batchId": "S3358-02",
+  "idempotencyKey": "typescript:S3358:b40c358c2620",
+  "runId": "night-2026-12-22T16-48-12-757Z",
+  "tirionSessionId": "sess_03dfa96a9aff27ea",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.30307,
+  "subscriptionCoveredUsd": 0.30307,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/notes/NoteEditor.tsx",
+      "src/app/dashboard/notes/NotesApp.tsx",
+      "src/app/dashboard/notes/extensions/ResizableImageComponent.tsx"
+    ],
+    "added": 33,
+    "removed": 21,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S3358-02-16c9dbb3",
+    "branch": "pawl/night-2026-12-22T16-48-12-757Z/S3358-02-16c9dbb3",
+    "baseSha": "0cdbf3dae263373ddeb26983e294f5d00938246d",
+    "kept": true
+  },
+  "finalText": "I fixed all 9 nested ternaries across the three files. Type check (`npx --no-install tsc --noEmit`) and ESLint on the changed files both pass. Vortex Guide and Vortex Verify are not available in this session, so neither was run.\n\nOne small difference in the two JSX fixes: the alternatives now sit in separate child slots, so switching from one to another remounts the element instead of updating it. What appears on screen is the same; the ternary version would only have updated in place when two branches rendered the same tag.\n\n- `src/app/dashboard/notes/NoteEditor.tsx`: split the status ternary (`saveProblem ? … : offline ? … : …`) into three `&&` blocks guarded by `saveProblem`, `!saveProblem && offline` and `!saveProblem && !offline && (saving || live.unsaved)`, so no ternary is nested.\n- `src/app/dashboard/notes/NotesApp.tsx`: moved the note-delete `detail` into an `if/else if` that sets a `detail` variable, with the person/people choice as its own `sharedWith` constant (lines 550, 551). Pulled the \"note stays\"/\"notes stay\" choice out into a `staying` constant (line 670). Rewrote `backLabel` as an `if/else` chain, with the category name as its own `categoryLabel` constant (lines 836–841).\n- `src/app/dashboard/notes/extensions/ResizableImageComponent.tsx`: split `isCropping ? … : elsewhere ? … : <img>` into three `&&` blocks guarded by `isCropping`, `!isCropping && elsewhere` and `!isCropping && !elsewhere`, so no ternary is nested."
+}

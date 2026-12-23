@@ -271,7 +271,7 @@
       "reviews": []
     },
     "typescript:S9383": {
-      "state": "promoted",
+      "state": "demoted",
       "reviews": [
         {
           "fix": "typescript:S9383:34b0eaa00562",
@@ -589,6 +589,21 @@
           86
         ],
         "promotionDecisionId": "promo_848c4201-7bed-4d1f-ab45-0b9eb8fdaca5"
+      }
+    },
+    {
+      "rule": "typescript:S9383",
+      "from": "promoted",
+      "to": "demoted",
+      "at": "2026-12-22T21:18:15.432Z",
+      "reason": "a check failed on a promoted rule: trajectory: score 0.75 is below 0.8",
+      "evidence": {
+        "fixes": [],
+        "receipts": [
+          "runs/2026-12-23/receipts/S9383-01.json"
+        ],
+        "prNumbers": [],
+        "promotionDecisionId": null
       }
     }
   ]

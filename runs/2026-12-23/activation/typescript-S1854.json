@@ -1,0 +1,43 @@
+{
+  "rule": "typescript:S1854",
+  "eslintRule": "sonarjs/no-dead-store",
+  "idempotencyKey": "typescript:S1854:activate",
+  "baseSha": "0cdbf3dae263373ddeb26983e294f5d00938246d",
+  "ready": true,
+  "reason": null,
+  "tests": {
+    "run": 278,
+    "passed": 277
+  },
+  "files": [
+    "eslint.config.mjs",
+    "package-lock.json",
+    "package.json"
+  ],
+  "createdAt": "2026-12-22T17:42:40.987Z",
+  "violationsOnMain": 0,
+  "sonarTaskId": "9d62fd5e-1171-4ed1-ace4-2b04461c2541",
+  "checks": [
+    {
+      "name": "sonarqube",
+      "status": "passed",
+      "evidence": "fresh analysis 9d62fd5e-1171-4ed1-ace4-2b04461c2541 of main finds no open typescript:S1854 violation"
+    },
+    {
+      "name": "eslint",
+      "status": "passed",
+      "evidence": "ESLint passes on main with sonarjs/no-dead-store as an error"
+    },
+    {
+      "name": "ratchet",
+      "status": "passed",
+      "evidence": "reverting merged fix 36e52db in a throwaway worktree makes ESLint fail on sonarjs/no-dead-store"
+    },
+    {
+      "name": "full suite",
+      "status": "passed",
+      "evidence": "277 of 278 tests passed on main, 5 flaky. The 1 that fail also fail with all 1 merged fix for this rule reverted, so none of them is caused by Pawl: help-tour.spec.ts › welcome tour › leaving for the first steps doesn't use up the login bonus"
+    }
+  ],
+  "prNumber": 100
+}
