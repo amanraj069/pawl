@@ -113,7 +113,7 @@ S9383 demoted
 - **One handover, three places.** The report issue, the phone message and the card on the [dashboard](https://amanraj069.github.io/pawl) are built from the same facts in `src/handover.ts`, so they can never disagree.
 - **What needs you comes first.** A rule that is ready to switch on leads, then the fixes to review with the minutes they take.
 - **What went wrong is never hidden.** Refusals are grouped by reason, and limits, failed steps and restarts are listed in plain words. A quiet night says "Nothing".
-- **A voice note.** The message is a voice message. The crew reads the handover aloud in about 40 seconds, so you can hear it before you open a laptop. The speech is made on the runner by [Piper](https://github.com/OHF-Voice/piper1-gpl), an open source engine, with the Joe voice (CC0). No cloud speech service hears your report. The dashboard plays the same recording and shows its transcript.
+- **A voice note.** The crew reads the handover aloud in about 40 seconds, so you can hear it before you open a laptop. The speech is made on the runner by [Piper](https://github.com/OHF-Voice/piper1-gpl), an open source engine, with the Joe voice (CC0). No cloud speech service hears your report. The dashboard plays the same recording and shows its transcript.
 - **Morning only.** The firewall denies the phone tool during the quiet hours, so nothing can wake you. If the audio cannot be made, the written handover goes out on its own.
 - **Ready to paste.** The dashboard card has a copy button for Slack or Discord.
 
