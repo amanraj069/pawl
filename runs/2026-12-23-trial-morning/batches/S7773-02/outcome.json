@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S7773",
+  "batchId": "S7773-02",
+  "idempotencyKey": "typescript:S7773:1d3d4f1ef757",
+  "runId": "night-2026-12-23T02-58-37-751Z",
+  "tirionSessionId": "sess_3414b862a570360c",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.097249,
+  "subscriptionCoveredUsd": 0.097249,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/quizzes/practice/generate/page.tsx",
+      "src/components/ActivityGraph.tsx",
+      "src/components/goals/AddGoalForm.tsx"
+    ],
+    "added": 9,
+    "removed": 9,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S7773-02-85868e78",
+    "branch": "pawl/night-2026-12-23T02-58-37-751Z/S7773-02-85868e78",
+    "baseSha": "1accc5854b16945395fb843a0b0a01826da3e116",
+    "kept": true
+  },
+  "finalText": "I replaced every global `parseInt` and `NaN` in the three files with its `Number.` version, 9 changes in all. The type check (`npx --no-install tsc --noEmit`) passed. I couldn't follow two steps of the task: Vortex Guide and Vortex Verify aren't among my tools, so I neither read the rule there nor ran Vortex Verify on the change. Behaviour is unchanged because `Number.parseInt` and `Number.NaN` are the same as the globals.\n\nsrc/app/dashboard/quizzes/practice/generate/page.tsx: changed `parseInt(urlNumQuestions, 10)` to `Number.parseInt(urlNumQuestions, 10)` so it uses the Number static method instead of the global one.\nsrc/components/ActivityGraph.tsx: changed the global `NaN` to `Number.NaN` so it uses the Number static property instead of the global one.\nsrc/components/goals/AddGoalForm.tsx: changed all 7 `parseInt(e.target.value)` calls to `Number.parseInt(e.target.value)` so they use the Number static method instead of the global one."
+}

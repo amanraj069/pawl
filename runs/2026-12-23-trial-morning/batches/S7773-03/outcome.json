@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S7773",
+  "batchId": "S7773-03",
+  "idempotencyKey": "typescript:S7773:31fd4e781641",
+  "runId": "night-2026-12-23T02-58-37-751Z",
+  "tirionSessionId": "sess_3749dca277f9abe7",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.094619,
+  "subscriptionCoveredUsd": 0.094619,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/components/ScrollRestoration.tsx",
+      "src/components/goals/StudyPlannerModal.tsx",
+      "src/services/dailyTasksService.ts"
+    ],
+    "added": 3,
+    "removed": 3,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S7773-03-dbbbd879",
+    "branch": "pawl/night-2026-12-23T02-58-37-751Z/S7773-03-dbbbd879",
+    "baseSha": "1accc5854b16945395fb843a0b0a01826da3e116",
+    "kept": true
+  },
+  "finalText": "I fixed all three violations by replacing global `parseInt` with `Number.parseInt`. Both refer to the same function, so behaviour doesn't change. I ran `npx --no-install tsc --noEmit` offline and it reported no type errors in the three changed files; I only looked at its output for those files. Vortex Guide and Vortex Verify weren't available in this session, so I couldn't read the rule's guidelines or run Verify on the change.\n\nsrc/components/goals/StudyPlannerModal.tsx: changed `parseInt(spHoursPerDay, 10)` to `Number.parseInt(spHoursPerDay, 10)` on line 243, so it uses the Number static method instead of the global.\nsrc/components/ScrollRestoration.tsx: changed `parseInt(savedPos, 10)` to `Number.parseInt(savedPos, 10)` on line 30, so it uses the Number static method instead of the global.\nsrc/services/dailyTasksService.ts: changed `parseInt(hours, 10)` to `Number.parseInt(hours, 10)` on line 421, so it uses the Number static method instead of the global."
+}

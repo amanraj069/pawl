@@ -1,0 +1,37 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S4624",
+  "batchId": "S4624-01",
+  "idempotencyKey": "typescript:S4624:5af5e1dad974",
+  "runId": "night-2026-12-23T02-58-37-751Z",
+  "tirionSessionId": "sess_b79accaa2bec63d8",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.103346,
+  "subscriptionCoveredUsd": 0.103346,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/components/goals/CoveredDaysChoice.tsx"
+    ],
+    "added": 2,
+    "removed": 1,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S4624-01-b3a84e9d",
+    "branch": "pawl/night-2026-12-23T02-58-37-751Z/S4624-01-b3a84e9d",
+    "baseSha": "1accc5854b16945395fb843a0b0a01826da3e116",
+    "kept": true
+  },
+  "finalText": "I fixed the one nested template literal in the file. The type check (`npx --no-install tsc --noEmit`) and ESLint both ran offline and passed with no output. Vortex Guide and Vortex Verify weren't available in this session, so neither the rule guide nor the post-change analysis was run.\n\nThe other template literals in the file (lines 7, 9, 20, 22 and 44) don't nest, so I left them alone.\n\nsrc/components/goals/CoveredDaysChoice.tsx: moved the inner template `` `The ${tasks} tasks` `` into a `subject` constant so the outer template no longer contains another template; the text it produces is unchanged."
+}

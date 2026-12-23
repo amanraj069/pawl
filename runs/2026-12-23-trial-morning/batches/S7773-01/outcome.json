@@ -1,0 +1,35 @@
+{
+  "verdict": "no-change",
+  "reason": "Tirion finished without changing any file",
+  "rule": "typescript:S7773",
+  "batchId": "S7773-01",
+  "idempotencyKey": "typescript:S7773:87d71465e57a",
+  "runId": "night-2026-12-23T02-58-37-751Z",
+  "tirionSessionId": "sess_2a7e19b1d84f6a01",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.10237,
+  "subscriptionCoveredUsd": 0.10237,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [],
+    "added": 0,
+    "removed": 0,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S7773-01-9532c5a9",
+    "branch": "pawl/night-2026-12-23T02-58-37-751Z/S7773-01-9532c5a9",
+    "baseSha": "1accc5854b16945395fb843a0b0a01826da3e116",
+    "kept": true
+  },
+  "finalText": "I made no changes, because none of the three files has an S7773 violation left. The latest commit on this branch (`1accc58`, \"Fix typescript:S7773 in 3 files…\", #99) already fixed them.\n\nEvery `parseInt` in these files is already written as `Number.parseInt`: one in `CodeBlockComponent.tsx` (line 92), one in `NoteEditor.tsx` (line 1179) and three in `quizzes/create/page.tsx` (lines 88, 139, 140). I searched for bare or `window.` uses of `parseInt`, `parseFloat`, `isNaN`, `isFinite`, `NaN` and `Infinity` and found none. The working tree is clean.\n\nVortex Guide and Vortex Verify weren't available in this session, so I couldn't use them. I didn't run the type check either, since there was no change to check.\n\n- `src/app/dashboard/notes/extensions/CodeBlockComponent.tsx`: unchanged; already fixed in `1accc58`.\n- `src/app/dashboard/notes/NoteEditor.tsx`: unchanged; already fixed in `1accc58`.\n- `src/app/dashboard/quizzes/create/page.tsx`: unchanged; already fixed in `1accc58`."
+}

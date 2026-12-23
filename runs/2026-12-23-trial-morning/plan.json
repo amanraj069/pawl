@@ -1,0 +1,756 @@
+{
+  "createdAt": "2026-12-23T02:39:39.526Z",
+  "project": "target-app-candidates",
+  "backlogProject": "amanraj069_target-app",
+  "maxBatches": 15,
+  "maxBatchesPerRule": 6,
+  "rules": [
+    {
+      "key": "typescript:S3358",
+      "name": "Ternary operators should not be nested",
+      "source": "candidate",
+      "impact": "MAINTAINABILITY:MEDIUM",
+      "weight": 1,
+      "violations": 37,
+      "files": 14,
+      "effortMinutes": 5,
+      "score": 7.4,
+      "reason": "maintainability medium impact (weight 1), 37 violations in 14 files, 5min each, score 7.4",
+      "batches": [
+        {
+          "id": "S3358-01",
+          "files": [
+            "src/app/dashboard/academia/page.tsx",
+            "src/app/dashboard/inbox/page.tsx",
+            "src/app/dashboard/notes/components/DocumentOutline.tsx"
+          ],
+          "violations": 5
+        },
+        {
+          "id": "S3358-02",
+          "files": [
+            "src/app/dashboard/notes/extensions/ResizableImageComponent.tsx",
+            "src/app/dashboard/notes/NoteEditor.tsx",
+            "src/app/dashboard/notes/NotesApp.tsx"
+          ],
+          "violations": 9
+        },
+        {
+          "id": "S3358-03",
+          "files": [
+            "src/app/dashboard/quizzes/create/page.tsx",
+            "src/app/dashboard/quizzes/host/[quizId]/page.tsx",
+            "src/app/dashboard/quizzes/page.tsx"
+          ],
+          "violations": 12
+        },
+        {
+          "id": "S3358-04",
+          "files": [
+            "src/components/goals/DailyTasks.tsx",
+            "src/components/quizzes/QuizGeneration.tsx",
+            "src/components/StreakIcon.tsx"
+          ],
+          "violations": 8
+        },
+        {
+          "id": "S3358-05",
+          "files": [
+            "src/components/tour/Spotlight.tsx",
+            "src/services/shopService.ts"
+          ],
+          "violations": 3
+        }
+      ],
+      "inReview": 3,
+      "queued": [
+        "S3358-04",
+        "S3358-05"
+      ],
+      "queuedBatches": 2
+    },
+    {
+      "key": "typescript:S4624",
+      "name": "Template literals should not be nested",
+      "source": "candidate",
+      "impact": "MAINTAINABILITY:MEDIUM",
+      "weight": 1,
+      "violations": 1,
+      "files": 1,
+      "effortMinutes": 10,
+      "score": 0.1,
+      "reason": "maintainability medium impact (weight 1), 1 violation in 1 file, 10min each, score 0.1",
+      "batches": [
+        {
+          "id": "S4624-01",
+          "files": [
+            "src/components/goals/CoveredDaysChoice.tsx"
+          ],
+          "violations": 1
+        }
+      ],
+      "inReview": 0,
+      "queued": [
+        "S4624-01"
+      ],
+      "queuedBatches": 1
+    },
+    {
+      "key": "typescript:S9383",
+      "name": "Promises should not be left unhandled",
+      "source": "backlog",
+      "impact": "RELIABILITY:MEDIUM",
+      "weight": 2,
+      "violations": 49,
+      "files": 27,
+      "effortMinutes": 5,
+      "score": 19.6,
+      "reason": "reliability medium impact (weight 2), 49 violations in 27 files, 5min each, score 19.6",
+      "batches": [
+        {
+          "id": "S9383-01",
+          "files": [
+            "src/app/admin/quizzes/[quizId]/page.tsx",
+            "src/app/admin/quizzes/page.tsx",
+            "src/app/badges/page.tsx"
+          ],
+          "violations": 3
+        },
+        {
+          "id": "S9383-02",
+          "files": [
+            "src/app/dashboard/academia/[semesterId]/page.tsx",
+            "src/app/dashboard/academia/page.tsx",
+            "src/app/dashboard/notes/extensions/CodeBlockComponent.tsx"
+          ],
+          "violations": 7
+        },
+        {
+          "id": "S9383-03",
+          "files": [
+            "src/app/dashboard/page.tsx",
+            "src/app/dashboard/quizzes/create/CreateQuizContent.tsx",
+            "src/app/dashboard/quizzes/create/page.tsx"
+          ],
+          "violations": 3
+        },
+        {
+          "id": "S9383-04",
+          "files": [
+            "src/app/dashboard/quizzes/host/[quizId]/page.tsx",
+            "src/app/dashboard/quizzes/practice/generate/page.tsx",
+            "src/app/dashboard/quizzes/practice/progress/page.tsx"
+          ],
+          "violations": 11
+        },
+        {
+          "id": "S9383-05",
+          "files": [
+            "src/app/dashboard/quizzes/sessions/[quizId]/[sessionId]/page.tsx",
+            "src/app/hosted/[quizId]/page.tsx",
+            "src/app/joinQuiz/page.tsx"
+          ],
+          "violations": 3
+        },
+        {
+          "id": "S9383-06",
+          "files": [
+            "src/app/leaderboard/[quizId]/page.tsx",
+            "src/app/leaderboard/page.tsx",
+            "src/app/profile/[userId]/page.tsx"
+          ],
+          "violations": 3
+        },
+        {
+          "id": "S9383-07",
+          "files": [
+            "src/app/profile/page.tsx",
+            "src/app/profileVisitors/page.tsx",
+            "src/app/shop/page.tsx"
+          ],
+          "violations": 9
+        },
+        {
+          "id": "S9383-08",
+          "files": [
+            "src/app/signup/page.tsx",
+            "src/components/goals/DailyTasks.tsx",
+            "src/components/landing/FeatureMocks.tsx"
+          ],
+          "violations": 7
+        },
+        {
+          "id": "S9383-09",
+          "files": [
+            "src/components/landing/FeaturesSection.tsx",
+            "src/components/landing/Navbar.tsx",
+            "src/components/landing/PromoModal.tsx"
+          ],
+          "violations": 3
+        }
+      ],
+      "inReview": 0,
+      "queued": [
+        "S9383-01",
+        "S9383-02",
+        "S9383-03",
+        "S9383-04",
+        "S9383-05",
+        "S9383-06"
+      ],
+      "queuedBatches": 6
+    },
+    {
+      "key": "typescript:S7773",
+      "name": "Number static methods and properties should be preferred over global equivalents",
+      "source": "backlog",
+      "impact": "RELIABILITY:MEDIUM",
+      "weight": 2,
+      "violations": 17,
+      "files": 9,
+      "effortMinutes": 2,
+      "score": 17,
+      "reason": "reliability medium impact (weight 2), 17 violations in 9 files, 2min each, score 17.0",
+      "batches": [
+        {
+          "id": "S7773-01",
+          "files": [
+            "src/app/dashboard/notes/extensions/CodeBlockComponent.tsx",
+            "src/app/dashboard/notes/NoteEditor.tsx",
+            "src/app/dashboard/quizzes/create/page.tsx"
+          ],
+          "violations": 5
+        },
+        {
+          "id": "S7773-02",
+          "files": [
+            "src/app/dashboard/quizzes/practice/generate/page.tsx",
+            "src/components/ActivityGraph.tsx",
+            "src/components/goals/AddGoalForm.tsx"
+          ],
+          "violations": 9
+        },
+        {
+          "id": "S7773-03",
+          "files": [
+            "src/components/goals/StudyPlannerModal.tsx",
+            "src/components/ScrollRestoration.tsx",
+            "src/services/dailyTasksService.ts"
+          ],
+          "violations": 3
+        }
+      ],
+      "inReview": 0,
+      "queued": [
+        "S7773-01",
+        "S7773-02",
+        "S7773-03"
+      ],
+      "queuedBatches": 3
+    },
+    {
+      "key": "typescript:S6848",
+      "name": "Non-interactive DOM elements should not have an interactive handler",
+      "source": "backlog",
+      "impact": "RELIABILITY:MEDIUM",
+      "weight": 2,
+      "violations": 41,
+      "files": 17,
+      "effortMinutes": 5,
+      "score": 16.4,
+      "reason": "reliability medium impact (weight 2), 41 violations in 17 files, 5min each, score 16.4",
+      "batches": [
+        {
+          "id": "S6848-01",
+          "files": [
+            "src/app/dashboard/academia/[semesterId]/page.tsx",
+            "src/app/dashboard/academia/page.tsx",
+            "src/app/dashboard/notes/components/TableToolbar.tsx"
+          ],
+          "violations": 3
+        },
+        {
+          "id": "S6848-02",
+          "files": [
+            "src/app/dashboard/notes/extensions/CodeBlockComponent.tsx",
+            "src/app/dashboard/notes/extensions/ResizableImageComponent.tsx",
+            "src/app/dashboard/notes/NoteEditor.tsx"
+          ],
+          "violations": 16
+        },
+        {
+          "id": "S6848-03",
+          "files": [
+            "src/app/dashboard/notes/NotesGrid.tsx",
+            "src/app/dashboard/notes/NotesList.tsx",
+            "src/app/dashboard/notes/NotesSidebar.tsx"
+          ],
+          "violations": 11
+        },
+        {
+          "id": "S6848-04",
+          "files": [
+            "src/app/dashboard/quizzes/create/CreateQuizContent.tsx",
+            "src/app/dashboard/quizzes/create/page.tsx",
+            "src/app/profile/page.tsx"
+          ],
+          "violations": 6
+        },
+        {
+          "id": "S6848-05",
+          "files": [
+            "src/components/ActivityGraph.tsx",
+            "src/components/goals/GoalPlannerModal.tsx",
+            "src/components/goals/StudyPlannerModal.tsx"
+          ],
+          "violations": 3
+        },
+        {
+          "id": "S6848-06",
+          "files": [
+            "src/components/ui/Modal.tsx",
+            "src/contexts/ToastContext.tsx"
+          ],
+          "violations": 2
+        }
+      ],
+      "inReview": 0,
+      "queued": [
+        "S6848-01",
+        "S6848-02",
+        "S6848-03"
+      ],
+      "queuedBatches": 3
+    },
+    {
+      "key": "typescript:S6853",
+      "name": "Label elements should have a text label and an associated control",
+      "source": "backlog",
+      "impact": "RELIABILITY:MEDIUM",
+      "weight": 2,
+      "violations": 27,
+      "files": 5,
+      "effortMinutes": 5,
+      "score": 10.8,
+      "reason": "reliability medium impact (weight 2), 27 violations in 5 files, 5min each, score 10.8",
+      "batches": [
+        {
+          "id": "S6853-01",
+          "files": [
+            "src/app/dashboard/academia/[semesterId]/page.tsx",
+            "src/app/dashboard/quizzes/create/CreateQuizContent.tsx",
+            "src/app/dashboard/quizzes/create/page.tsx"
+          ],
+          "violations": 21
+        },
+        {
+          "id": "S6853-02",
+          "files": [
+            "src/app/settings/page.tsx",
+            "src/components/goals/AddGoalForm.tsx"
+          ],
+          "violations": 6
+        }
+      ],
+      "inReview": 0,
+      "queued": [],
+      "queuedBatches": 0
+    },
+    {
+      "key": "typescript:S6324",
+      "name": "Regular expressions should not contain control characters",
+      "source": "backlog",
+      "impact": "RELIABILITY:MEDIUM",
+      "weight": 2,
+      "violations": 16,
+      "files": 1,
+      "effortMinutes": 5,
+      "score": 6.4,
+      "reason": "reliability medium impact (weight 2), 16 violations in 1 file, 5min each, score 6.4",
+      "batches": [
+        {
+          "id": "S6324-01",
+          "files": [
+            "src/app/dashboard/notes/extensions/CodeBlockComponent.tsx"
+          ],
+          "violations": 16
+        }
+      ],
+      "inReview": 0,
+      "queued": [],
+      "queuedBatches": 0
+    },
+    {
+      "key": "typescript:S9379",
+      "name": "DOM elements should not use the \"autofocus\" attribute",
+      "source": "backlog",
+      "impact": "RELIABILITY:MEDIUM",
+      "weight": 2,
+      "violations": 11,
+      "files": 8,
+      "effortMinutes": 5,
+      "score": 4.4,
+      "reason": "reliability medium impact (weight 2), 11 violations in 8 files, 5min each, score 4.4",
+      "batches": [
+        {
+          "id": "S9379-01",
+          "files": [
+            "src/app/dashboard/academia/[semesterId]/page.tsx",
+            "src/app/dashboard/academia/page.tsx",
+            "src/app/dashboard/notes/NoteEditor.tsx"
+          ],
+          "violations": 3
+        },
+        {
+          "id": "S9379-02",
+          "files": [
+            "src/app/dashboard/notes/NotesSidebar.tsx",
+            "src/app/dashboard/quizzes/practice/[quizId]/take/page.tsx",
+            "src/app/dashboard/quizzes/practice/generate/page.tsx"
+          ],
+          "violations": 5
+        },
+        {
+          "id": "S9379-03",
+          "files": [
+            "src/app/settings/page.tsx",
+            "src/app/signup/page.tsx"
+          ],
+          "violations": 3
+        }
+      ],
+      "inReview": 0,
+      "queued": [],
+      "queuedBatches": 0
+    },
+    {
+      "key": "typescript:S2871",
+      "name": "\"Array.prototype.sort()\" and \"Array.prototype.toSorted()\" should use a compare function",
+      "source": "backlog",
+      "impact": "RELIABILITY:HIGH",
+      "weight": 4,
+      "violations": 6,
+      "files": 4,
+      "effortMinutes": 10,
+      "score": 2.4,
+      "reason": "reliability high impact (weight 4), 6 violations in 4 files, 10min each, score 2.4",
+      "batches": [
+        {
+          "id": "S2871-01",
+          "files": [
+            "src/app/dashboard/quizzes/practice/[quizId]/page.tsx",
+            "src/app/shop/page.tsx",
+            "src/components/shop/FutureVoyagerModal.tsx"
+          ],
+          "violations": 5
+        },
+        {
+          "id": "S2871-02",
+          "files": [
+            "src/components/shop/TimeTravelModal.tsx"
+          ],
+          "violations": 1
+        }
+      ],
+      "inReview": 0,
+      "queued": [],
+      "queuedBatches": 0
+    },
+    {
+      "key": "typescript:S8786",
+      "name": "Regular expressions should not cause non-linear backtracking",
+      "source": "backlog",
+      "impact": "RELIABILITY:MEDIUM",
+      "weight": 2,
+      "violations": 17,
+      "files": 7,
+      "effortMinutes": 20,
+      "score": 1.7,
+      "reason": "reliability medium impact (weight 2), 17 violations in 7 files, 20min each, score 1.7",
+      "batches": [
+        {
+          "id": "S8786-01",
+          "files": [
+            "src/app/dashboard/notes/components/LinkBubble.tsx",
+            "src/app/dashboard/notes/extensions/CodeBlockComponent.tsx",
+            "src/app/dashboard/notes/NotesGrid.tsx"
+          ],
+          "violations": 12
+        },
+        {
+          "id": "S8786-02",
+          "files": [
+            "src/app/dashboard/notes/NotesList.tsx",
+            "src/app/dashboard/notes/NotesSidebar.tsx",
+            "src/app/settings/page.tsx"
+          ],
+          "violations": 3
+        },
+        {
+          "id": "S8786-03",
+          "files": [
+            "src/components/inbox/notificationKinds.ts"
+          ],
+          "violations": 2
+        }
+      ],
+      "inReview": 0,
+      "queued": [],
+      "queuedBatches": 0
+    },
+    {
+      "key": "css:S9424",
+      "name": "CSS property values should be valid",
+      "source": "backlog",
+      "impact": "RELIABILITY:BLOCKER",
+      "weight": 4,
+      "violations": 2,
+      "files": 1,
+      "effortMinutes": 5,
+      "score": 1.6,
+      "reason": "reliability blocker impact (weight 4), 2 violations in 1 file, 5min each, score 1.6",
+      "batches": [
+        {
+          "id": "S9424-01",
+          "files": [
+            "src/app/globals.css"
+          ],
+          "violations": 2
+        }
+      ],
+      "inReview": 0,
+      "queued": [],
+      "queuedBatches": 0
+    },
+    {
+      "key": "typescript:S6757",
+      "name": "\"this\" should not be used in functional components",
+      "source": "backlog",
+      "impact": "RELIABILITY:MEDIUM",
+      "weight": 2,
+      "violations": 2,
+      "files": 1,
+      "effortMinutes": 5,
+      "score": 0.8,
+      "reason": "reliability medium impact (weight 2), 2 violations in 1 file, 5min each, score 0.8",
+      "batches": [
+        {
+          "id": "S6757-01",
+          "files": [
+            "src/app/dashboard/notes/NoteEditor.tsx"
+          ],
+          "violations": 2
+        }
+      ],
+      "inReview": 0,
+      "queued": [],
+      "queuedBatches": 0
+    },
+    {
+      "key": "typescript:S3516",
+      "name": "Function returns should not be invariant",
+      "source": "backlog",
+      "impact": "MAINTAINABILITY:BLOCKER",
+      "weight": 2,
+      "violations": 1,
+      "files": 1,
+      "effortMinutes": 5,
+      "score": 0.4,
+      "reason": "maintainability blocker impact (weight 2), 1 violation in 1 file, 5min each (default), score 0.4",
+      "batches": [
+        {
+          "id": "S3516-01",
+          "files": [
+            "src/hooks/useGoals.ts"
+          ],
+          "violations": 1
+        }
+      ],
+      "inReview": 0,
+      "queued": [],
+      "queuedBatches": 0
+    },
+    {
+      "key": "typescript:S5868",
+      "name": "Unicode Grapheme Clusters should be avoided inside regex character classes",
+      "source": "backlog",
+      "impact": "RELIABILITY:MEDIUM",
+      "weight": 2,
+      "violations": 1,
+      "files": 1,
+      "effortMinutes": 5,
+      "score": 0.4,
+      "reason": "reliability medium impact (weight 2), 1 violation in 1 file, 5min each, score 0.4",
+      "batches": [
+        {
+          "id": "S5868-01",
+          "files": [
+            "src/components/inbox/notificationKinds.ts"
+          ],
+          "violations": 1
+        }
+      ],
+      "inReview": 0,
+      "queued": [],
+      "queuedBatches": 0
+    },
+    {
+      "key": "typescript:S6852",
+      "name": "Elements with an interactive role should support focus",
+      "source": "backlog",
+      "impact": "RELIABILITY:MEDIUM",
+      "weight": 2,
+      "violations": 1,
+      "files": 1,
+      "effortMinutes": 5,
+      "score": 0.4,
+      "reason": "reliability medium impact (weight 2), 1 violation in 1 file, 5min each, score 0.4",
+      "batches": [
+        {
+          "id": "S6852-01",
+          "files": [
+            "src/app/dashboard/notes/components/TableToolbar.tsx"
+          ],
+          "violations": 1
+        }
+      ],
+      "inReview": 0,
+      "queued": [],
+      "queuedBatches": 0
+    },
+    {
+      "key": "typescript:S2245",
+      "name": "Pseudorandom number generators (PRNGs) should not be used in security contexts",
+      "source": "backlog",
+      "impact": "SECURITY:MEDIUM",
+      "weight": 3,
+      "violations": 1,
+      "files": 1,
+      "effortMinutes": 10,
+      "score": 0.3,
+      "reason": "security medium impact (weight 3), 1 violation in 1 file, 10min each, score 0.3",
+      "batches": [
+        {
+          "id": "S2245-01",
+          "files": [
+            "src/config/api.ts"
+          ],
+          "violations": 1
+        }
+      ],
+      "inReview": 0,
+      "queued": [],
+      "queuedBatches": 0
+    },
+    {
+      "key": "typescript:S3923",
+      "name": "All branches in a conditional structure should not have exactly the same implementation",
+      "source": "backlog",
+      "impact": "RELIABILITY:MEDIUM",
+      "weight": 2,
+      "violations": 1,
+      "files": 1,
+      "effortMinutes": 15,
+      "score": 0.13,
+      "reason": "reliability medium impact (weight 2), 1 violation in 1 file, 15min each, score 0.1",
+      "batches": [
+        {
+          "id": "S3923-01",
+          "files": [
+            "src/components/PhotoEditor.tsx"
+          ],
+          "violations": 1
+        }
+      ],
+      "inReview": 0,
+      "queued": [],
+      "queuedBatches": 0
+    }
+  ],
+  "skipped": [
+    {
+      "key": "typescript:S3776",
+      "source": "candidate",
+      "reason": "on the safety file denylist"
+    },
+    {
+      "key": "docker:S6505",
+      "source": "backlog",
+      "reason": "1 file outside the allowed paths, such as Dockerfile"
+    }
+  ],
+  "cleanCandidates": [
+    "typescript:S888",
+    "typescript:S1119",
+    "typescript:S1121",
+    "typescript:S1134",
+    "typescript:S1226",
+    "typescript:S1439",
+    "typescript:S1479",
+    "typescript:S1515",
+    "typescript:S1607",
+    "typescript:S1854",
+    "typescript:S1871",
+    "typescript:S1994",
+    "typescript:S2004",
+    "typescript:S2234",
+    "typescript:S2301",
+    "typescript:S2392",
+    "typescript:S2589",
+    "typescript:S2681",
+    "typescript:S2692",
+    "typescript:S2870",
+    "typescript:S2925",
+    "typescript:S3001",
+    "typescript:S3415",
+    "typescript:S3579",
+    "typescript:S3735",
+    "typescript:S3972",
+    "typescript:S4030",
+    "typescript:S4043",
+    "typescript:S4144",
+    "typescript:S4158",
+    "typescript:S4165",
+    "typescript:S4524",
+    "typescript:S4619",
+    "typescript:S4621",
+    "typescript:S4623",
+    "typescript:S4634",
+    "typescript:S4782",
+    "typescript:S5257",
+    "typescript:S5842",
+    "typescript:S5843",
+    "typescript:S5860",
+    "typescript:S5869",
+    "typescript:S5958",
+    "typescript:S5976",
+    "typescript:S6019",
+    "typescript:S6035",
+    "typescript:S6079",
+    "typescript:S6092",
+    "typescript:S6326",
+    "typescript:S6331",
+    "typescript:S6397",
+    "typescript:S6486",
+    "typescript:S6564",
+    "typescript:S6627",
+    "typescript:S8754",
+    "typescript:S8781",
+    "typescript:S8782",
+    "typescript:S8783",
+    "typescript:S8907",
+    "typescript:S8932",
+    "typescript:S8967",
+    "typescript:S8968",
+    "typescript:S9027",
+    "typescript:S9078",
+    "typescript:S9144",
+    "typescript:S9169",
+    "typescript:S9339"
+  ],
+  "totals": {
+    "violations": 231,
+    "batches": 39,
+    "queuedBatches": 15
+  }
+}

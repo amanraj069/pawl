@@ -1,0 +1,39 @@
+diff --git a/src/components/ScrollRestoration.tsx b/src/components/ScrollRestoration.tsx
+index 9ed17d2..8895bfa 100644
+--- a/src/components/ScrollRestoration.tsx
++++ b/src/components/ScrollRestoration.tsx
+@@ -27,7 +27,7 @@ export default function ScrollRestoration() {
+         // Delay slightly to ensure hydration has finished and content height is restored
+         setTimeout(() => {
+           window.scrollTo({
+-            top: parseInt(savedPos, 10),
++            top: Number.parseInt(savedPos, 10),
+             behavior: "instant"
+           });
+         }, 100);
+diff --git a/src/components/goals/StudyPlannerModal.tsx b/src/components/goals/StudyPlannerModal.tsx
+index 04a63b1..b440f6f 100644
+--- a/src/components/goals/StudyPlannerModal.tsx
++++ b/src/components/goals/StudyPlannerModal.tsx
+@@ -240,7 +240,7 @@ export default function StudyPlannerModal({
+   }, [isOpen, onClose]);
+ 
+   const style = STUDY_STYLES.find((s) => s.id === selectedStyle) || STUDY_STYLES[0];
+-  const hours = parseInt(spHoursPerDay, 10);
++  const hours = Number.parseInt(spHoursPerDay, 10);
+ 
+   // The size of the plan these settings ask for, shown before generating
+   const range = useMemo(() => {
+diff --git a/src/services/dailyTasksService.ts b/src/services/dailyTasksService.ts
+index 6ef4a8c..fd326d1 100644
+--- a/src/services/dailyTasksService.ts
++++ b/src/services/dailyTasksService.ts
+@@ -418,7 +418,7 @@ class DailyTasksService {
+   // Helper method to format time for display
+   static formatTime(time: string): string {
+     const [hours, minutes] = time.split(":");
+-    const hour = parseInt(hours, 10);
++    const hour = Number.parseInt(hours, 10);
+     const ampm = hour >= 12 ? "PM" : "AM";
+     const displayHour = hour % 12 || 12;
+     return `${displayHour}:${minutes} ${ampm}`;

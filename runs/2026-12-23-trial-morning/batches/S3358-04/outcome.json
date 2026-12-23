@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S3358",
+  "batchId": "S3358-04",
+  "idempotencyKey": "typescript:S3358:e3d41edb4726",
+  "runId": "night-2026-12-23T02-38-45-850Z",
+  "tirionSessionId": "sess_2502b0c58f0ee2a2",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.26087,
+  "subscriptionCoveredUsd": 0.26087,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/components/StreakIcon.tsx",
+      "src/components/goals/DailyTasks.tsx",
+      "src/components/quizzes/QuizGeneration.tsx"
+    ],
+    "added": 29,
+    "removed": 16,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S3358-04-74f30ee3",
+    "branch": "pawl/night-2026-12-23T02-38-45-850Z/S3358-04-74f30ee3",
+    "baseSha": "1accc5854b16945395fb843a0b0a01826da3e116",
+    "kept": true
+  },
+  "finalText": "I fixed all 8 violations in the three files. The type check (`npx --no-install tsc --noEmit`) and ESLint on those files both ran offline and passed with no output. Vortex Guide and Vortex Verify aren't available in this session, so I couldn't read the rule there or have them check the change.\n\n- `src/components/StreakIcon.tsx`: the \"Today\" label's nested ternary (line 205) is now a `todayLabel` variable set by an `if`/`else if` chain, next to the existing `todayColorClass` one. The conditions are checked in the same order as before.\n- `src/components/goals/DailyTasks.tsx`: the two inner ternaries in the covered-day message (line 766) are now the variables `openTasksVerb` and `openTasksStay`, declared after `openTasks`. The outer ternary in the JSX no longer contains a nested one.\n- `src/components/quizzes/QuizGeneration.tsx`: line 44 moves `agent ? 60 : 95` into a local `writeShare` variable. Lines 70–71 change `written` and `checked` from nested ternaries to `let` variables set with `if`/`else if`, giving the same values. Line 159 replaces the nested step class ternary with a `stepClass(i)` helper that uses early returns."
+}
