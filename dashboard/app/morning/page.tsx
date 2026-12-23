@@ -187,6 +187,12 @@ function Rail({ site, night, ladderUrl }: { readonly site: Site; readonly night:
   );
 }
 
+/** Rules an earlier night proved ready whose activation PR still waits for a merge. */
+function stillWaiting(site: Site, night: NightView): NightView["activations"] {
+  if (site.nights[0]?.name !== night.name) return [];
+  return site.rules.flatMap((r) => (r.activation !== null && r.activation.ready && r.state !== "enforced" && r.activation.night !== night.name ? [r.activation] : []));
+}
+
 export default function Morning() {
   const loaded = loadSite();
   if (loaded.site === null) return <LoadError message={loaded.error} />;
@@ -237,7 +243,7 @@ export default function Morning() {
           </section>
           <section className="stack" aria-labelledby="activation">
             <h2 className="section-title" id="activation">Switch a rule on</h2>
-            <Activation items={night.activations} />
+            <Activation items={[...night.activations, ...stillWaiting(site, night)]} />
           </section>
         </div>
         <Rail site={site} night={night} ladderUrl={site.ladderUrl} />

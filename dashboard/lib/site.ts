@@ -34,11 +34,11 @@ export function findBatch(site: Site, night: string, batch: string): { night: Ni
   return n === null || b === undefined ? null : { night: n, batch: b };
 }
 
-/** "2026-12-21-trial-gh" reads as "Trial 2026-12-21 gh", a real night as "Night 2026-12-22". */
+/** "2026-12-21-trial-gh" reads as "Day run 2026-12-21 gh", a real night as "Night 2026-12-22". */
 export function nightLabel(night: Pick<NightView, "name" | "trial">): string {
   if (!night.trial) return `Night ${night.name}`;
   const [day, label] = night.name.split(/-trial-?/);
-  return label === undefined || label === "" ? `Trial ${day ?? night.name}` : `Trial ${day ?? ""} ${label}`;
+  return label === undefined || label === "" ? `Day run ${day ?? night.name}` : `Day run ${day ?? ""} ${label}`;
 }
 
 /** Your decision on one fix, if the record decisions workflow has written it to ladder.json. */

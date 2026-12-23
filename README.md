@@ -29,6 +29,10 @@
   <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-555">
 </p>
 
+<p align="center">
+  <a href="https://amanraj069.github.io/pawl"><img alt="The Pawl dashboard: the morning handover, the totals so far and the ratchet of rules" src="docs/dashboard.png" width="860"></a>
+</p>
+
 > **Honest by design.** Every fix is real work on a real backlog of a real app. Nothing is staged for the crew to fix. A number on code that is not merged yet is labelled pending. Every refusal, limit and failed night is in the morning report and in [`runs/`](runs), exactly as the crew wrote it.
 
 A pawl is the small catch in a ratchet that lets the wheel turn one way and never slip back. Each rule the crew clears stays cleared.
@@ -152,7 +156,7 @@ These are the places where the code has to be right, and where to read it.
 | Pending | Proven by a fresh analysis, waiting for your merge | Violations removed by fixes whose PRs are still open |
 | Merged | On the app's main branch | Fixes you accepted |
 | Refused | The crew stopped and said why | Fixes over the line cap, outside the allowed paths, not proven, or where Tirion asked for a permission |
-| Trial | A supervised run in the daytime | Night folders whose name ends in `trial` |
+| Day run | A supervised run in the daytime | Night folders whose name has `trial` in it |
 | Test double | A stand in that says so in its name | Tirion, SonarQube and GitHub in `npm run plug-test` only |
 
 There are no invented issues, commits or gates. The app the crew works on is a private app of the repo owner, called the target app here. Its name is scrubbed from every log.

@@ -16,7 +16,7 @@ export interface Refused {
 export interface HandoverFacts {
   /** The night folder, such as 2026-12-23 or 2026-12-22-trial-day. */
   readonly name: string;
-  /** Night 2026-12-23, or Trial 2026-12-22 day. */
+  /** Night 2026-12-23, or Day run 2026-12-22 day. */
   readonly label: string;
   readonly trial: boolean;
   readonly fixes: number;
@@ -41,11 +41,11 @@ export interface HandoverFacts {
   readonly stepProblems: readonly string[];
 }
 
-/** Night 2026-12-23, or Trial 2026-12-22 day for the night folder 2026-12-22-trial-day. */
+/** Night 2026-12-23, or Day run 2026-12-22 day for the night folder 2026-12-22-trial-day. */
 export function labelOf(name: string, trial: boolean): string {
   if (!trial) return `Night ${name}`;
   const [, day = name, label] = /^(.*?)-trial(?:-([a-z0-9]+))?$/.exec(name) ?? [];
-  return label === undefined ? `Trial ${day}` : `Trial ${day} ${label}`;
+  return label === undefined ? `Day run ${day}` : `Day run ${day} ${label}`;
 }
 
 /** S3358 for typescript:S3358. */
@@ -309,7 +309,7 @@ export function factsFromNight(
 export function handoverView(facts: HandoverFacts, reportUrl: string, humanInputs: number): HandoverView {
   const moves = [...facts.promoted.map((rule) => ({ rule, to: "promoted" as const })), ...facts.demoted.map((rule) => ({ rule, to: "demoted" as const }))];
   return {
-    greeting: facts.trial ? "Here is what the crew did in the trial run." : "Good morning. Here is what the crew did while you slept.",
+    greeting: facts.trial ? "Here is what the crew did in this day run." : "Good morning. Here is what the crew did while you slept.",
     done: doneLine(facts),
     needsYou: firstThing(facts),
     problems: problemsOf(facts),
