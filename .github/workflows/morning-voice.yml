@@ -96,4 +96,6 @@ jobs:
         if: steps.night.outputs.name != ''
         env:
           NIGHT: ${{ steps.night.outputs.name }}
-        run: node scripts/morning-voice.ts --night "$NIGHT" --out "$RUNNER_TEMP/pawl-handover.ogg" --send
+        # An MP3 goes out as an audio file, which Telegram Desktop draws at full width. A voice message
+        # (an .ogg file here) is drawn as narrow as its waveform, and the handover under it with it.
+        run: node scripts/morning-voice.ts --night "$NIGHT" --out "$RUNNER_TEMP/pawl-handover.mp3" --send
