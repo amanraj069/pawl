@@ -96,4 +96,4 @@ jobs:
         if: steps.night.outputs.name != ''
         env:
           NIGHT: ${{ steps.night.outputs.name }}
-        run: node scripts/morning-voice.ts --night "$NIGHT" --out "$RUNNER_TEMP/pawl-handover.mp3" --send
+        run: node scripts/morning-voice.ts --night "$NIGHT" --out "$RUNNER_TEMP/pawl-handover.ogg" --send

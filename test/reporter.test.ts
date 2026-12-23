@@ -226,7 +226,6 @@ describe("buildReport", () => {
       "Done\n2 fixes proved, clearing 10 violations of 1 rule, pending your merge.",
       "Needs you\nReview 2 fixes, about 2 minutes. Merge the ones you accept and close the rest.",
       "Went wrong\n• S3358-03 refused: tests: 1 test passed before the fix and fail after it",
-      "Shift\n7h 52m unattended, 0 crashes, $0.78",
       "Report\n<issue link>",
     ]);
   });

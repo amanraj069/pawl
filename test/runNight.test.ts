@@ -438,7 +438,6 @@ describe("run-night", () => {
       "Done\n3 fixes proved, clearing 15 violations of 1 rule, pending your merge.",
       "Needs you\nReview 3 fixes, about 3 minutes. Merge the ones you accept and close the rest.",
       "Went wrong\nNothing",
-      "Shift\n0m unattended, 0 crashes, $0.75",
       `Report\nhttps://github.com/${REPO}/issues/901`,
     ]);
     const ledger = await new Ledger(join(night, "ledger.json")).entries();
