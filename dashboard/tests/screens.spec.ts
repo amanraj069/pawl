@@ -7,6 +7,8 @@ import type { Site } from "../lib/site";
 
 const site = JSON.parse(readFileSync(join(process.cwd(), "data", "site.json"), "utf8")) as Site;
 const night = site.nights[0];
+// The newest real night, whose page also carries the handover as the phone showed it.
+const real = site.nights.find((n) => !n.trial);
 const batch = night?.batches.find((b) => b.verdict === "accepted") ?? night?.batches[0];
 const rule = [...site.rules].sort((a, b) => b.accepted - a.accepted)[0];
 
@@ -14,6 +16,7 @@ const SCREENS: readonly { name: string; path: string }[] = [
   { name: "overview", path: "/" },
   { name: "morning", path: "/morning/" },
   { name: "night", path: "/night/" },
+  ...(real !== undefined ? [{ name: "night-handover", path: `/night/${real.name}/` }] : []),
   { name: "rules", path: "/rules/" },
   ...(rule !== undefined ? [{ name: "rule", path: `/rules/${rule.rule.replace(":", "-")}/` }] : []),
   ...(night !== undefined && batch !== undefined ? [{ name: "receipt", path: `/receipts/${night.name}/${batch.batch}/` }] : []),

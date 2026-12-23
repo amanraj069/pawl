@@ -60,9 +60,28 @@ function Voice({ src, transcript }: { readonly src: string; readonly transcript:
   );
 }
 
-export function Handover({ night, compact = false }: { readonly night: NightView; readonly compact?: boolean }) {
+/** How the handover looked on the phone, when a screenshot of it is kept in public/handover. */
+function phoneShotOf(name: string): string | null {
+  const file = join(process.cwd(), "public", "handover", `${name}-telegram.png`);
+  return existsSync(file) ? `${process.env.PAGES_BASE_PATH ?? ""}/handover/${name}-telegram.png` : null;
+}
+
+/** The handover as the phone showed it. A screenshot of the real message, never a mock up. */
+export function PhoneShot({ night }: { readonly night: NightView }) {
+  const src = phoneShotOf(night.name);
+  if (src === null) return null;
+  return (
+    <figure className="phone-shot">
+      {/* A static export has no image optimiser, so this is a plain img. */}
+      <img src={src} width={398} height={413} loading="lazy" alt={`The Telegram message of ${nightLabel(night)}: a voice note, the written handover and Report and Dashboard buttons`} />
+      <figcaption className="quiet">On the phone. One Telegram message carries the voice note, the written handover and two buttons. This copy was sent again at 12:08 after a layout fix. The card counts only the fixes still waiting today, so its review time is shorter.</figcaption>
+    </figure>
+  );
+}
+
+export function Handover({ night, compact = false, more }: { readonly night: NightView; readonly compact?: boolean; readonly more?: string }) {
   const h = night.handover;
-  const morning = compact ? "/morning/" : "#refusals";
+  const morning = more ?? (compact ? "/morning/" : "#refusals");
   const voice = voiceOf(night.name);
   return (
     <section className="handover" aria-labelledby="handover-title">
@@ -79,7 +98,7 @@ export function Handover({ night, compact = false }: { readonly night: NightView
           <Line glyph={night.numbers.accepted > 0 ? "accepted" : "pending"} label="Done">{h.done}</Line>
           <Line glyph="probation" label="Needs you" tone="needs">{h.needsYou}</Line>
           <Line glyph={h.problems.length > 0 ? "refused" : "accepted"} label="Went wrong">
-            <WentWrong night={night} shown={compact ? 2 : 4} more={compact ? "/morning/" : morning} />
+            <WentWrong night={night} shown={compact ? 2 : 4} more={morning} />
           </Line>
           {h.ladder.length === 0 ? null : (
             <Line glyph={h.ladder.some((m) => m.to === "demoted") ? "demoted" : "promoted"} label="Ladder">

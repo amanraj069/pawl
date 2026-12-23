@@ -4,6 +4,7 @@ import { clock, hoursMinutes, plural, ZONE_LABEL, usd } from "@/lib/format";
 import { nightLabel } from "@/lib/site";
 import { BatchTable, type BatchRow } from "./BatchTable";
 import { Empty } from "./Empty";
+import { Handover, PhoneShot } from "./Handover";
 import { Timeline } from "./Timeline";
 
 function rows(night: NightView): BatchRow[] {
@@ -31,6 +32,10 @@ export function NightScreen({ site, night }: { readonly site: Site; readonly nig
           {night.closeReason === null ? null : ` The window closed because ${night.closeReason}.`}
         </p>
       </header>
+      <div className="handover-row">
+        <Handover night={night} more="#batches" />
+        <PhoneShot night={night} />
+      </div>
       <Timeline night={night} />
       <section className="stack" aria-labelledby="batches">
         <h2 className="section-title" id="batches">Batches</h2>
