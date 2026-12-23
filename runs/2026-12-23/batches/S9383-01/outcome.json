@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S9383",
+  "batchId": "S9383-01",
+  "idempotencyKey": "typescript:S9383:34b0eaa00562",
+  "runId": "night-2026-12-22T16-48-12-757Z",
+  "tirionSessionId": "sess_87c54d334c5c9769",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.208402,
+  "subscriptionCoveredUsd": 0.208402,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/admin/quizzes/[quizId]/page.tsx",
+      "src/app/admin/quizzes/page.tsx",
+      "src/app/badges/page.tsx"
+    ],
+    "added": 10,
+    "removed": 8,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S9383-01-9f8ceef8",
+    "branch": "pawl/night-2026-12-22T16-48-12-757Z/S9383-01-9f8ceef8",
+    "baseSha": "a6960e7e7214133d87727e7280d5a57967ada258",
+    "kept": true
+  },
+  "finalText": "I fixed all three flagged promises. Each one was being thrown away with `void`, so I removed the `void` and gave it a `.catch` that logs the error with `console.error`. A rejection used to go unhandled and now gets caught and logged. Nothing else changes when the request succeeds.\n\n`npx --no-install tsc --noEmit` and ESLint on the three files both passed with no output. Vortex Guide and Vortex Verify weren't among my tools, so I couldn't read the rule there or have the change checked that way.\n\n- src/app/admin/quizzes/[quizId]/page.tsx: replaced `void (async () => {...})()` with `(async () => {...})().catch((err) => console.error(\"Failed to load quiz details:\", err))`, so a failed `adminQuizDetails` call is caught and logged.\n- src/app/admin/quizzes/page.tsx: removed `void` from the loading function and chained `.catch((err) => console.error(\"Failed to load quizzes:\", err))`, so a failed `adminListPastQuizzes` call is caught and logged.\n- src/app/badges/page.tsx: removed `void` from `(isLoggedIn ? fetchBadgeProgress() : fetchBadgePreview()).then(...)` and added `.catch((err) => console.error(\"Failed to load badges:\", err))`, so the promise chain now handles a rejection."
+}

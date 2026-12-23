@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S3358",
+  "batchId": "S3358-05",
+  "idempotencyKey": "typescript:S3358:572b6298a0ce",
+  "runId": "night-2026-12-22T16-48-12-757Z",
+  "tirionSessionId": "sess_c92dea7afccdddec",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.186555,
+  "subscriptionCoveredUsd": 0.186555,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/joinQuiz/page.tsx",
+      "src/app/leaderboard/[quizId]/page.tsx",
+      "src/app/shop/page.tsx"
+    ],
+    "added": 20,
+    "removed": 19,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S3358-05-bf5b89ab",
+    "branch": "pawl/night-2026-12-22T16-48-12-757Z/S3358-05-bf5b89ab",
+    "baseSha": "a6960e7e7214133d87727e7280d5a57967ada258",
+    "kept": true
+  },
+  "finalText": "I fixed all 4 nested ternaries without changing behaviour. `npx --no-install tsc --noEmit` and `eslint` on the three files both pass. I couldn't run Vortex Guide or Vortex Verify because neither tool is available in this session.\n\n`loading` and `failed` are boolean state in both pages, so the new `loading && …` lines render nothing when false, just like the old ternaries.\n\n- `src/app/joinQuiz/page.tsx`: moved `canUseRejoinFlow ? \"Join again\" : \"Join quiz\"` into a `joinLabel` constant, so the button text is now `joining ? \"Joining...\" : joinLabel` with no nesting.\n- `src/app/leaderboard/[quizId]/page.tsx`: split `loading ? … : failed ? … : …` into `{loading && <ResultsSkeleton />}` and `{!loading && (failed ? … : …)}`, which leaves one ternary on its own line.\n- `src/app/shop/page.tsx` (line 344): moved the header's `actions` ternary into a `pointsAction()` helper that uses early returns, like the existing `ownedBorderAction`, so no nested ternary is left.\n- `src/app/shop/page.tsx` (line 356): split `loading ? … : failed ? … : …` into `{loading && <ShopItemsSkeleton />}` and `{!loading && (failed ? … : …)}`, which leaves one ternary on its own line."
+}

@@ -1,0 +1,73 @@
+diff --git a/src/app/signup/page.tsx b/src/app/signup/page.tsx
+index 46ace3a..d25dcd9 100644
+--- a/src/app/signup/page.tsx
++++ b/src/app/signup/page.tsx
+@@ -323,6 +323,7 @@ export default function Signup() {
+ 
+   // Show OTP verification screen
+   if (showOtpScreen) {
++    const resendLabel = fromLogin ? "Send a new code" : "Resend code";
+     return (
+       <AuthLayout heading={BRAND_HEADING} subheading={BRAND_SUBHEADING}>
+         <AuthHeader
+@@ -387,7 +388,7 @@ export default function Signup() {
+               disabled={isResending}
+               className="font-medium text-gray-900 dark:text-white hover:underline underline-offset-4 disabled:opacity-50"
+             >
+-              {isResending ? "Sending..." : fromLogin ? "Send a new code" : "Resend code"}
++              {isResending ? "Sending..." : resendLabel}
+             </button>
+           )}
+         </p>
+diff --git a/src/components/academia/CourseColumns.tsx b/src/components/academia/CourseColumns.tsx
+index 3151e92..f6c446b 100644
+--- a/src/components/academia/CourseColumns.tsx
++++ b/src/components/academia/CourseColumns.tsx
+@@ -19,7 +19,10 @@ function bestSpot(left: number, right: number, leftOpen: boolean, rightOpen: boo
+     { spot: "right", stretch: Math.max(0, right + TILE_ROOM - left), possible: leftOpen },
+     { spot: "left", stretch: Math.max(0, left + TILE_ROOM - right), possible: rightOpen },
+   ];
+-  const cost = (s: (typeof spots)[number]) => (s.stretch < 1 ? 0 : s.stretch + (s.possible ? 0 : 1000));
++  const cost = (s: (typeof spots)[number]) => {
++    if (s.stretch < 1) return 0;
++    return s.stretch + (s.possible ? 0 : 1000);
++  };
+   return spots.reduce((best, s) => (cost(s) < cost(best) ? s : best)).spot;
+ }
+ 
+diff --git a/src/components/credits/CreditsPill.tsx b/src/components/credits/CreditsPill.tsx
+index e3ce96c..9850f13 100644
+--- a/src/components/credits/CreditsPill.tsx
++++ b/src/components/credits/CreditsPill.tsx
+@@ -59,11 +59,10 @@ export default function CreditsPill() {
+   if (!creditsInTopBar || !data) return null;
+   const { daily, bank, spendable, settings } = data;
+   // Where the number in the top bar comes from, in words
+-  const breakdown = !settings.useBank
+-    ? "Today's credits only. Bank use is turned off."
+-    : bank.balance === 0
+-      ? "From today's credits. Your bank is empty."
+-      : `${daily.remaining} from today + ${bank.availableToday} from the bank`;
++  let breakdown: string;
++  if (!settings.useBank) breakdown = "Today's credits only. Bank use is turned off.";
++  else if (bank.balance === 0) breakdown = "From today's credits. Your bank is empty.";
++  else breakdown = `${daily.remaining} from today + ${bank.availableToday} from the bank`;
+   // Hover opens it for a mouse; a tap (or click) toggles it. Touch screens fire a fake hover
+   // just before the tap, so hover is only listened to for a real mouse.
+   const show = (e: React.PointerEvent) => {
+@@ -82,12 +81,9 @@ export default function CreditsPill() {
+     setOpen((v) => !v);
+   };
+   // Under a daily limit the limit's own line says enough, unless the bank is full
+-  const bankHint =
+-    bank.balance >= bank.cap
+-      ? "Full: new rewards past the cap are lost"
+-      : bankLimitOf(data) === null
+-        ? "Fills from rewards you claim"
+-        : null;
++  let bankHint: string | null = null;
++  if (bank.balance >= bank.cap) bankHint = "Full: new rewards past the cap are lost";
++  else if (bankLimitOf(data) === null) bankHint = "Fills from rewards you claim";
+ 
+   return (
+     <div ref={ref} onPointerEnter={show} onPointerLeave={hide}>

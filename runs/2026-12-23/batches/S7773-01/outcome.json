@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S7773",
+  "batchId": "S7773-01",
+  "idempotencyKey": "typescript:S7773:87d71465e57a",
+  "runId": "night-2026-12-22T22-03-49-605Z",
+  "tirionSessionId": "sess_5dd775228eefcf27",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.191592,
+  "subscriptionCoveredUsd": 0.191592,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/notes/NoteEditor.tsx",
+      "src/app/dashboard/notes/extensions/CodeBlockComponent.tsx",
+      "src/app/dashboard/quizzes/create/page.tsx"
+    ],
+    "added": 5,
+    "removed": 5,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S7773-01-17669c4d",
+    "branch": "pawl/night-2026-12-22T22-03-49-605Z/S7773-01-17669c4d",
+    "baseSha": "a6960e7e7214133d87727e7280d5a57967ada258",
+    "kept": true
+  },
+  "finalText": "I fixed all five global `parseInt` calls in the three files by changing them to `Number.parseInt`. `Number.parseInt` is the same function as the global one, so behaviour doesn't change. The type check (`npx --no-install tsc --noEmit`) passed with no errors. Vortex Guide and Vortex Verify aren't available in this session, so I couldn't read the rule there or have them check the change.\n\nsrc/app/dashboard/notes/extensions/CodeBlockComponent.tsx: changed `parseInt(idx)` to `Number.parseInt(idx)` (line 92), which uses the `Number` static method as the rule asks.\nsrc/app/dashboard/notes/NoteEditor.tsx: changed `parseInt(setSize, 10)` to `Number.parseInt(setSize, 10)` (line 1179), which uses the `Number` static method as the rule asks.\nsrc/app/dashboard/quizzes/create/page.tsx: changed three `parseInt` calls to `Number.parseInt` (lines 88, 139, 140), which uses the `Number` static method as the rule asks."
+}

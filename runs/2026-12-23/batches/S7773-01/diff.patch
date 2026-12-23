@@ -1,0 +1,50 @@
+diff --git a/src/app/dashboard/notes/NoteEditor.tsx b/src/app/dashboard/notes/NoteEditor.tsx
+index 9c03964..898cfc8 100644
+--- a/src/app/dashboard/notes/NoteEditor.tsx
++++ b/src/app/dashboard/notes/NoteEditor.tsx
+@@ -1176,7 +1176,7 @@ export default function NoteEditor({
+               const headingLevel = editor?.getAttributes("heading").level as number | undefined;
+               let current: number;
+               if (setSize) {
+-                current = parseInt(setSize, 10);
++                current = Number.parseInt(setSize, 10);
+               } else if (editor?.isActive("heading") && headingLevel) {
+                 current = HEADING_SIZES[headingLevel];
+               } else {
+diff --git a/src/app/dashboard/notes/extensions/CodeBlockComponent.tsx b/src/app/dashboard/notes/extensions/CodeBlockComponent.tsx
+index 06b334a..920cc56 100644
+--- a/src/app/dashboard/notes/extensions/CodeBlockComponent.tsx
++++ b/src/app/dashboard/notes/extensions/CodeBlockComponent.tsx
+@@ -89,7 +89,7 @@ function formatCLine(line: string): string {
+   s = s.replace(/(\+\+|--)\s+(\w)/g, "$1$2");
+   s = s.replace(/\(\s+/g, "(");
+   s = s.replace(/\s+\)/g, ")");
+-  s = s.replace(/\x01(\d+)\x01/g, (_, idx) => literals[parseInt(idx)]);
++  s = s.replace(/\x01(\d+)\x01/g, (_, idx) => literals[Number.parseInt(idx)]);
+   s = s.replace(/\s+/g, " ").trim();
+ 
+   if (comment) {
+diff --git a/src/app/dashboard/quizzes/create/page.tsx b/src/app/dashboard/quizzes/create/page.tsx
+index c6f1b6f..f2a59b7 100644
+--- a/src/app/dashboard/quizzes/create/page.tsx
++++ b/src/app/dashboard/quizzes/create/page.tsx
+@@ -85,7 +85,7 @@ function CreateQuizContent() {
+   const { data: credits } = useCredits();
+   const refreshCredits = useRefreshCredits();
+   const aiCost = hostedQuizCost(
+-    parseInt(aiNumQuestions, 10) || 5,
++    Number.parseInt(aiNumQuestions, 10) || 5,
+     credits?.costs.hostedQuizQuestionsPerCredit,
+   );
+   const cantAffordAi = !!credits && credits.spendable < aiCost;
+@@ -136,8 +136,8 @@ function CreateQuizContent() {
+     try {
+       const response = await generateQuizWithAI(
+         aiPrompt,
+-        parseInt(aiNumOptions, 10),
+-        parseInt(aiNumQuestions, 10),
++        Number.parseInt(aiNumOptions, 10),
++        Number.parseInt(aiNumQuestions, 10),
+         aiDifficulty,
+       );
+       if (response.success && response.questions) {
