@@ -433,13 +433,13 @@ describe("run-night", () => {
     const report = await readFile(join(night, "morning-report.md"), "utf8");
     expect(report).toContain("Trial 2026-12-19: 15 violations of 1 rule fixed, pending your merge");
     expect(s.lines).toContain(`Morning report created: https://github.com/${REPO}/issues/901`);
-    expect(s.lines.find((l) => l.startsWith("Pawl handover, Trial 2026-12-19"))?.split("\n")).toEqual([
-      "Pawl handover, Trial 2026-12-19",
-      "Done: 3 fixes proved, clearing 15 violations of 1 rule, pending your merge.",
-      "Needs you: Review 3 fixes, about 3 minutes. Merge the ones you accept and close the rest.",
-      "Went wrong: nothing",
-      "0m unattended, 0 crashes, $0.75",
-      `Report: https://github.com/${REPO}/issues/901`,
+    expect(s.lines.find((l) => l.startsWith("Pawl handover, Day run 2026-12-19"))?.split("\n\n")).toEqual([
+      "Pawl handover, Day run 2026-12-19",
+      "Done\n3 fixes proved, clearing 15 violations of 1 rule, pending your merge.",
+      "Needs you\nReview 3 fixes, about 3 minutes. Merge the ones you accept and close the rest.",
+      "Went wrong\nNothing",
+      "Shift\n0m unattended, 0 crashes, $0.75",
+      `Report\nhttps://github.com/${REPO}/issues/901`,
     ]);
     const ledger = await new Ledger(join(night, "ledger.json")).entries();
     expect(ledger.some((e) => e.authorization.action === "github.report.write" && e.authorization.decision === "allow")).toBe(true);
@@ -870,6 +870,10 @@ describe("rule activation", () => {
     const refused: typeof fetch = () => Promise.resolve(Response.json({ ok: false, description: "chat not found" }, { status: 400 }));
     const failed = await trial({ env: { ...env, TELEGRAM_BOT_TOKEN: "1:x", TELEGRAM_CHAT_ID: "42" }, phoneFetch: refused });
     expect(failed.s.lines.some((l) => l.startsWith("Phone summary not sent"))).toBe(true);
+    // With the voice note on, the night leaves the one morning message to it.
+    const quiet = await trial({ env: { ...env, TELEGRAM_BOT_TOKEN: "1:x", TELEGRAM_CHAT_ID: "42", PAWL_PHONE_VIA: "voice" }, phoneFetch: () => Promise.reject(new Error("must not be called")) });
+    expect(quiet.s.lines).toContain("The phone handover goes out with the voice note");
+    expect(quiet.s.lines).not.toContain("Phone summary sent");
   });
 
   it("before a night, enforces a rule whose activation PR you merged and keeps the profile in step", async () => {

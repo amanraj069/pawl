@@ -1,5 +1,6 @@
-// The voice note: the morning handover read aloud by Piper, a local open source speech engine,
-// encoded to Opus and sent to Telegram after the phone message. No cloud speech service is used.
+// The voice note: the morning handover read aloud by Piper, a local open source speech engine, encoded
+// to MP3 and sent to Telegram as one audio message with the written handover as its caption.
+// No cloud speech service is used.
 import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -39,15 +40,15 @@ export function voiceFromEnv(env: Readonly<Record<string, string | undefined>>):
   return { piper: env.PIPER_BIN?.trim() || "piper", model, ffmpeg: env.FFMPEG_BIN?.trim() || "ffmpeg" };
 }
 
-/** Reads the script aloud into an Ogg Opus file, the format Telegram plays as a voice note. Returns its size. */
+/** Reads the script aloud into an MP3 file, which Telegram plays inline and browsers play everywhere. Returns its size. */
 export async function makeVoiceNote(script: string, out: string, tools: VoiceTools): Promise<number> {
   const exec = tools.run ?? run;
   const dir = await mkdtemp(join(tmpdir(), "pawl-voice-"));
   try {
     const wav = join(dir, "voice.wav");
     await exec(tools.piper, ["--model", tools.model, "--output-file", wav, "--sentence-silence", "0.25"], script);
-    // Mono speech at 32 kbit/s keeps half a minute near 120 KB and still sounds clear.
-    await exec(tools.ffmpeg, ["-loglevel", "error", "-y", "-i", wav, "-c:a", "libopus", "-b:a", "32k", "-ac", "1", "-ar", "48000", "-application", "voip", out]);
+    // Mono speech at 48 kbit/s keeps half a minute near 200 KB and sounds clear.
+    await exec(tools.ffmpeg, ["-loglevel", "error", "-y", "-i", wav, "-c:a", "libmp3lame", "-b:a", "48k", "-ac", "1", "-ar", "22050", out]);
     return (await stat(out)).size;
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -70,7 +71,10 @@ export function captionOf(text: string): string {
 export interface SendVoiceInput {
   readonly settings: PhoneSettings | null;
   readonly file: string;
+  /** The written handover in Telegram HTML. */
   readonly caption: string;
+  /** The track title. Telegram sizes the message to it, so a full line gives the caption room. */
+  readonly title: string;
   readonly firewall?: ToolFirewall;
   readonly recordDecision?: (decision: OmegaOperationAuthorization) => Promise<unknown>;
   readonly fetch?: typeof fetch;
@@ -85,13 +89,18 @@ function oneLine(text: string): string {
 type Attempt = { readonly sent: SendOutcome } | { readonly error: string; readonly retry: boolean };
 
 /** One sendVoice request. A busy server or a lost connection is worth one more try, a refusal is not. */
-async function postVoice(doFetch: typeof fetch, settings: PhoneSettings, audio: Blob, caption: string): Promise<Attempt> {
+async function postVoice(doFetch: typeof fetch, settings: PhoneSettings, audio: Blob, input: SendVoiceInput): Promise<Attempt> {
   const form = new FormData();
   form.set("chat_id", settings.chatId);
-  form.set("caption", captionOf(caption));
-  form.set("voice", audio, "pawl-handover.ogg");
+  form.set("caption", captionOf(input.caption));
+  form.set("parse_mode", "HTML");
+  form.set("title", input.title);
+  form.set("performer", "Pawl");
+  form.set("audio", audio, "pawl-handover.mp3");
   try {
-    const response = await doFetch(`https://api.telegram.org/bot${settings.botToken}/sendVoice`, { method: "POST", body: form });
+    // An audio message, not a voice message: Telegram keeps a voice bubble as narrow as its waveform,
+    // while an audio bubble widens to its title, so the handover under it reads at full width.
+    const response = await doFetch(`https://api.telegram.org/bot${settings.botToken}/sendAudio`, { method: "POST", body: form });
     const body = (await response.json().catch(() => ({}))) as { ok?: boolean; description?: string; result?: { message_id?: number } };
     if (response.ok && body.ok === true) {
       // Only a whole number is kept, so nothing a server sends back can write into a log line.
@@ -104,7 +113,7 @@ async function postVoice(doFetch: typeof fetch, settings: PhoneSettings, audio: 
   }
 }
 
-/** Sends the voice note with Telegram's sendVoice. A failure is returned, never thrown. Retries once on a busy server. */
+/** Sends the voice note with Telegram's sendAudio. A failure is returned, never thrown. Retries once on a busy server. */
 export async function sendVoiceNote(input: SendVoiceInput): Promise<SendOutcome> {
   const { settings } = input;
   if (settings === null) return { status: "off" };
@@ -115,13 +124,33 @@ export async function sendVoiceNote(input: SendVoiceInput): Promise<SendOutcome>
   }
   const doFetch = input.fetch ?? fetch;
   const sleep = input.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-  const audio = new Blob([await readFile(input.file)], { type: "audio/ogg" });
-  let attempt = await postVoice(doFetch, settings, audio, input.caption);
+  const audio = new Blob([await readFile(input.file)], { type: "audio/mpeg" });
+  let attempt = await postVoice(doFetch, settings, audio, input);
   if (!("sent" in attempt) && attempt.retry) {
     await sleep(3000);
-    attempt = await postVoice(doFetch, settings, audio, input.caption);
+    attempt = await postVoice(doFetch, settings, audio, input);
   }
   if ("sent" in attempt) return attempt.sent;
   // The bot token travels in the request URL, so it is cut out of anything that is kept.
   return { status: "failed", error: attempt.error.split(settings.botToken).join("<redacted>") };
+}
+
+/**
+ * The exact link of a night's report issue, found by its title, such as
+ * "Pawl morning report 2026-12-23: 9 fixes verified, 1 refused". Null when GitHub cannot be asked.
+ */
+export async function findReportUrl(repo: string, night: string, options: { readonly token?: string; readonly fetch?: typeof fetch } = {}): Promise<string | null> {
+  const doFetch = options.fetch ?? fetch;
+  const headers: Record<string, string> = { accept: "application/vnd.github+json", "user-agent": "pawl" };
+  if (options.token !== undefined && options.token !== "") headers.authorization = `Bearer ${options.token}`;
+  try {
+    const response = await doFetch(`https://api.github.com/repos/${repo}/issues?state=all&per_page=50`, { headers });
+    if (!response.ok) return null;
+    const issues = (await response.json()) as { title?: string; html_url?: string; pull_request?: unknown }[];
+    const issue = issues.find((i) => i.pull_request === undefined && i.title?.startsWith(`Pawl morning report ${night}:`) === true);
+    const url = issue?.html_url;
+    return url !== undefined && url.startsWith(`https://github.com/${repo}/issues/`) ? url : null;
+  } catch {
+    return null;
+  }
 }

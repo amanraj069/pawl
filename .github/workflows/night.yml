@@ -60,6 +60,8 @@ env:
   FI_SECRET_KEY: ${{ secrets.FI_SECRET_KEY }}
   TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
   TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+  # The Morning voice note workflow sends the one morning message, the audio with the handover under it.
+  PAWL_PHONE_VIA: voice
 
 jobs:
   # A scheduled start is good from 20:30 to 05:00 IST. Outside that the night is over or a day away,

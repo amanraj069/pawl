@@ -289,6 +289,7 @@ export function factsOf(input: ReportInput): HandoverFacts {
   const n = numbers(input);
   const all = input.activations ?? [];
   return {
+    name: input.window.name,
     label: nightLabel(input.window),
     trial: input.window.trial,
     fixes: n.accepted.length,

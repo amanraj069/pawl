@@ -728,6 +728,11 @@ async function report(ctx: Context, window: NightWindow, lastStart: WindowSummar
   ctx.io.out(`Morning report ${published.status}: ${published.url}`);
   const phone = clean.phone.replace("<issue link>", published.url);
   ctx.io.out(phone);
+  // With the voice note on, the handover goes out once, as the caption of the audio note that follows.
+  if (ctx.io.env.PAWL_PHONE_VIA === "voice") {
+    ctx.io.out("The phone handover goes out with the voice note");
+    return;
+  }
   const sent = await sendPhoneSummary({
     settings: phoneFromEnv(ctx.io.env),
     text: phone,

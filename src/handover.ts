@@ -14,6 +14,8 @@ export interface Refused {
 }
 
 export interface HandoverFacts {
+  /** The night folder, such as 2026-12-23 or 2026-12-22-trial-day. */
+  readonly name: string;
   /** Night 2026-12-23, or Trial 2026-12-22 day. */
   readonly label: string;
   readonly trial: boolean;
@@ -158,26 +160,46 @@ export function firstThing(facts: HandoverFacts): string {
   return "Nothing needs you this morning.";
 }
 
-function ladderLine(facts: HandoverFacts): string[] {
-  const moves = [...facts.promoted.map((r) => `${shortRule(r)} promoted`), ...facts.demoted.map((r) => `${shortRule(r)} demoted`)];
-  return moves.length === 0 ? [] : [`Ladder: ${moves.join(", ")}`];
+/** The name of a run in a message: Night 2026-12-23, or Day run 2026-12-23 for a run in the daytime. */
+export function runName(facts: Pick<HandoverFacts, "label" | "trial">): string {
+  if (!facts.trial) return facts.label;
+  const day = /\d{4}-\d{2}-\d{2}/.exec(facts.label)?.[0];
+  return day === undefined ? "Day run" : `Day run ${day}`;
 }
 
-/** The Telegram message. The report link goes where <issue link> stands. */
-export function phoneText(facts: HandoverFacts, link = "<issue link>"): string {
+function escapeHtml(text: string): string {
+  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+/**
+ * The phone message: one short section per thing you need to know, with a blank line between sections.
+ * With html, headings are bold for Telegram's HTML captions, and the text is escaped.
+ */
+export function phoneText(facts: HandoverFacts, link = "<issue link>", html = false): string {
+  const text = html ? escapeHtml : (t: string) => t;
+  const heading = (t: string): string => (html ? `<b>${t}</b>` : t);
   const problems = problemsOf(facts);
-  const [top] = problems;
-  const more = problems.length > 1 ? `, and ${problems.length - 1} more in the report` : "";
-  const wrong = top === undefined ? "nothing" : top.text + more;
-  return [
-    `Pawl handover, ${facts.label}`,
-    `Done: ${doneLine(facts)}`,
-    `Needs you: ${firstThing(facts)}`,
-    `Went wrong: ${wrong}`,
-    ...ladderLine(facts),
-    `${shortDuration(facts.unattendedMs)} unattended, ${plural(facts.crashes, "crash", "crashes")}, ${money(facts.costUsd)}`,
-    `Report: ${link}`,
-  ].join("\n");
+  const shown = problems.slice(0, 3).map((p) => `• ${text(p.text)}`);
+  if (problems.length > 3) shown.push(`• And ${String(problems.length - 3)} more in the report`);
+  const moves = [...facts.promoted.map((r) => `${shortRule(r)} promoted`), ...facts.demoted.map((r) => `${shortRule(r)} demoted`)];
+  const sections: (readonly string[])[] = [
+    [heading(text(`Pawl handover, ${runName(facts)}`))],
+    [heading("Done"), text(doneLine(facts))],
+    [heading("Needs you"), text(firstThing(facts))],
+    [heading("Went wrong"), ...(shown.length === 0 ? ["Nothing"] : shown)],
+    ...(moves.length === 0 ? [] : [[heading("Ladder"), moves.join(", ")]]),
+    [heading("Shift"), `${shortDuration(facts.unattendedMs)} unattended, ${plural(facts.crashes, "crash", "crashes")}, ${money(facts.costUsd)}`],
+    [heading("Report"), text(link)],
+  ];
+  return sections.map((lines) => lines.join("\n")).join("\n\n");
+}
+
+/** The title of the audio note. Telegram sizes the message to it, so it says the night in one line. */
+export function audioTitle(facts: HandoverFacts): string {
+  const [ready] = facts.ready;
+  const parts = [`${plural(facts.fixes, "fix", "fixes")} proved`, `${facts.refusals.length} refused`];
+  if (ready !== undefined) parts.push(`${shortRule(ready.rule)} ready to switch on`);
+  return `Handover, ${runName(facts)}: ${parts.join(", ")}`;
 }
 
 // The voice note
@@ -192,24 +214,17 @@ function spokenList(items: readonly string[]): string {
   return `${items.slice(0, -1).join(", ")} and ${items.at(-1) ?? ""}`;
 }
 
-function spokenDuration(ms: number): string {
-  const minutes = Math.max(0, Math.round(ms / 60_000));
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  const hours = h === 0 ? "" : plural(h, "hour");
-  const mins = m === 0 ? "" : plural(m, "minute");
-  return [hours, mins].filter((p) => p !== "").join(" and ") || "a few seconds";
-}
-
 function spokenMoney(usd: number): string {
   const cents = Math.round(usd * 100);
   const dollars = Math.floor(cents / 100);
-  return `${plural(dollars, "dollar")} and ${plural(cents % 100, "cent")}`;
+  if (dollars === 0) return plural(cents, "cent");
+  return cents % 100 === 0 ? plural(dollars, "dollar") : `${plural(dollars, "dollar")} and ${plural(cents % 100, "cent")}`;
 }
 
 /** A refusal reason as a person would say it, without the command lines and error codes. */
 export function spokenReason(reason: string): string {
   const r = reason.toLowerCase();
+  if (r.includes("trajectory")) return "its work scored below the quality bar set before the night";
   if (r.includes("time limit") || /within \d+ minutes/.test(r)) return "they ran out of time";
   if (r.includes("permission")) return "Tirion asked for a permission nobody can give at night";
   if (r.includes("incomplete")) return "Tirion stopped before it could finish the job";
@@ -223,40 +238,38 @@ export function spokenReason(reason: string): string {
 }
 
 /**
- * What the crew says in its voice note, about half a minute read aloud. Plain words only: no rule names,
- * no links and no code, since nobody can click a voice note.
+ * What the crew says in its voice note, about half a minute read aloud. Only what you need to act on:
+ * what was proved, the rule ready to switch on, what was turned down and why, and the cost.
+ * Plain words only, no links and no code, since nobody can click a voice note.
  */
 export function voiceScript(facts: HandoverFacts): string {
-  const when = facts.trial ? "today's trial" : "last night's shift";
-  const lines = [`Good morning. This is Pawl with the handover from ${when}.`];
-  lines.push(
-    facts.crashes === 0
-      ? `I worked ${spokenDuration(facts.unattendedMs)} on my own, and nobody had to step in.`
-      : `I worked ${spokenDuration(facts.unattendedMs)} on my own. I crashed ${plural(facts.crashes, "time")} and picked up from my own notes each time.`,
-  );
-  let review = "They are waiting for your review.";
-  if (facts.decided >= facts.fixes) review = "You have already decided on every one.";
-  else if (facts.decided > 0) review = "You have already decided on some of them.";
+  const when = facts.trial ? "today's run" : "last night";
+  const lines = [`Good morning, this is Pawl with the handover from ${when}.`];
   lines.push(
     facts.fixes === 0
-      ? "I could not prove a single fix this time, so I shipped nothing."
-      : `I proved ${plural(facts.fixes, "fix", "fixes")}, which clear ${plural(facts.removed, "violation")}. ${review}`,
+      ? "I could not prove a single fix, so I opened no pull requests."
+      : `I proved ${plural(facts.fixes, "fix", "fixes")} that clear ${plural(facts.removed, "violation")} across ${plural(facts.rules, "rule")}. Each one passed the build, the tests and a fresh SonarQube scan before I opened its pull request.`,
   );
+  const [ready] = facts.ready;
+  if (ready !== undefined) {
+    lines.push(`The big one: rule ${spokenRule(ready.rule)} has no violations left on main. Merge pull request ${ready.prNumber} and it is enforced for good.`);
+  }
   const [top] = refusalLines(facts.refusals);
   if (facts.refusals.length > 0 && top !== undefined) {
     const reason = spokenReason(top.text);
     const mostly = top.count === facts.refusals.length ? "because" : "mostly because";
-    lines.push(`I turned down ${plural(facts.refusals.length, "batch", "batches")} I could not stand behind, ${mostly} ${reason}.`);
+    lines.push(`I turned down ${plural(facts.refusals.length, "batch", "batches")} I could not prove, ${mostly} ${reason}.`);
   }
-  if (facts.promoted.length > 0) lines.push(`Good news: rule ${spokenList(facts.promoted.map(spokenRule))} moved up to promoted.`);
-  if (facts.demoted.length > 0) lines.push(`Rule ${spokenList(facts.demoted.map(spokenRule))} dropped back after a rejected fix.`);
-  const [ready] = facts.ready;
-  if (ready !== undefined) lines.push(`Rule ${spokenRule(ready.rule)} has nothing left to fix on main. Merge its activation pull request and it stays that way for good.`);
-  else if (facts.fixes > facts.decided) lines.push(`Reviewing them takes about ${plural(facts.reviewMinutes, "minute")}. Merge the ones you like and close the rest.`);
+  if (facts.promoted.length > 0) lines.push(`Rule ${spokenList(facts.promoted.map(spokenRule))} earned its promotion.`);
+  if (facts.demoted.length > 0) lines.push(`Rule ${spokenList(facts.demoted.map(spokenRule))} drops back to demoted, because one of its fixes failed a check.`);
+  if (facts.crashes > 0) lines.push(`I crashed ${plural(facts.crashes, "time")} and picked up from my own notes.`);
+  const waiting = facts.fixes - facts.decided;
+  if (waiting > 0) lines.push(`Your review takes about ${plural(facts.reviewMinutes, "minute")}.`);
   const steps = problemsOf(facts).length - refusalLines(facts.refusals).length;
-  const others = steps === 1 ? "One more thing went" : `${steps} more things went`;
-  if (steps > 0) lines.push(`${others} wrong, and the report says exactly what.`);
-  lines.push(`The night cost ${spokenMoney(facts.costUsd)}. That's the handover. Have a good day.`);
+  const others = steps === 1 ? "One other thing" : `${String(steps)} other things`;
+  if (steps > 0) lines.push(`${others} went wrong, and the report lists each one.`);
+  if (facts.fixes > 0) lines.push(`That is ${spokenMoney(facts.costUsd / facts.fixes)} a fix.`);
+  lines.push("Every receipt is in the report.");
   return lines.join(" ");
 }
 
@@ -264,6 +277,7 @@ export function voiceScript(facts: HandoverFacts): string {
 export function factsFromNight(night: Omit<NightView, "handover">, decided: ReadonlySet<string> = new Set()): HandoverFacts {
   const waiting = night.batches.filter((b) => b.verdict === "accepted" && !decided.has(b.batch));
   return {
+    name: night.name,
     label: labelOf(night.name, night.trial),
     trial: night.trial,
     fixes: night.numbers.accepted,

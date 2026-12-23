@@ -1,7 +1,7 @@
 name: Morning voice note
 
-# After a night, Pawl reads its handover aloud and sends it to Telegram as a voice note, a minute
-# after the written report. It runs the voice code on main, reads the night's files from the PR branch
+# After a night, Pawl reads its handover aloud and sends it to Telegram as the one morning message:
+# the audio note with the written handover as its caption. It runs the voice code on main, reads the night's files from the PR branch
 # the crew opened, and sends nothing inside the night window, because the firewall keeps notify.phone
 # morning only.
 on:
@@ -84,12 +84,14 @@ jobs:
       - if: steps.night.outputs.name != ''
         run: npm ci
 
+      # Without the voice tools the script sends the written handover alone, so the morning never goes quiet.
       - name: Install the voice tools
         if: steps.night.outputs.name != ''
+        continue-on-error: true
         run: scripts/voice-setup.sh
 
       - name: Read the handover aloud and send it
         if: steps.night.outputs.name != ''
         env:
           NIGHT: ${{ steps.night.outputs.name }}
-        run: node scripts/morning-voice.ts --night "$NIGHT" --out "$RUNNER_TEMP/pawl-handover.ogg" --send
+        run: node scripts/morning-voice.ts --night "$NIGHT" --out "$RUNNER_TEMP/pawl-handover.mp3" --send

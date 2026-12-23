@@ -41,8 +41,8 @@ function WentWrong({ night, shown, more }: { readonly night: NightView; readonly
 
 /** The voice note the deploy made for this night, if there is one. Built at build time, so the check is a file. */
 function voiceOf(name: string): string | null {
-  const file = join(process.cwd(), "public", "voice", `${name}.ogg`);
-  return existsSync(file) ? `${process.env.PAGES_BASE_PATH ?? ""}/voice/${name}.ogg` : null;
+  const file = join(process.cwd(), "public", "voice", `${name}.mp3`);
+  return existsSync(file) ? `${process.env.PAGES_BASE_PATH ?? ""}/voice/${name}.mp3` : null;
 }
 
 function Voice({ src, transcript }: { readonly src: string; readonly transcript: string }) {

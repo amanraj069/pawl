@@ -203,7 +203,7 @@ describe("buildReport", () => {
     );
     expect(r.markdown).toContain("* `typescript:S5843` has no violations left on main but is not ready to switch on: ratchet: no merged fix to revert yet");
     expect(r.markdown).not.toContain("No rule is ready to switch on yet.");
-    expect(r.phone.split("\n")[2]).toBe("Needs you: Merge target app PR #70 to switch S4634 on for good. Then review 2 fixes, about 2 minutes.");
+    expect(r.phone).toContain("Needs you\nMerge target app PR #70 to switch S4634 on for good. Then review 2 fixes, about 2 minutes.");
     expect(r.markdown).toContain("**Needs you:** Merge target app PR #70 to switch S4634 on for good.");
     const [ready, held] = activations as [(typeof activations)[0], (typeof activations)[1]];
     const unopened = buildReport(input({ activations: [{ ...ready, prNumber: null }] }));
@@ -211,7 +211,7 @@ describe("buildReport", () => {
     const bare = buildReport(input({ activations: [{ rule: "r", eslintRule: null, ready: true, reason: null, prNumber: 3, tests: null }, { ...held, reason: null }] }));
     expect(bare.markdown).toContain("* Switch on `r`: merge target app PR #3 to turn `r` on as an error. Main has no open violation, ESLint passes with it on, reverting a merged fix makes ESLint fail.");
     expect(bare.markdown).toContain("not ready to switch on: no reason recorded");
-    expect(bare.phone).toContain("Needs you: Merge target app PR #3 to switch r on for good.");
+    expect(bare.phone).toContain("Needs you\nMerge target app PR #3 to switch r on for good.");
   });
 
   it("writes Pawl's own copy with no semicolons and no dashes", () => {
@@ -221,13 +221,13 @@ describe("buildReport", () => {
   });
 
   it("sends a short handover to the phone: done, what needs you and what went wrong", () => {
-    expect(buildReport(input()).phone.split("\n")).toEqual([
+    expect(buildReport(input()).phone.split("\n\n")).toEqual([
       "Pawl handover, Night 2026-12-20",
-      "Done: 2 fixes proved, clearing 10 violations of 1 rule, pending your merge.",
-      "Needs you: Review 2 fixes, about 2 minutes. Merge the ones you accept and close the rest.",
-      "Went wrong: S3358-03 refused: tests: 1 test passed before the fix and fail after it",
-      "7h 52m unattended, 0 crashes, $0.78",
-      "Report: <issue link>",
+      "Done\n2 fixes proved, clearing 10 violations of 1 rule, pending your merge.",
+      "Needs you\nReview 2 fixes, about 2 minutes. Merge the ones you accept and close the rest.",
+      "Went wrong\n• S3358-03 refused: tests: 1 test passed before the fix and fail after it",
+      "Shift\n7h 52m unattended, 0 crashes, $0.78",
+      "Report\n<issue link>",
     ]);
   });
 
@@ -264,13 +264,13 @@ describe("buildReport", () => {
     expect(r.markdown).toContain("* S3358-09 refused: no reason recorded");
     expect(r.markdown).toContain("* 1 crash, 1 resume");
     expect(r.markdown).toContain("with 1 human input");
-    expect(r.phone.split("\n").slice(0, 4)).toEqual([
-      "Pawl handover, Trial 2026-12-19",
-      "Done: No fix proved.",
-      "Needs you: Nothing to review. Read what went wrong.",
-      "Went wrong: S3358-09 refused: no reason recorded, and 2 more in the report",
+    expect(r.phone.split("\n\n").slice(0, 4)).toEqual([
+      "Pawl handover, Day run 2026-12-19",
+      "Done\nNo fix proved.",
+      "Needs you\nNothing to review. Read what went wrong.",
+      "Went wrong\n• S3358-09 refused: no reason recorded\n• The crew stopped with an error: no reason recorded\n• The crew was started again 1 time and went on from its last saved step",
     ]);
-    expect(r.phone).toContain("Ladder: S3358 demoted");
+    expect(r.phone).toContain("Ladder\nS3358 demoted");
     expect(verdictLine(input({ receipts: [] }))).toContain("no fix verified");
   });
 });
