@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs the voice note tools on a GitHub Actions runner: Piper, a local open source speech engine,
-# the Alba voice and ffmpeg. Adds PIPER_BIN and PIPER_VOICE to $GITHUB_ENV for later steps.
+# the Alba voice and ffmpeg with MP3 support. Adds PIPER_BIN and PIPER_VOICE to $GITHUB_ENV for later steps.
 # The Alba voice is trained on the Edinburgh Alba dataset and Hi-Fi TTS, both CC BY 4.0, so the audio
 # it makes may be shared with credit. Piper itself is GPL 3.0 and only runs here, it is not shipped.
 set -euo pipefail

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseConfig } from "../src/config.ts";
-import { CAPTION_LIMIT, captionOf, makeVoiceNote, run, sendVoiceNote, voiceFromEnv, type Run } from "../src/voice.ts";
+import { CAPTION_LIMIT, captionOf, findReportUrl, makeVoiceNote, run, sendVoiceNote, voiceFromEnv, type Run } from "../src/voice.ts";
 import { ToolFirewall } from "../src/workflow.ts";
 import { urlOf } from "./fixtures.ts";
 
@@ -51,7 +51,7 @@ describe("voiceFromEnv", () => {
 });
 
 describe("makeVoiceNote", () => {
-  it("reads the script to Piper, encodes Opus with ffmpeg and cleans up after itself", async () => {
+  it("reads the script to Piper, encodes MP3 with ffmpeg and cleans up after itself", async () => {
     const tools = fakeTools();
     const out = join(tmpdir(), `pawl-test-${String(Date.now())}.ogg`);
     const size = await makeVoiceNote("Good morning.", out, { piper: "piper", model: "alba.onnx", ffmpeg: "ffmpeg", run: tools.run });
@@ -59,7 +59,7 @@ describe("makeVoiceNote", () => {
     const [piper, ffmpeg] = tools.calls;
     expect(piper?.input).toBe("Good morning.");
     expect(piper?.args.slice(0, 2)).toEqual(["--model", "alba.onnx"]);
-    expect(ffmpeg?.args).toContain("libopus");
+    expect(ffmpeg?.args).toContain("libmp3lame");
     expect(ffmpeg?.args.at(-1)).toBe(out);
     expect(existsSync(workDir(tools.calls))).toBe(false);
   });
@@ -99,12 +99,12 @@ describe("sendVoiceNote", () => {
 
   it("does nothing when Telegram is off, and never sends inside the night window", async () => {
     const file = await voiceFile();
-    await expect(sendVoiceNote({ settings: null, file, caption: "c" })).resolves.toEqual({ status: "off" });
+    await expect(sendVoiceNote({ settings: null, file, caption: "c", title: "T" })).resolves.toEqual({ status: "off" });
     const seen: string[] = [];
     const denied = await sendVoiceNote({
       settings: SETTINGS,
       file,
-      caption: "c",
+      caption: "c", title: "T",
       firewall: firewall("2026-12-20T20:00:00.000Z"),
       recordDecision: (d) => {
         seen.push(`${d.action} ${d.decision}`);
@@ -116,7 +116,7 @@ describe("sendVoiceNote", () => {
     expect(seen).toEqual(["notify.phone deny"]);
   });
 
-  it("sends the Opus file with the handover as its caption, retrying once on a busy server", async () => {
+  it("sends one audio message with the handover as its HTML caption, retrying once on a busy server", async () => {
     const file = await voiceFile();
     const sent: { url: string; form: FormData }[] = [];
     const replies = [new Response("busy", { status: 502 }), Response.json({ ok: true, result: { message_id: 9 } })];
@@ -125,6 +125,7 @@ describe("sendVoiceNote", () => {
       settings: SETTINGS,
       file,
       caption: "Pawl handover\nReport: link",
+      title: "Handover, Night 2026-12-20: 3 fixes proved, 0 refused",
       firewall: firewall("2026-12-20T03:00:00.000Z"),
       fetch: (input, init) => {
         sent.push({ url: urlOf(input).toString(), form: init?.body as FormData });
@@ -138,15 +139,18 @@ describe("sendVoiceNote", () => {
     expect(outcome).toEqual({ status: "sent", messageId: "9" });
     expect(waits).toEqual([3000]);
     expect(sent).toHaveLength(2);
-    expect(sent[0]?.url).toBe(`https://api.telegram.org/bot${BOT}/sendVoice`);
+    expect(sent[0]?.url).toBe(`https://api.telegram.org/bot${BOT}/sendAudio`);
     const form = sent[1]?.form;
     expect(form?.get("chat_id")).toBe("42");
     expect(form?.get("caption")).toBe("Pawl handover\nReport: link");
-    const voice = form?.get("voice") as File;
-    expect(voice.name).toBe("pawl-handover.ogg");
-    expect(voice.type).toBe("audio/ogg");
+    expect(form?.get("parse_mode")).toBe("HTML");
+    expect(form?.get("title")).toBe("Handover, Night 2026-12-20: 3 fixes proved, 0 refused");
+    expect(form?.get("performer")).toBe("Pawl");
+    const voice = form?.get("audio") as File;
+    expect(voice.name).toBe("pawl-handover.mp3");
+    expect(voice.type).toBe("audio/mpeg");
     expect(await voice.text()).toBe("OggS");
-    const noId = await sendVoiceNote({ settings: SETTINGS, file, caption: "c", fetch: () => Promise.resolve(Response.json({ ok: true })) });
+    const noId = await sendVoiceNote({ settings: SETTINGS, file, caption: "c", title: "T", fetch: () => Promise.resolve(Response.json({ ok: true })) });
     expect(noId).toEqual({ status: "sent", messageId: null });
   });
 
@@ -156,7 +160,7 @@ describe("sendVoiceNote", () => {
     const refused = await sendVoiceNote({
       settings: SETTINGS,
       file,
-      caption: "c",
+      caption: "c", title: "T",
       fetch: () => {
         calls += 1;
         return Promise.resolve(Response.json({ ok: false, description: "Bad Request: chat not found" }, { status: 400 }));
@@ -164,15 +168,43 @@ describe("sendVoiceNote", () => {
     });
     expect(refused).toEqual({ status: "failed", error: "Telegram answered 400: Bad Request: chat not found" });
     expect(calls).toBe(1);
-    const thrown = await sendVoiceNote({ settings: SETTINGS, file, caption: "c", fetch: () => Promise.reject(new Error(`connect failed for bot${BOT}`)), sleep: () => Promise.resolve() });
+    const thrown = await sendVoiceNote({ settings: SETTINGS, file, caption: "c", title: "T", fetch: () => Promise.reject(new Error(`connect failed for bot${BOT}`)), sleep: () => Promise.resolve() });
     expect(thrown).toEqual({ status: "failed", error: "connect failed for bot<redacted>" });
-    const forged = await sendVoiceNote({ settings: SETTINGS, file, caption: "c", fetch: () => Promise.resolve(Response.json({ ok: false, description: "bad\nINFO fake line" }, { status: 400 })) });
+    const forged = await sendVoiceNote({ settings: SETTINGS, file, caption: "c", title: "T", fetch: () => Promise.resolve(Response.json({ ok: false, description: "bad\nINFO fake line" }, { status: 400 })) });
     expect(forged).toEqual({ status: "failed", error: "Telegram answered 400: bad INFO fake line" });
-    const oddId = await sendVoiceNote({ settings: SETTINGS, file, caption: "c", fetch: () => Promise.resolve(Response.json({ ok: true, result: { message_id: "9\nfake" } })) });
+    const oddId = await sendVoiceNote({ settings: SETTINGS, file, caption: "c", title: "T", fetch: () => Promise.resolve(Response.json({ ok: true, result: { message_id: "9\nfake" } })) });
     expect(oddId).toEqual({ status: "sent", messageId: null });
-    const garbled = await sendVoiceNote({ settings: SETTINGS, file, caption: "c", fetch: () => Promise.resolve(new Response("not json", { status: 403 })) });
+    const garbled = await sendVoiceNote({ settings: SETTINGS, file, caption: "c", title: "T", fetch: () => Promise.resolve(new Response("not json", { status: 403 })) });
     expect(garbled).toEqual({ status: "failed", error: "Telegram answered 403: no description" });
-    const real = await sendVoiceNote({ settings: SETTINGS, file: join(tmpdir(), "missing-voice.ogg"), caption: "c" }).catch((e: unknown) => e);
+    const real = await sendVoiceNote({ settings: SETTINGS, file: join(tmpdir(), "missing-voice.ogg"), caption: "c", title: "T" }).catch((e: unknown) => e);
     expect(real).toBeInstanceOf(Error);
+  });
+});
+
+describe("findReportUrl", () => {
+  const issues = [
+    { title: "Pawl morning report 2026-12-23: 9 fixes verified, 1 refused", html_url: "https://github.com/owner/pawl/pull/64", pull_request: {} },
+    { title: "Pawl morning report 2026-12-22: 0 fixes verified", html_url: "https://github.com/owner/pawl/issues/50" },
+    { title: "Pawl morning report 2026-12-23: 9 fixes verified, 1 refused", html_url: "https://github.com/owner/pawl/issues/63" },
+  ];
+
+  it("finds the night's report issue by its title, never a PR, and sends the token when there is one", async () => {
+    const seen: { url: string; auth: string | undefined }[] = [];
+    const fetchFn: typeof fetch = (input, init) => {
+      seen.push({ url: urlOf(input).toString(), auth: (init?.headers as Record<string, string> | undefined)?.authorization });
+      return Promise.resolve(Response.json(issues));
+    };
+    expect(await findReportUrl("owner/pawl", "2026-12-23", { token: "t", fetch: fetchFn })).toBe("https://github.com/owner/pawl/issues/63");
+    expect(seen[0]).toEqual({ url: "https://api.github.com/repos/owner/pawl/issues?state=all&per_page=50", auth: "Bearer t" });
+    expect(await findReportUrl("owner/pawl", "2026-12-22", { fetch: fetchFn })).toBe("https://github.com/owner/pawl/issues/50");
+    expect(seen[1]?.auth).toBeUndefined();
+  });
+
+  it("gives null when the issue is missing, GitHub refuses, or a link points elsewhere", async () => {
+    const reply = (body: unknown, status = 200): typeof fetch => () => Promise.resolve(Response.json(body, { status }));
+    expect(await findReportUrl("owner/pawl", "2026-12-01", { fetch: reply(issues) })).toBeNull();
+    expect(await findReportUrl("owner/pawl", "2026-12-23", { fetch: reply({ message: "rate limited" }, 403) })).toBeNull();
+    expect(await findReportUrl("owner/pawl", "2026-12-23", { fetch: reply([{ title: "Pawl morning report 2026-12-23: x", html_url: "https://evil.test/1" }]) })).toBeNull();
+    expect(await findReportUrl("owner/pawl", "2026-12-23", { fetch: () => Promise.reject(new Error("offline")) })).toBeNull();
   });
 });
