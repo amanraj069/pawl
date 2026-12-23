@@ -65,18 +65,21 @@ jobs:
         env:
           REPORT_REPO: ${{ github.repository }}
 
-      # The latest night's handover read aloud, for the player on the Morning page. A failure here
-      # only leaves the player out, so it never stops the deploy.
+      # Every run's handover read aloud, for the player on the Morning page and on each Night page.
+      # A failure here only leaves a player out, so it never stops the deploy.
       - name: Install the voice tools
         id: voice
         if: github.event_name != 'pull_request'
         continue-on-error: true
         run: scripts/voice-setup.sh
 
-      - name: Voice note of the latest night
+      - name: Voice note of every run
         if: github.event_name != 'pull_request' && steps.voice.outcome == 'success'
         continue-on-error: true
-        run: node scripts/morning-voice.ts --out-dir dashboard/public/voice
+        run: |
+          for report in runs/*/morning-report.md; do
+            node scripts/morning-voice.ts --night "$(basename "$(dirname "$report")")" --out-dir dashboard/public/voice || true
+          done
         env:
           REPORT_REPO: ${{ github.repository }}
 

@@ -491,6 +491,33 @@ td.what {
   color: var(--ink-2);
 }
 
+.handover-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.handover-row > .handover {
+  flex: 1 1 520px;
+  min-width: 0;
+}
+
+.phone-shot {
+  display: flex;
+  flex: 0 1 320px;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.phone-shot img {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+
 .handover-foot {
   display: flex;
   flex-wrap: wrap;
