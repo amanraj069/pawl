@@ -42,6 +42,7 @@ import { linkModules } from "../src/modules.ts";
 import { PLAN_FILE, plural } from "../src/planner.ts";
 import { GitHubClient, openActivationPr, openBatchPr, repoSlug, type FileChange, type OpenPrResult } from "../src/prs.ts";
 import { BatchQueue, jobsFromPlan, type BatchJob } from "../src/queue.ts";
+import { initTracing, type TraceSpan, type Tracing } from "../src/tracing.ts";
 import { buildReceipt, readReceipts, receiptPath, writeReceipt, type Receipt } from "../src/receipts.ts";
 import { buildReport, publishReport, wholeNight, writeReportFile, type ActivationSummary } from "../src/reporter.ts";
 import { inNightWindow, nightWindowFor, paceSlot, quietHoursEnd, realSleep, runWindow, trialWindow, waitUntil, workHoursFromEnv, type NightWindow, type StepResult, type WindowSummary } from "../src/scheduler.ts";
@@ -109,6 +110,8 @@ export interface NightIo {
   readonly profiles?: ProfileWriter;
   /** fetch for Telegram, in tests. */
   readonly phoneFetch?: typeof fetch;
+  /** Tracing to Future AGI Observe. Defaults to the real one, which is off without its keys. */
+  readonly tracing?: Tracing;
   /** Analyses main into the candidates project before planning. Tests pass a fake. */
   readonly refresh?: () => Promise<Refreshed>;
   /** Runs the SonarScanner for the refresh. Tests pass a fake. */
@@ -141,6 +144,7 @@ interface Context {
   readonly ladderPath: string;
   readonly now: () => Date;
   readonly budget: BudgetState;
+  readonly tracing: Tracing;
 }
 
 /** What the night's budget allows from here on. */
@@ -489,6 +493,26 @@ async function receiptBefore(ctx: Context, job: BatchJob): Promise<Receipt | nul
 async function runBatch(ctx: Context, job: BatchJob, spend: SpendGuard): Promise<Receipt> {
   const finished = await receiptBefore(ctx, job);
   if (finished !== null) return finished;
+  // One trace per batch in Future AGI Observe. It carries ids and numbers only, never code or file names.
+  return ctx.tracing.span("pawl.batch", { rule: job.rule, batch: job.batchId, omegaRunId: ctx.runId }, (span) => tracedBatch(ctx, job, spend, span));
+}
+
+/** What a batch's trace says about it: ids and numbers that link it to its receipt. */
+function describeBatch(span: TraceSpan, receipt: Receipt, scrub: Scrub): void {
+  const facts: Record<string, string | number | null> = {
+    verdict: receipt.verdict,
+    reason: receipt.reason === null ? null : scrub(receipt.reason.split("\n")[0] ?? "").slice(0, 200),
+    "violations.before": receipt.violations.before,
+    "violations.after": receipt.violations.after,
+    costUsd: receipt.costUsd,
+    trajectoryScore: receipt.trajectoryScore,
+    tirionSessionId: receipt.tirionSessionId,
+    sonarAnalysisId: receipt.sonarAnalysisId,
+  };
+  for (const [key, value] of Object.entries(facts)) if (value !== null) span.setAttribute(key, value);
+}
+
+async function tracedBatch(ctx: Context, job: BatchJob, spend: SpendGuard, span: TraceSpan): Promise<Receipt> {
   const outDir = rawDir(ctx, job.batchId);
   await mkdir(outDir, { recursive: true });
   const checkpoint = await loadCheckpoint(outDir);
@@ -505,13 +529,14 @@ async function runBatch(ctx: Context, job: BatchJob, spend: SpendGuard): Promise
       verification = await (ctx.io.verify ?? realVerify(ctx))(job, solve, patch, ctx.config);
       await saveCheckpoint(outDir, { solve, verification });
     }
-    const receipt = applyTrajectory(buildReceipt({ solve, verification, omegaRunId: ctx.runId, now: ctx.now }), await trajectoryFor(ctx, solve, freshCounts(verification), outDir));
+    const receipt = applyTrajectory(buildReceipt({ solve, verification, omegaRunId: ctx.runId, observeTraceId: span.traceId, now: ctx.now }), await trajectoryFor(ctx, solve, freshCounts(verification), outDir));
     if (receipt.verdict === "accepted") await saveChanges(ctx, job, solve);
     else if (verification !== null) {
       const reason = receipt.reason ?? "a check failed";
       await ctx.ledger.log("refusal", ctx.runId, { batch: job.batchId, rule: job.rule, reason });
       await updateLadder(ctx, (l) => demoteForFailedCheck(l, job.rule, receiptPath(ctx.nightDir, job.batchId), reason, ctx.now()));
     }
+    describeBatch(span, receipt, ctx.scrub);
     await writeReceipt(ctx.nightDir, receipt, ctx.scrub);
     await publishEvidence(ctx, job.batchId);
     return receipt;
@@ -1024,6 +1049,7 @@ async function runNight(io: NightIo, args: NightArgs): Promise<number> {
     ladderPath: io.ladderPath ?? LADDER_FILE,
     now,
     budget: { estimate: 0, spentRules: new Map(), night: null },
+    tracing: io.tracing ?? (await initTracing({ env: io.env, log: io.out })),
   };
   const mode = window === undefined ? { step: prsOnly ? "prs" : "all" } : { step: "window", night: window.name };
   await ctx.ledger.log(prsOnly ? "run.resumed" : "run.started", ctx.runId, mode);
@@ -1045,6 +1071,7 @@ async function runNight(io: NightIo, args: NightArgs): Promise<number> {
     io.out(error.message);
     return 1;
   } finally {
+    await ctx.tracing.shutdown();
     await ctx.local.close?.();
   }
 }

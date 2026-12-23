@@ -68,6 +68,11 @@ export function captionOf(text: string): string {
   return [...kept, last].join("\n").slice(0, CAPTION_LIMIT);
 }
 
+export interface LinkButton {
+  readonly text: string;
+  readonly url: string;
+}
+
 export interface SendVoiceInput {
   readonly settings: PhoneSettings | null;
   readonly file: string;
@@ -75,6 +80,8 @@ export interface SendVoiceInput {
   readonly caption: string;
   /** The track title. Telegram sizes the message to it, so a full line gives the caption room. */
   readonly title: string;
+  /** Links shown as buttons under the message, such as the report and the dashboard. */
+  readonly buttons?: readonly LinkButton[];
   readonly firewall?: ToolFirewall;
   readonly recordDecision?: (decision: OmegaOperationAuthorization) => Promise<unknown>;
   readonly fetch?: typeof fetch;
@@ -96,6 +103,8 @@ async function postVoice(doFetch: typeof fetch, settings: PhoneSettings, audio: 
   form.set("parse_mode", "HTML");
   form.set("title", input.title);
   form.set("performer", "Pawl");
+  const buttons = (input.buttons ?? []).filter((b) => b.url.startsWith("https://"));
+  if (buttons.length > 0) form.set("reply_markup", JSON.stringify({ inline_keyboard: [buttons.map((b) => ({ text: b.text, url: b.url }))] }));
   form.set("audio", audio, "pawl-handover.mp3");
   try {
     // An audio message, not a voice message: Telegram keeps a voice bubble as narrow as its waveform,

@@ -17,9 +17,11 @@ import {
   reportUrl,
   trajectoryByRule,
   vortexLine,
+  waitingActivations,
 } from "../src/site.ts";
 import { main as morningVoice } from "../scripts/morning-voice.ts";
 import { main as siteData } from "../scripts/site-data.ts";
+import type { NightView } from "../src/siteTypes.ts";
 import { solveOutcome, urlOf, verification } from "./fixtures.ts";
 
 const REPO = "owner/pawl";
@@ -286,6 +288,18 @@ describe("site-data script", () => {
   });
 });
 
+describe("waitingActivations", () => {
+  const night = (activations: Partial<NightView["activations"][number]>[]): NightView => ({ activations } as unknown as NightView);
+  const act = { rule: "typescript:S1854", ready: true, prNumber: 100 };
+
+  it("keeps an activation PR of an earlier night until the rule is enforced", () => {
+    const ladder = ensureRule(emptyLadder(), "typescript:S1854", new Date("2026-12-20T00:00:00Z"));
+    expect(waitingActivations([night([act]), night([act, { rule: "r2", ready: false, prNumber: null }, { rule: "r3", ready: true, prNumber: null }])], ladder)).toEqual([{ rule: "typescript:S1854", prNumber: 100 }]);
+    const enforced = { ...ladder, rules: { "typescript:S1854": { ...ladder.rules["typescript:S1854"], state: "enforced" } } } as typeof ladder;
+    expect(waitingActivations([night([act])], enforced)).toEqual([]);
+  });
+});
+
 describe("morning-voice script", () => {
   const ENV = { REPORT_REPO: REPO, PIPER_VOICE: "joe.onnx", TELEGRAM_BOT_TOKEN: "1:token", TELEGRAM_CHAT_ID: "42" };
   const fakeRun = async (file: string, args: readonly string[]): Promise<void> => {
@@ -342,12 +356,14 @@ describe("morning-voice script", () => {
     const caption = sentForms[0]?.get("caption") as string;
     expect(caption).toMatch(/^<b>Pawl handover, Night 2026-12-20<\/b>\n\n<b>Done<\/b>\n/);
     expect(caption.endsWith(`<b>Report</b>\nhttps://github.com/${REPO}/issues/63`)).toBe(true);
+    expect(JSON.parse(sentForms[0]?.get("reply_markup") as string)).toEqual({ inline_keyboard: [[{ text: "Open the report", url: `https://github.com/${REPO}/issues/63` }]] });
     expect(sentForms[0]?.get("title")).toBe("Handover, Night 2026-12-20: 1 fix proved, 2 refused, S3358 ready to switch on");
 
     // When GitHub cannot say, the search link stands in.
     sentForms.length = 0;
-    expect(await morningVoice(["--root", root, "--out", out, "--send"], io(ENV, "2026-12-20T04:00:00.000Z", services(ok, [])).io)).toBe(0);
+    expect(await morningVoice(["--root", root, "--out", out, "--send"], io({ ...ENV, DASHBOARD_URL: "https://owner.github.io/pawl/morning/" }, "2026-12-20T04:00:00.000Z", services(ok, [])).io)).toBe(0);
     expect(sentForms[0]?.get("caption") as string).toContain(`https://github.com/${REPO}/issues?q=`);
+    expect((JSON.parse(sentForms[0]?.get("reply_markup") as string) as { inline_keyboard: { text: string }[][] }).inline_keyboard[0]?.map((b) => b.text)).toEqual(["Open the report", "Open the dashboard"]);
 
     const night1 = io(ENV, "2026-12-19T20:00:00.000Z", services(ok));
     expect(await morningVoice(["--root", root, "--out", out, "--send"], night1.io)).toBe(0);

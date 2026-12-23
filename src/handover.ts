@@ -275,7 +275,13 @@ export function voiceScript(facts: HandoverFacts): string {
 }
 
 /** The handover facts of a night on the dashboard, read back from its receipts, log and ladder. */
-export function factsFromNight(night: Omit<NightView, "handover">, decided: ReadonlySet<string> = new Set()): HandoverFacts {
+export function factsFromNight(
+  night: Omit<NightView, "handover">,
+  decided: ReadonlySet<string> = new Set(),
+  /** Rules an earlier night proved ready whose activation PR still waits for a merge. */
+  stillWaiting: readonly { readonly rule: string; readonly prNumber: number }[] = [],
+): HandoverFacts {
+  const ready = night.activations.flatMap((a) => (a.ready && a.prNumber !== null ? [{ rule: a.rule, prNumber: a.prNumber }] : []));
   const waiting = night.batches.filter((b) => b.verdict === "accepted" && !decided.has(b.batch));
   return {
     name: night.name,
@@ -290,7 +296,7 @@ export function factsFromNight(night: Omit<NightView, "handover">, decided: Read
     crashes: night.crashes.length,
     decided: night.numbers.accepted - waiting.length,
     reviewMinutes: waiting.reduce((sum, b) => sum + (b.reviewMinutes ?? 0), 0),
-    ready: night.activations.flatMap((a) => (a.ready && a.prNumber !== null ? [{ rule: a.rule, prNumber: a.prNumber }] : [])),
+    ready: [...ready, ...stillWaiting.filter((w) => !ready.some((r) => r.rule === w.rule))],
     held: night.activations.filter((a) => !a.ready).map((a) => ({ rule: a.rule, reason: a.reason })),
     promoted: night.moves.filter((m) => m.to === "promoted").map((m) => m.rule),
     demoted: night.moves.filter((m) => m.to === "demoted").map((m) => m.rule),
