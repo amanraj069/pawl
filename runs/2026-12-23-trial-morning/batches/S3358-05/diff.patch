@@ -1,0 +1,34 @@
+diff --git a/src/components/tour/Spotlight.tsx b/src/components/tour/Spotlight.tsx
+index 3074a1f..e30243f 100644
+--- a/src/components/tour/Spotlight.tsx
++++ b/src/components/tour/Spotlight.tsx
+@@ -36,7 +36,12 @@ export function keepTabInside(e: React.KeyboardEvent, card: HTMLElement | null)
+   const buttons = [...card.querySelectorAll<HTMLElement>("button")];
+   const at = buttons.indexOf(document.activeElement as HTMLElement);
+   e.preventDefault();
+-  const to = at < 0 ? (e.shiftKey ? buttons.length - 1 : 0) : (at + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
++  let to: number;
++  if (at < 0) to = e.shiftKey ? buttons.length - 1 : 0;
++  else {
++    const step = e.shiftKey ? -1 : 1;
++    to = (at + step + buttons.length) % buttons.length;
++  }
+   buttons[to]?.focus();
+ }
+ 
+diff --git a/src/services/shopService.ts b/src/services/shopService.ts
+index ac38eee..b6877b5 100644
+--- a/src/services/shopService.ts
++++ b/src/services/shopService.ts
+@@ -291,7 +291,10 @@ export const consumeFutureVoyager = async (
+ 
+ 
+ /** How wide a border is drawn on a picture `size` pixels across: the same for every border */
+-const frameWidth = (size: number) => (size <= 64 ? 2 : size < 128 ? 3 : 4);
++const frameWidth = (size: number) => {
++  if (size <= 64) return 2;
++  return size < 128 ? 3 : 4;
++};
+ 
+ /**
+  * CSS for a picture wearing a border. The default look, retired borders (Obsidian, Graphite) and

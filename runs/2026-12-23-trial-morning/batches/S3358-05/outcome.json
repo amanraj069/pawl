@@ -1,0 +1,38 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S3358",
+  "batchId": "S3358-05",
+  "idempotencyKey": "typescript:S3358:847f79ee2696",
+  "runId": "night-2026-12-23T02-38-45-850Z",
+  "tirionSessionId": "sess_311cf862132c4697",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.106852,
+  "subscriptionCoveredUsd": 0.106852,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/components/tour/Spotlight.tsx",
+      "src/services/shopService.ts"
+    ],
+    "added": 10,
+    "removed": 2,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S3358-05-c5718adb",
+    "branch": "pawl/night-2026-12-23T02-38-45-850Z/S3358-05-c5718adb",
+    "baseSha": "1accc5854b16945395fb843a0b0a01826da3e116",
+    "kept": true
+  },
+  "finalText": "I fixed all three nested ternaries. The type check (`npx --no-install tsc --noEmit`) and ESLint on both files ran offline and passed with no output. Vortex Guide and Vortex Verify aren't available in this session, so neither of them checked the change.\n\nsrc/components/tour/Spotlight.tsx: on line 39, I replaced the ternary that had two ternaries nested inside it with `let to` plus an `if`/`else`. The step is now its own `const step = e.shiftKey ? -1 : 1`, so no ternary is nested. Both violations on that line are fixed, and the computed index is the same as before.\nsrc/services/shopService.ts: on line 294, I turned `frameWidth` into a function body. An early `if (size <= 64) return 2;` is followed by a single `size < 128 ? 3 : 4`, so there's no nested ternary and the results are unchanged."
+}
