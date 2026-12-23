@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S6848",
+  "batchId": "S6848-01",
+  "idempotencyKey": "typescript:S6848:9f927ca183d1",
+  "runId": "night-2026-12-23T05-06-11-879Z",
+  "tirionSessionId": "sess_d77dc5864de33c3f",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.211705,
+  "subscriptionCoveredUsd": 0.211705,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/academia/[semesterId]/page.tsx",
+      "src/app/dashboard/academia/page.tsx",
+      "src/app/dashboard/notes/components/TableToolbar.tsx"
+    ],
+    "added": 23,
+    "removed": 2,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S6848-01-4fa9cf6f",
+    "branch": "pawl/night-2026-12-23T05-06-11-879Z/S6848-01-4fa9cf6f",
+    "baseSha": "05a26776713112d8ec801ab623d196b9e2ec244e",
+    "kept": true
+  },
+  "finalText": "I fixed all three violations. Type check (`npx --no-install tsc --noEmit`) and ESLint both pass on the three files. I couldn't run Vortex Guide or Vortex Verify because they aren't among this session's tools.\n\n- `src/app/dashboard/academia/[semesterId]/page.tsx`: the clickable course header `div` now has `role=\"button\"`, `tabIndex={0}`, `aria-expanded` and an Enter/Space `onKeyDown` that calls the same `toggleCourseExpand`. That makes it a proper interactive element. The key handler only acts on the header itself, so pressing Enter on the nested Toggle or Edit buttons doesn't toggle twice.\n- `src/app/dashboard/academia/page.tsx`: the semester card `div` now has `role=\"button\"`, `tabIndex={0}` and an Enter/Space `onKeyDown` that runs the same drag check and `handleNavigate`. That makes it a proper interactive element.\n- `src/app/dashboard/notes/components/TableToolbar.tsx`: added `role=\"presentation\"` to the full-screen backdrop that closes the menu. It is only a mouse catch-area, and Escape is already handled by the menu.\n\nChoices to check:\n- **`press-none` on both cards.** `globals.css` gives every `[role=\"button\"]` a scale-down effect when pressed. I added the file's own `press-none` opt-out class so the cards look and click exactly as before. If you'd rather have the press effect, drop that class.\n- **Keyboard support is new.** Mouse behaviour is unchanged. The two cards can now also be reached with Tab and opened with Enter or Space, which is what the rule asks for.\n- **Backdrop.** I used `role=\"presentation\"` there instead of `role=\"button\"`. That assumes the rule accepts a presentation role, as the jsx-a11y check it is based on does. Vortex Verify couldn't confirm this."
+}

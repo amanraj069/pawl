@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S6848",
+  "batchId": "S6848-03",
+  "idempotencyKey": "typescript:S6848:2e7e0add8497",
+  "runId": "night-2026-12-23T05-23-25-480Z",
+  "tirionSessionId": "sess_1cb722f78080a55d",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.443493,
+  "subscriptionCoveredUsd": 0.443493,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/notes/NotesGrid.tsx",
+      "src/app/dashboard/notes/NotesList.tsx",
+      "src/app/dashboard/notes/NotesSidebar.tsx"
+    ],
+    "added": 86,
+    "removed": 1,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S6848-03-31fc4410",
+    "branch": "pawl/night-2026-12-23T05-23-25-480Z/S6848-03-31fc4410",
+    "baseSha": "05a26776713112d8ec801ab623d196b9e2ec244e",
+    "kept": true
+  },
+  "finalText": "I fixed every violation of the rule in the three files. The type check (`npx --no-install tsc --noEmit`) passes. ESLint also passes with `jsx-a11y/no-static-element-interactions`, the ESLint check this rule matches, switched on. Vortex Guide and Vortex Verify are not available in this session, so I couldn't run them.\n\nThings the reviewer should know:\n- **Keyboard behaviour is new.** Each fixed element can now be reached with Tab and opened with Enter or Space. Mouse behaviour is unchanged.\n- **No nested buttons.** I didn't turn the cards, rows and spans into real `<button>`s, because most of them hold buttons (or already sit inside one), and a button inside a button isn't valid HTML.\n- **Small visual change.** `globals.css` already styles `[role=\"button\"]`, so these elements now get the app's press scale (shrink slightly while pressed) and focus outline.\n- **Inner buttons don't open the card.** On the card, the list row and the Categories header, the key handler only acts when the element itself has focus. That stops Enter on an inner button from also triggering the parent.\n\n- `src/app/dashboard/notes/NotesGrid.tsx`: added `aria-hidden=\"true\"` to the two full-screen click-away backdrops behind the sort and category menus, so the rule no longer counts them. Gave the note card `role=\"button\"`, `tabIndex={0}` and an Enter/Space handler that calls `onSelectNote` as the click does.\n- `src/app/dashboard/notes/NotesList.tsx`: gave the note row `role=\"button\"`, `tabIndex={0}` and an Enter/Space handler that calls `onSelect` as the click does.\n- `src/app/dashboard/notes/NotesSidebar.tsx`: gave seven clickable `div`/`span` elements `role=\"button\"`, `tabIndex={0}` and an Enter/Space handler that does the same as the click: the Categories header, the add-category icon, the category label, the Uncategorised row, and NoteRow's restore, delete and trash icons. Where the click handler stops propagation, the key handler does too; the Uncategorised handler calls `click()` on the row to reuse its existing click logic."
+}
