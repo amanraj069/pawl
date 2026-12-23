@@ -174,12 +174,13 @@ function escapeHtml(text: string): string {
 /**
  * The phone message: one short section per thing you need to know, with a blank line between sections.
  * With html, headings are bold for Telegram's HTML captions, and the text is escaped.
+ * With a null link the Report section is left out, for a message whose buttons carry the link.
  */
-export function phoneText(facts: HandoverFacts, link = "<issue link>", html = false): string {
+export function phoneText(facts: HandoverFacts, link: string | null = "<issue link>", html = false): string {
   const text = html ? escapeHtml : (t: string) => t;
   const heading = (t: string): string => (html ? `<b>${t}</b>` : t);
   const problems = problemsOf(facts);
-  const shown = problems.slice(0, 3).map((p) => `• ${text(p.text)}`);
+  const shown = problems.slice(0, 3).map((p) => `• ${text(shortProblem(p.text))}`);
   if (problems.length > 3) shown.push(`• And ${String(problems.length - 3)} more in the report`);
   const moves = [...facts.promoted.map((r) => `${shortRule(r)} promoted`), ...facts.demoted.map((r) => `${shortRule(r)} demoted`)];
   const sections: (readonly string[])[] = [
@@ -188,10 +189,15 @@ export function phoneText(facts: HandoverFacts, link = "<issue link>", html = fa
     [heading("Needs you"), text(firstThing(facts))],
     [heading("Went wrong"), ...(shown.length === 0 ? ["Nothing"] : shown)],
     ...(moves.length === 0 ? [] : [[heading("Ladder"), moves.join(", ")]]),
-    [heading("Shift"), `${shortDuration(facts.unattendedMs)} unattended, ${plural(facts.crashes, "crash", "crashes")}, ${money(facts.costUsd)}`],
-    [heading("Report"), text(link)],
+    ...(link === null ? [] : [[heading("Report"), text(link)]]),
   ];
   return sections.map((lines) => lines.join("\n")).join("\n\n");
+}
+
+/** A problem cut to fit a phone: long ids such as lease ids are dropped, and the line is capped. */
+function shortProblem(problem: string): string {
+  const plain = problem.split(/\s+/).filter((word) => !/^[a-z]+-[0-9a-f]{8}-[0-9a-f-]{20,}$/.test(word)).join(" ");
+  return plain.length <= 180 ? plain : `${plain.slice(0, 177).trimEnd()}...`;
 }
 
 /** The title of the audio note. Telegram sizes the message to it, so it says the night in one line. */
@@ -263,7 +269,6 @@ export function voiceScript(facts: HandoverFacts): string {
   }
   if (facts.promoted.length > 0) lines.push(`Rule ${spokenList(facts.promoted.map(spokenRule))} earned its promotion.`);
   if (facts.demoted.length > 0) lines.push(`Rule ${spokenList(facts.demoted.map(spokenRule))} drops back to demoted, because one of its fixes failed a check.`);
-  if (facts.crashes > 0) lines.push(`I crashed ${plural(facts.crashes, "time")} and picked up from my own notes.`);
   const waiting = facts.fixes - facts.decided;
   if (waiting > 0) lines.push(`Your review takes about ${plural(facts.reviewMinutes, "minute")}.`);
   const steps = problemsOf(facts).length - refusalLines(facts.refusals).length;

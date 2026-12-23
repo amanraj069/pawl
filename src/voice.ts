@@ -47,12 +47,18 @@ export async function makeVoiceNote(script: string, out: string, tools: VoiceToo
   try {
     const wav = join(dir, "voice.wav");
     await exec(tools.piper, ["--model", tools.model, "--output-file", wav, "--sentence-silence", "0.25"], script);
-    // Mono speech at 48 kbit/s keeps half a minute near 200 KB and sounds clear.
-    await exec(tools.ffmpeg, ["-loglevel", "error", "-y", "-i", wav, "-c:a", "libmp3lame", "-b:a", "48k", "-ac", "1", "-ar", "22050", out]);
+    // An .ogg file is Opus, which Telegram plays as a voice message. Anything else is MP3, which every browser plays.
+    const codec = isVoiceFile(out) ? ["-c:a", "libopus", "-b:a", "32k", "-ac", "1", "-ar", "48000", "-application", "voip"] : ["-c:a", "libmp3lame", "-b:a", "48k", "-ac", "1", "-ar", "22050"];
+    await exec(tools.ffmpeg, ["-loglevel", "error", "-y", "-i", wav, ...codec, out]);
     return (await stat(out)).size;
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+}
+
+/** An Ogg Opus file goes out as a voice message, with a waveform and playback speed. */
+function isVoiceFile(file: string): boolean {
+  return file.toLowerCase().endsWith(".ogg");
 }
 
 /** The caption under the voice note: the handover text, cut at a line so it fits. */
@@ -101,15 +107,18 @@ async function postVoice(doFetch: typeof fetch, settings: PhoneSettings, audio: 
   form.set("chat_id", settings.chatId);
   form.set("caption", captionOf(input.caption));
   form.set("parse_mode", "HTML");
-  form.set("title", input.title);
-  form.set("performer", "Pawl");
   const buttons = (input.buttons ?? []).filter((b) => b.url.startsWith("https://"));
   if (buttons.length > 0) form.set("reply_markup", JSON.stringify({ inline_keyboard: [buttons.map((b) => ({ text: b.text, url: b.url }))] }));
-  form.set("audio", audio, "pawl-handover.mp3");
+  // Ogg Opus is a voice message. An MP3 is an audio file with a title, which Telegram Desktop draws wider.
+  const voice = isVoiceFile(input.file);
+  if (voice) form.set("voice", audio, "pawl-handover.ogg");
+  else {
+    form.set("title", input.title);
+    form.set("performer", "Pawl");
+    form.set("audio", audio, "pawl-handover.mp3");
+  }
   try {
-    // An audio message, not a voice message: Telegram keeps a voice bubble as narrow as its waveform,
-    // while an audio bubble widens to its title, so the handover under it reads at full width.
-    const response = await doFetch(`https://api.telegram.org/bot${settings.botToken}/sendAudio`, { method: "POST", body: form });
+    const response = await doFetch(`https://api.telegram.org/bot${settings.botToken}/${voice ? "sendVoice" : "sendAudio"}`, { method: "POST", body: form });
     const body = (await response.json().catch(() => ({}))) as { ok?: boolean; description?: string; result?: { message_id?: number } };
     if (response.ok && body.ok === true) {
       // Only a whole number is kept, so nothing a server sends back can write into a log line.
@@ -122,7 +131,7 @@ async function postVoice(doFetch: typeof fetch, settings: PhoneSettings, audio: 
   }
 }
 
-/** Sends the voice note with Telegram's sendAudio. A failure is returned, never thrown. Retries once on a busy server. */
+/** Sends the voice note with Telegram's sendVoice, or sendAudio for an MP3. A failure is returned, never thrown. Retries once on a busy server. */
 export async function sendVoiceNote(input: SendVoiceInput): Promise<SendOutcome> {
   const { settings } = input;
   if (settings === null) return { status: "off" };
@@ -133,7 +142,7 @@ export async function sendVoiceNote(input: SendVoiceInput): Promise<SendOutcome>
   }
   const doFetch = input.fetch ?? fetch;
   const sleep = input.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-  const audio = new Blob([await readFile(input.file)], { type: "audio/mpeg" });
+  const audio = new Blob([await readFile(input.file)], { type: isVoiceFile(input.file) ? "audio/ogg" : "audio/mpeg" });
   let attempt = await postVoice(doFetch, settings, audio, input);
   if (!("sent" in attempt) && attempt.retry) {
     await sleep(3000);

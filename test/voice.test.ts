@@ -51,7 +51,7 @@ describe("voiceFromEnv", () => {
 });
 
 describe("makeVoiceNote", () => {
-  it("reads the script to Piper, encodes MP3 with ffmpeg and cleans up after itself", async () => {
+  it("reads the script to Piper, encodes Opus for a voice message or MP3 for a browser, and cleans up after itself", async () => {
     const tools = fakeTools();
     const out = join(tmpdir(), `pawl-test-${String(Date.now())}.ogg`);
     const size = await makeVoiceNote("Good morning.", out, { piper: "piper", model: "joe.onnx", ffmpeg: "ffmpeg", run: tools.run });
@@ -59,7 +59,10 @@ describe("makeVoiceNote", () => {
     const [piper, ffmpeg] = tools.calls;
     expect(piper?.input).toBe("Good morning.");
     expect(piper?.args.slice(0, 2)).toEqual(["--model", "joe.onnx"]);
-    expect(ffmpeg?.args).toContain("libmp3lame");
+    expect(ffmpeg?.args).toContain("libopus");
+    const mp3 = fakeTools();
+    await makeVoiceNote("Good morning.", out.replace(".ogg", ".mp3"), { piper: "piper", model: "joe.onnx", ffmpeg: "ffmpeg", run: mp3.run });
+    expect(mp3.calls.find((c) => c.file === "ffmpeg")?.args).toContain("libmp3lame");
     expect(ffmpeg?.args.at(-1)).toBe(out);
     expect(existsSync(workDir(tools.calls))).toBe(false);
   });
@@ -116,7 +119,7 @@ describe("sendVoiceNote", () => {
     expect(seen).toEqual(["notify.phone deny"]);
   });
 
-  it("sends one audio message with the handover as its HTML caption, retrying once on a busy server", async () => {
+  it("sends one voice message with the handover as its HTML caption, retrying once on a busy server", async () => {
     const file = await voiceFile();
     const sent: { url: string; form: FormData }[] = [];
     const replies = [new Response("busy", { status: 502 }), Response.json({ ok: true, result: { message_id: 9 } })];
@@ -139,20 +142,31 @@ describe("sendVoiceNote", () => {
     expect(outcome).toEqual({ status: "sent", messageId: "9" });
     expect(waits).toEqual([3000]);
     expect(sent).toHaveLength(2);
-    expect(sent[0]?.url).toBe(`https://api.telegram.org/bot${BOT}/sendAudio`);
+    expect(sent[0]?.url).toBe(`https://api.telegram.org/bot${BOT}/sendVoice`);
     const form = sent[1]?.form;
     expect(form?.get("chat_id")).toBe("42");
     expect(form?.get("caption")).toBe("Pawl handover\nReport: link");
     expect(form?.get("parse_mode")).toBe("HTML");
-    expect(form?.get("title")).toBe("Handover, Night 2026-12-20: 3 fixes proved, 0 refused");
-    expect(form?.get("performer")).toBe("Pawl");
+    expect(form?.has("title")).toBe(false);
     expect(form?.has("reply_markup")).toBe(false);
-    const voice = form?.get("audio") as File;
-    expect(voice.name).toBe("pawl-handover.mp3");
-    expect(voice.type).toBe("audio/mpeg");
+    const voice = form?.get("voice") as File;
+    expect(voice.name).toBe("pawl-handover.ogg");
+    expect(voice.type).toBe("audio/ogg");
     expect(await voice.text()).toBe("OggS");
     const noId = await sendVoiceNote({ settings: SETTINGS, file, caption: "c", title: "T", fetch: () => Promise.resolve(Response.json({ ok: true })) });
     expect(noId).toEqual({ status: "sent", messageId: null });
+    // An MP3 goes out as an audio file with its title.
+    const mp3 = file.replace(".ogg", ".mp3");
+    await writeFile(mp3, "ID3");
+    const audioForms: FormData[] = [];
+    const asAudio: typeof fetch = (url, init) => {
+      audioForms.push(init?.body as FormData);
+      expect(urlOf(url).pathname.endsWith("/sendAudio")).toBe(true);
+      return Promise.resolve(Response.json({ ok: true, result: { message_id: 8 } }));
+    };
+    expect((await sendVoiceNote({ settings: SETTINGS, file: mp3, caption: "c", title: "Handover", fetch: asAudio })).status).toBe("sent");
+    expect(audioForms[0]?.get("title")).toBe("Handover");
+    expect((audioForms[0]?.get("audio") as File).type).toBe("audio/mpeg");
   });
 
   it("gives up at once on a refusal, and never lets the bot token out", async () => {

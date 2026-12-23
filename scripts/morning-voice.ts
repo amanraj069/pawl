@@ -130,7 +130,7 @@ function say(outcome: SendOutcome, what: string, io: VoiceIo): number {
 /** One tap to the report and, when DASHBOARD_URL is set, to the dashboard. */
 function buttonsOf(link: string, env: NodeJS.ProcessEnv): LinkButton[] {
   const dashboard = (env.DASHBOARD_URL ?? "").trim();
-  return [{ text: "Open the report", url: link }, ...(dashboard === "" ? [] : [{ text: "Open the dashboard", url: dashboard }])];
+  return [{ text: "Report", url: link }, ...(dashboard === "" ? [] : [{ text: "Dashboard", url: dashboard }])];
 }
 
 /** Sends the one morning message: the audio note with the written handover as its caption. */
@@ -139,7 +139,8 @@ async function send(file: string, message: Message, configPath: string, io: Voic
   const outcome = await sendVoiceNote({
     settings: phoneFromEnv(io.env),
     file,
-    caption: message.scrub(phoneText(message.facts, link, true)),
+    // The buttons carry the report link, so the caption leaves it out.
+    caption: message.scrub(phoneText(message.facts, null, true)),
     title: message.scrub(audioTitle(message.facts)),
     buttons: buttonsOf(link, io.env),
     firewall: await firewallOf(configPath, io),

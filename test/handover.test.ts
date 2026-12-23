@@ -152,9 +152,6 @@ describe("what went wrong and what needs you", () => {
         "Ladder",
         "S9383 promoted",
         "",
-        "Shift",
-        "6h 15m unattended, 0 crashes, $3.22",
-        "",
         "Report",
         "https://example.test/issues/1",
       ].join("\n"),
@@ -163,6 +160,13 @@ describe("what went wrong and what needs you", () => {
     expect(phoneText(QUIET)).not.toContain("Ladder");
     expect(phoneText({ ...QUIET, demoted: ["typescript:S3358"] })).toContain("Ladder\nS3358 demoted");
     expect(phoneText(QUIET).endsWith("Report\n<issue link>")).toBe(true);
+  });
+
+  it("leaves the Report section out when buttons carry the link, and keeps internal ids off the phone", () => {
+    const text = phoneText({ ...QUIET, stepProblems: ["The crew stopped with an error: Cannot fail: lease lease-c1ea4010-b4c2-4eca-875f-27e8c4f9c026 is stale (superseded or already settled)."] }, null);
+    expect(text).not.toContain("Report");
+    expect(text).toContain("• The crew stopped with an error: Cannot fail: lease is stale (superseded or already settled).");
+    expect(phoneText({ ...QUIET, stepProblems: ["x".repeat(300)] }, null)).toContain(`• ${"x".repeat(177)}...`);
   });
 
   it("writes bold headings for Telegram and escapes the text, and names a daytime run without calling it a trial", () => {
@@ -198,7 +202,7 @@ describe("the voice note", () => {
     const script = voiceScript({ ...QUIET, trial: true, crashes: 2, ready: [{ rule: "typescript:S4624", prNumber: 9 }], demoted: ["typescript:S1", "typescript:S2"], limits: ["x"], refusals: [{ batch: "a", rule: "r", reason: "scope: 1 file outside the batch" }] });
     expect(script).toContain("handover from today's run");
     expect(script).not.toMatch(/\b(trial|test|demo)\b/i);
-    expect(script).toContain("I crashed 2 times and picked up from my own notes.");
+    expect(script).not.toContain("crashed");
     expect(script).toContain("I could not prove a single fix, so I opened no pull requests.");
     expect(script).toContain("I turned down 1 batch I could not prove, because the fix reached outside its own files.");
     expect(script).toContain("Rule S 1 and S 2 drops back to demoted, because one of its fixes failed a check.");
