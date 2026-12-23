@@ -146,6 +146,7 @@ describe("sendVoiceNote", () => {
     expect(form?.get("parse_mode")).toBe("HTML");
     expect(form?.get("title")).toBe("Handover, Night 2026-12-20: 3 fixes proved, 0 refused");
     expect(form?.get("performer")).toBe("Pawl");
+    expect(form?.has("reply_markup")).toBe(false);
     const voice = form?.get("audio") as File;
     expect(voice.name).toBe("pawl-handover.mp3");
     expect(voice.type).toBe("audio/mpeg");

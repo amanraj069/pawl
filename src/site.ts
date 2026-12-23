@@ -318,8 +318,27 @@ export async function buildNight(ctx: NightContext, runsDir: string, name: strin
     stretches: summary.runs,
     log: logEntries(entries),
   };
-  const decided = new Set(buildDecisions(ctx.ladder).filter((d) => d.night === null || d.night === name).map((d) => d.batch));
-  return { ...night, handover: handoverView(factsFromNight(night, decided), night.reportUrl, night.humanInputs) };
+  return { ...night, handover: handoverOf(night, ctx.ladder) };
+}
+
+function handoverOf(night: Omit<NightView, "handover">, ladder: Ladder, stillWaiting: readonly { rule: string; prNumber: number }[] = []): NightView["handover"] {
+  const decided = new Set(buildDecisions(ladder).filter((d) => d.night === null || d.night === night.name).map((d) => d.batch));
+  return handoverView(factsFromNight(night, decided, stillWaiting), night.reportUrl, night.humanInputs);
+}
+
+/**
+ * Activation PRs of earlier nights that still wait for a merge. The newest handover keeps asking for
+ * them, so a rule that is ready is never forgotten because a later run came after it.
+ */
+export function waitingActivations(older: readonly NightView[], ladder: Ladder): { rule: string; prNumber: number }[] {
+  const out: { rule: string; prNumber: number }[] = [];
+  for (const night of older) {
+    for (const a of night.activations) {
+      if (!a.ready || a.prNumber === null || ladder.rules[a.rule]?.state === "enforced") continue;
+      if (!out.some((o) => o.rule === a.rule)) out.push({ rule: a.rule, prNumber: a.prNumber });
+    }
+  }
+  return out;
 }
 
 // Rules
@@ -401,6 +420,8 @@ export async function buildSite(input: SiteInput): Promise<Site> {
     }
   }
   nights.sort((a, b) => b.openedAt.localeCompare(a.openedAt));
+  const [newest, ...older] = nights;
+  if (newest !== undefined) nights[0] = { ...newest, handover: handoverOf(newest, ladder, waitingActivations(older, ladder)) };
   let plugTest: PlugTestResult | null = null;
   try {
     plugTest = await readPlugTest(input.plugTestPath);

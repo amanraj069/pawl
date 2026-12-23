@@ -13,7 +13,7 @@ import { audioTitle, factsFromNight, phoneText, type HandoverFacts } from "../sr
 import { phoneFromEnv, sendPhoneSummary, type SendOutcome } from "../src/notify.ts";
 import { scrubFromEnv } from "../src/scrub.ts";
 import { PLUG_TEST_FILE, buildSite } from "../src/site.ts";
-import { findReportUrl, makeVoiceNote, sendVoiceNote, voiceFromEnv, type Run, type VoiceTools } from "../src/voice.ts";
+import { findReportUrl, makeVoiceNote, sendVoiceNote, voiceFromEnv, type LinkButton, type Run, type VoiceTools } from "../src/voice.ts";
 import { ToolFirewall } from "../src/workflow.ts";
 
 export interface VoiceIo {
@@ -54,7 +54,9 @@ export async function main(argv: readonly string[], io: VoiceIo): Promise<number
   if (argv.includes("--text-only")) return 0;
 
   const decided = new Set(site.decisions.filter((d) => d.night === null || d.night === night.name).map((d) => d.batch));
-  const facts = factsFromNight(night, decided);
+  // The newest handover keeps asking for a rule an earlier night proved ready, until its PR is merged.
+  const waiting = night.name === site.nights[0]?.name ? site.rules.flatMap((r) => (r.activation?.ready === true && r.activation.prNumber !== null && r.state !== "enforced" ? [{ rule: r.rule, prNumber: r.activation.prNumber }] : [])) : [];
+  const facts = factsFromNight(night, decided, waiting);
   const message: Message = { facts, scrub, link: night.reportUrl };
   const tools = voiceFromEnv(io.env);
   if (tools === null) {
@@ -125,6 +127,12 @@ function say(outcome: SendOutcome, what: string, io: VoiceIo): number {
   return outcome.status === "failed" ? 1 : 0;
 }
 
+/** One tap to the report and, when DASHBOARD_URL is set, to the dashboard. */
+function buttonsOf(link: string, env: NodeJS.ProcessEnv): LinkButton[] {
+  const dashboard = (env.DASHBOARD_URL ?? "").trim();
+  return [{ text: "Open the report", url: link }, ...(dashboard === "" ? [] : [{ text: "Open the dashboard", url: dashboard }])];
+}
+
 /** Sends the one morning message: the audio note with the written handover as its caption. */
 async function send(file: string, message: Message, configPath: string, io: VoiceIo): Promise<number> {
   const link = await reportLink(message, io);
@@ -133,6 +141,7 @@ async function send(file: string, message: Message, configPath: string, io: Voic
     file,
     caption: message.scrub(phoneText(message.facts, link, true)),
     title: message.scrub(audioTitle(message.facts)),
+    buttons: buttonsOf(link, io.env),
     firewall: await firewallOf(configPath, io),
     ...(io.fetch === undefined ? {} : { fetch: io.fetch }),
     ...(io.sleep === undefined ? {} : { sleep: io.sleep }),

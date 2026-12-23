@@ -807,6 +807,38 @@ describe("rule activation", () => {
     return { s, seen, io, runs, night: join(runs, "2026-12-19-trial") };
   }
 
+  it("traces each batch to Future AGI Observe and keeps the trace id in its receipt", async () => {
+    const spans: { name: string; attributes: Record<string, unknown> }[] = [];
+    let shutDown = 0;
+    const tracing: NonNullable<NightIo["tracing"]> = {
+      enabled: true,
+      reason: "tracing on",
+      span: (name, attributes, fn) => {
+        const record = { name, attributes: { ...attributes } as Record<string, unknown> };
+        spans.push(record);
+        return fn({ traceId: `trace-${String(spans.length)}`, setAttribute: (k, v) => { record.attributes[k] = v; } });
+      },
+      shutdown: () => {
+        shutDown += 1;
+        return Promise.resolve();
+      },
+    };
+    const { night } = await trial({ tracing });
+    const receipts = await readReceipts(night);
+    expect(spans).toHaveLength(receipts.length);
+    expect(new Set(receipts.map((r) => r.observeTraceId))).toEqual(new Set(spans.map((_, i) => `trace-${String(i + 1)}`)));
+    expect(receipts.every((r) => !r.pending.includes("observeTraceId"))).toBe(true);
+    const [first] = spans;
+    expect(first?.name).toBe("pawl.batch");
+    expect(first?.attributes).toMatchObject({ verdict: "accepted", rule: receipts[0]?.rule, omegaRunId: receipts[0]?.omegaRunId });
+    expect(JSON.stringify(spans)).not.toMatch(/src\/|MoonBase/);
+    expect(shutDown).toBe(1);
+    // Without the keys tracing is off, says so once and the receipts mark the trace as pending.
+    const off = await trial();
+    expect(off.s.lines).toContain("tracing off, FI_API_KEY and FI_SECRET_KEY not set");
+    expect((await readReceipts(off.night)).every((r) => r.observeTraceId === null)).toBe(true);
+  });
+
   it("does not prove a rule again when the same night is started again", async () => {
     const { seen, io, runs } = await trial();
     expect(seen).toHaveLength(1);

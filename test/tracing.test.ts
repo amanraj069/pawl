@@ -29,6 +29,7 @@ function fakeSdk(): { sdk: FiCoreSdk; spans: FakeSpan[]; register: ReturnType<ty
           setStatus: (s: { code: number; message?: string }) => { record.status = s; },
           recordException: (e: Error) => { record.exceptions.push(e); },
           end: () => { record.ended = true; },
+          spanContext: () => ({ traceId: "trace-0001" }),
         };
         return fn(span as never);
       },
@@ -106,6 +107,18 @@ describe("initTracing with both keys set", () => {
 
     await tracing.shutdown();
     expect(fake.shutdown).toHaveBeenCalledOnce();
+  });
+
+  it("hands the work its trace id, null when tracing is off, and never fails on shutdown", async () => {
+    const { sdk } = fakeSdk();
+    const on = await initTracing({ env: KEYS, log: () => undefined, loadSdk: () => Promise.resolve(sdk) });
+    expect(await on.span("s", {}, (span) => Promise.resolve(span.traceId))).toBe("trace-0001");
+    const off = await initTracing({ env: {}, log: () => undefined });
+    expect(await off.span("s", {}, (span) => Promise.resolve(span.traceId))).toBeNull();
+    const broken: FiCoreSdk = { ...sdk, register: () => ({ getTracer: () => ({ startActiveSpan: (_n, fn) => fn({ setAttribute: () => undefined, setStatus: () => undefined, recordException: () => undefined, end: () => undefined }) }), shutdown: () => Promise.reject(new Error("offline")) }) };
+    const tracing = await initTracing({ env: KEYS, log: () => undefined, loadSdk: () => Promise.resolve(broken) });
+    expect(await tracing.span("s", {}, (span) => Promise.resolve(span.traceId))).toBeNull();
+    await expect(tracing.shutdown()).resolves.toBeUndefined();
   });
 
   it("marks the span as failed and rethrows when the work fails", async () => {

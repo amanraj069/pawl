@@ -116,6 +116,7 @@ https://github.com/amanraj069/pawl/issues/63
 - **What needs you comes first.** A rule that is ready to switch on leads, then the fixes to review with the minutes they take.
 - **What went wrong is never hidden.** Refusals are grouped by reason, and limits, failed steps and restarts are listed in plain words. A quiet night says "Nothing".
 - **A voice note.** The crew reads the handover aloud in about 40 seconds, so you can hear it before you open a laptop. The speech is made on the runner by [Piper](https://github.com/OHF-Voice/piper1-gpl), an open source engine, with the Joe voice (CC0). No cloud speech service hears your report. The dashboard plays the same recording and shows its transcript.
+- **One tap.** Buttons under the message open the report and the dashboard.
 - **Morning only.** The firewall denies the phone tool during the quiet hours, so nothing can wake you. If the audio cannot be made, the written handover goes out on its own.
 - **Ready to paste.** The dashboard card has a copy button for Slack or Discord.
 
@@ -170,7 +171,7 @@ There are no invented issues, commits or gates. The app the crew works on is a p
 | **Promotion rules** | Decide when a rule moves up or down the trust ladder. |
 | **Gateway** | Sends the written handover through Telegram. |
 
-Traces go to Future AGI Observe when `FI_API_KEY` and `FI_SECRET_KEY` are both set. Without them Pawl logs one line saying tracing is off and carries on.
+Every batch of a night is one trace in Future AGI Observe when `FI_API_KEY` and `FI_SECRET_KEY` are both set. The trace carries the rule, the verdict, the violation counts, the cost, the trajectory score and the ids of the Tirion session and the SonarQube analysis, and its id is saved in the batch's receipt. It never carries code or file names. Without the keys Pawl logs one line saying tracing is off and carries on. Runs before the day run of 23 December 2026 sent no traces, so their receipts mark the trace as pending.
 
 ## Tirion and SonarQube
 

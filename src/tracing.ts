@@ -6,6 +6,8 @@ export const DEFAULT_PROJECT_NAME = "pawl";
 export type SpanAttributes = Readonly<Record<string, string | number | boolean>>;
 
 export interface TraceSpan {
+  /** The id of the trace this span belongs to, or null when tracing is off. */
+  readonly traceId: string | null;
   setAttribute(key: string, value: string | number | boolean): void;
 }
 
@@ -18,7 +20,9 @@ export interface Tracing {
 }
 
 // The small part of @traceai/fi-core and OpenTelemetry that Pawl uses.
-interface SdkSpan extends TraceSpan {
+interface SdkSpan {
+  setAttribute(key: string, value: string | number | boolean): void;
+  spanContext?(): { traceId?: string };
   setStatus(status: { code: number; message?: string }): void;
   recordException(error: Error): void;
   end(): void;
@@ -52,6 +56,7 @@ export function missingTracingKeys(env: NodeJS.ProcessEnv): string[] {
 }
 
 const noopSpan: TraceSpan = {
+  traceId: null,
   setAttribute: () => undefined,
 };
 
@@ -82,7 +87,8 @@ function enabledTracing(provider: SdkProvider, projectName: string): Tracing {
       tracer.startActiveSpan(name, async (span) => {
         for (const [key, value] of Object.entries(attributes)) span.setAttribute(key, value);
         try {
-          return await fn(span);
+          const traceId = span.spanContext?.().traceId ?? null;
+          return await fn({ traceId, setAttribute: (key, value) => { span.setAttribute(key, value); } });
         } catch (error) {
           const err = error instanceof Error ? error : new Error(String(error));
           span.recordException(err);
@@ -92,7 +98,8 @@ function enabledTracing(provider: SdkProvider, projectName: string): Tracing {
           span.end();
         }
       }),
-    shutdown: () => provider.shutdown(),
+    // A trace that cannot be sent must never fail the night.
+    shutdown: () => provider.shutdown().catch(() => undefined),
   };
 }
 
