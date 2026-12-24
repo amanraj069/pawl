@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S6848",
+  "batchId": "S6848-05",
+  "idempotencyKey": "typescript:S6848:b4706d3f7c4e",
+  "runId": "night-2026-12-23T20-40-55-012Z",
+  "tirionSessionId": "sess_84277eea614245da",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.199057,
+  "subscriptionCoveredUsd": 0.199057,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/components/ActivityGraph.tsx",
+      "src/components/goals/GoalPlannerModal.tsx",
+      "src/components/goals/StudyPlannerModal.tsx"
+    ],
+    "added": 12,
+    "removed": 0,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S6848-05-123bb6a7",
+    "branch": "pawl/night-2026-12-23T20-40-55-012Z/S6848-05-123bb6a7",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "I fixed all 3 violations. `tsc --noEmit` and `eslint` on the three files both pass offline with no output. Vortex Guide and Vortex Verify were not available in this session, so neither of them checked the change.\n\nThe two modal backdrops only close on a mouse click. Both modals already close on Escape through a document-level key listener, so keyboard users don't need the backdrop. I marked the backdrops as presentational instead of adding a second keyboard handler. The graph cells are real click targets, so they now work as buttons.\n\n- `src/components/ActivityGraph.tsx`: the day cell now has `role=\"button\"`. It can be reached with Tab (`tabIndex` 0) only when it is clickable, has `aria-disabled` when it isn't, and uses the date as its `aria-label`. Enter and Space now do the same thing as a click, so it has full button semantics and keyboard support. Mouse behaviour is unchanged.\n- `src/components/goals/GoalPlannerModal.tsx`: added `role=\"presentation\"` to the backdrop `div`. Its click-to-close only repeats the existing Escape-to-close, so the backdrop is correctly marked as not interactive.\n- `src/components/goals/StudyPlannerModal.tsx`: added `role=\"presentation\"` to the backdrop `div`, for the same reason as above (its Escape listener is at line 233)."
+}

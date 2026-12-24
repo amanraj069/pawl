@@ -1,0 +1,320 @@
+diff --git a/src/app/dashboard/academia/[semesterId]/page.tsx b/src/app/dashboard/academia/[semesterId]/page.tsx
+index caa781c..fac7a76 100644
+--- a/src/app/dashboard/academia/[semesterId]/page.tsx
++++ b/src/app/dashboard/academia/[semesterId]/page.tsx
+@@ -269,10 +269,14 @@ export default function SemesterDetailPage() {
+         <div className="flex flex-1 flex-col gap-3 sm:gap-4">
+           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-4">
+             <div className="sm:col-span-5 md:col-span-12">
+-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
++              <label
++                htmlFor={`edit-course-name-${course.courseId}`}
++                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5"
++              >
+                 Course name
+               </label>
+               <input
++                id={`edit-course-name-${course.courseId}`}
+                 type="text"
+                 value={editCourseName}
+                 onChange={(e) => setEditCourseName(e.target.value)}
+@@ -280,10 +284,14 @@ export default function SemesterDetailPage() {
+               />
+             </div>
+             <div className="sm:col-span-5 md:col-span-6">
+-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
++              <label
++                htmlFor={`edit-course-grade-${course.courseId}`}
++                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5"
++              >
+                 Grade
+               </label>
+               <select
++                id={`edit-course-grade-${course.courseId}`}
+                 value={editCourseGrade}
+                 onChange={(e) => setEditCourseGrade(e.target.value)}
+                 className="w-full h-10 px-3 border border-gray-200 dark:border-white/15 bg-white dark:bg-panel text-black dark:text-white focus:outline-none focus:border-gray-400 dark:focus:border-white/25 text-sm rounded-lg transition-all"
+@@ -307,10 +315,14 @@ export default function SemesterDetailPage() {
+               </select>
+             </div>
+             <div className="sm:col-span-2 md:col-span-3">
+-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
++              <label
++                htmlFor={`edit-course-credits-${course.courseId}`}
++                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5"
++              >
+                 Credits
+               </label>
+               <input
++                id={`edit-course-credits-${course.courseId}`}
+                 type="number"
+                 min="0"
+                 max="20"
+@@ -322,10 +334,14 @@ export default function SemesterDetailPage() {
+               />
+             </div>
+             <div className="sm:col-span-12 md:col-span-3">
+-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
++              <label
++                htmlFor={`edit-course-absents-${course.courseId}`}
++                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5"
++              >
+                 Absents
+               </label>
+               <input
++                id={`edit-course-absents-${course.courseId}`}
+                 type="number"
+                 min="0"
+                 value={editCourseAbsents}
+@@ -337,10 +353,14 @@ export default function SemesterDetailPage() {
+             </div>
+           </div>
+           <div className="flex flex-1 flex-col">
+-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
++            <label
++              htmlFor={`edit-course-additional-info-${course.courseId}`}
++              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5"
++            >
+               Additional info
+             </label>
+             <textarea
++              id={`edit-course-additional-info-${course.courseId}`}
+               value={editCourseAdditionalInfo}
+               onChange={(e) =>
+                 setEditCourseAdditionalInfo(e.target.value)
+@@ -567,10 +587,14 @@ Assignment: 8/10
+             <div className="space-y-3 sm:space-y-4">
+               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-4">
+                 <div className="sm:col-span-5">
+-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
++                  <label
++                    htmlFor="new-course-name"
++                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5"
++                  >
+                     Course name
+                   </label>
+                   <input
++                    id="new-course-name"
+                     type="text"
+                     value={newCourseName}
+                     onChange={(e) => setNewCourseName(e.target.value)}
+@@ -580,10 +604,14 @@ Assignment: 8/10
+                   />
+                 </div>
+                 <div className="sm:col-span-5">
+-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
++                  <label
++                    htmlFor="new-course-grade"
++                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5"
++                  >
+                     Grade
+                   </label>
+                   <select
++                    id="new-course-grade"
+                     value={newCourseGrade}
+                     onChange={(e) => setNewCourseGrade(e.target.value)}
+                     className="w-full h-10 px-3 border border-gray-200 dark:border-white/15 bg-white dark:bg-panel text-black dark:text-white focus:outline-none focus:border-gray-400 dark:focus:border-white/25 text-sm rounded-lg transition-all"
+@@ -607,10 +635,14 @@ Assignment: 8/10
+                   </select>
+                 </div>
+                 <div className="sm:col-span-2">
+-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
++                  <label
++                    htmlFor="new-course-credits"
++                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5"
++                  >
+                     Credits
+                   </label>
+                   <input
++                    id="new-course-credits"
+                     type="number"
+                     min="0"
+                     max="20"
+@@ -624,10 +656,14 @@ Assignment: 8/10
+               </div>
+               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-4">
+                 <div className="sm:col-span-12">
+-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
++                  <label
++                    htmlFor="new-course-absents"
++                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5"
++                  >
+                     Absents
+                   </label>
+                   <input
++                    id="new-course-absents"
+                     type="number"
+                     min="0"
+                     value={newCourseAbsents}
+@@ -639,10 +675,14 @@ Assignment: 8/10
+                 </div>
+               </div>
+               <div>
+-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
++                <label
++                  htmlFor="new-course-additional-info"
++                  className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5"
++                >
+                   Additional info
+                 </label>
+                 <textarea
++                  id="new-course-additional-info"
+                   value={newCourseAdditionalInfo}
+                   onChange={(e) => setNewCourseAdditionalInfo(e.target.value)}
+                   placeholder={`e.g., Mid1: 19/20
+diff --git a/src/app/dashboard/quizzes/create/CreateQuizContent.tsx b/src/app/dashboard/quizzes/create/CreateQuizContent.tsx
+index 8ee9663..e0ef89f 100644
+--- a/src/app/dashboard/quizzes/create/CreateQuizContent.tsx
++++ b/src/app/dashboard/quizzes/create/CreateQuizContent.tsx
+@@ -395,10 +395,14 @@ export default function CreateQuizContent({
+               <div className="p-6 space-y-6 min-h-[400px]">
+                 {/* Question text Input */}
+                 <div>
+-                  <label className="block text-sm font-medium text-gray-900 mb-2">
++                  <label
++                    htmlFor="question-text"
++                    className="block text-sm font-medium text-gray-900 mb-2"
++                  >
+                     Question text
+                   </label>
+                   <input
++                    id="question-text"
+                     className="w-full border border-gray-300 px-4 py-3 text-base focus:outline-none focus:border-black focus:ring-1 focus:ring-black transition-all rounded-lg"
+                     placeholder="Enter your question here..."
+                     value={q?.text || ""}
+@@ -410,9 +414,9 @@ export default function CreateQuizContent({
+ 
+                 {/* Answer options */}
+                 <div>
+-                  <label className="block text-sm font-medium text-gray-900 mb-3">
++                  <span className="block text-sm font-medium text-gray-900 mb-3">
+                     Answer options
+-                  </label>
++                  </span>
+                   <div className="space-y-3">
+                     {(q?.options || []).map((o, oi) => (
+                       <div
+diff --git a/src/app/dashboard/quizzes/create/page.tsx b/src/app/dashboard/quizzes/create/page.tsx
+index f2a59b7..5461063 100644
+--- a/src/app/dashboard/quizzes/create/page.tsx
++++ b/src/app/dashboard/quizzes/create/page.tsx
+@@ -781,10 +781,14 @@ function CreateQuizContent() {
+               <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+                 {/* Sticky Question text Input */}
+                 <div className="p-4 sm:p-5 pb-3 sm:pb-4 flex-shrink-0 bg-white dark:bg-surface">
+-                  <label className="block text-sm font-medium text-gray-900 dark:text-white mb-1.5">
++                  <label
++                    htmlFor="question-text"
++                    className="block text-sm font-medium text-gray-900 dark:text-white mb-1.5"
++                  >
+                     Question
+                   </label>
+                   <input
++                    id="question-text"
+                     className="w-full border border-gray-300 dark:border-white/10 bg-white dark:bg-white/[0.03] text-gray-900 dark:text-white h-10 px-3 text-sm outline-none focus:border-gray-400 dark:focus:border-white/25 transition-all placeholder-gray-400 dark:placeholder-gray-500 rounded-lg"
+                     placeholder="Enter your question here..."
+                     value={q?.text || ""}
+@@ -796,9 +800,9 @@ function CreateQuizContent() {
+ 
+                 {/* Sticky Answer options Label */}
+                 <div className="px-4 sm:px-5 pb-2 flex-shrink-0 bg-white dark:bg-surface">
+-                  <label className="block text-sm font-medium text-gray-900 dark:text-white">
++                  <span className="block text-sm font-medium text-gray-900 dark:text-white">
+                     Answer options
+-                  </label>
++                  </span>
+                 </div>
+ 
+                 {/* Scrollable Options List */}
+@@ -1185,7 +1189,10 @@ Give me the final combined JSON array with the new questions added:`;
+                 {/* Topic & Config Toggle */}
+                 <div className="flex flex-col gap-2">
+                   <div className="flex justify-between items-center">
+-                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
++                    <label
++                      htmlFor="ai-prompt"
++                      className="text-sm font-medium text-gray-700 dark:text-gray-300"
++                    >
+                       Topic or prompt
+                     </label>
+                     {generatedQuestions.length > 0 && !isGenerating && (
+@@ -1213,9 +1220,9 @@ Give me the final combined JSON array with the new questions added:`;
+                     aiConfigExpanded && (
+                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 mb-1 bg-gray-50 dark:bg-white/[0.02] border border-gray-200 dark:border-white/10 animate-in fade-in slide-in-from-top-1 duration-200 rounded-lg">
+                         <div className="flex flex-col gap-1.5">
+-                          <label className="text-xs font-medium text-gray-500 dark:text-gray-400">
++                          <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                             Questions
+-                          </label>
++                          </span>
+                           <SlidingTabs
+                             tabs={[1, 5, 10, 15].map((n) => ({ id: String(n), label: String(n) }))}
+                             active={aiNumQuestions}
+@@ -1225,9 +1232,9 @@ Give me the final combined JSON array with the new questions added:`;
+                           />
+                         </div>
+                         <div className="flex flex-col gap-1.5">
+-                          <label className="text-xs font-medium text-gray-500 dark:text-gray-400">
++                          <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                             Options per Q
+-                          </label>
++                          </span>
+                           <SlidingTabs
+                             tabs={[2, 3, 4, 5, 6].map((n) => ({ id: String(n), label: String(n) }))}
+                             active={aiNumOptions}
+@@ -1237,9 +1244,9 @@ Give me the final combined JSON array with the new questions added:`;
+                           />
+                         </div>
+                         <div className="flex flex-col gap-1.5 col-span-1 sm:col-span-1">
+-                          <label className="text-xs font-medium text-gray-500 dark:text-gray-400">
++                          <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                             Difficulty
+-                          </label>
++                          </span>
+                           <SlidingTabs
+                             tabs={["Easy", "Medium", "Hard"].map((l) => ({ id: l, label: l.charAt(0) }))}
+                             active={aiDifficulty}
+@@ -1252,6 +1259,7 @@ Give me the final combined JSON array with the new questions added:`;
+                     )}
+ 
+                   <textarea
++                    id="ai-prompt"
+                     ref={aiPromptRef}
+                     className="w-full p-3 border border-gray-300 dark:border-white/10 bg-transparent text-black dark:text-white text-sm resize-none focus:outline-none focus:ring-1 focus:ring-black dark:focus:ring-gray-500 transition-all duration-300 ease-in-out rounded-lg"
+                     rows={
+@@ -1286,9 +1294,9 @@ Give me the final combined JSON array with the new questions added:`;
+                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                       {/* Number of Questions */}
+                       <div className="flex flex-col gap-1.5">
+-                        <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
++                        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                           Questions
+-                        </label>
++                        </span>
+                         <SlidingTabs
+                           tabs={[1, 5, 10, 15].map((n) => ({ id: String(n), label: `${n}Q` }))}
+                           active={aiNumQuestions}
+@@ -1300,9 +1308,9 @@ Give me the final combined JSON array with the new questions added:`;
+ 
+                       {/* Options per Question */}
+                       <div className="flex flex-col gap-1.5">
+-                        <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
++                        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                           Options per Q
+-                        </label>
++                        </span>
+                         <SlidingTabs
+                           tabs={[2, 3, 4, 5, 6].map((n) => ({ id: String(n), label: String(n) }))}
+                           active={aiNumOptions}
+@@ -1316,9 +1324,9 @@ Give me the final combined JSON array with the new questions added:`;
+                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+                       {/* Difficulty */}
+                       <div className="flex flex-col gap-1.5">
+-                        <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
++                        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                           Difficulty
+-                        </label>
++                        </span>
+                         <SlidingTabs
+                           tabs={["Easy", "Medium", "Hard"].map((l) => ({ id: l, label: l }))}
+                           active={aiDifficulty}

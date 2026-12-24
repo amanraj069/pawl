@@ -1,0 +1,38 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S6848",
+  "batchId": "S6848-06",
+  "idempotencyKey": "typescript:S6848:5a10e0e8dbeb",
+  "runId": "night-2026-12-23T20-40-55-012Z",
+  "tirionSessionId": "sess_335c93ad5d7d3e94",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.126717,
+  "subscriptionCoveredUsd": 0.126717,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/components/ui/Modal.tsx",
+      "src/contexts/ToastContext.tsx"
+    ],
+    "added": 2,
+    "removed": 0,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S6848-06-ae92c951",
+    "branch": "pawl/night-2026-12-23T20-40-55-012Z/S6848-06-ae92c951",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "I fixed both violations by adding `role=\"presentation\"` to each backdrop `<div>`. The type check (`npx --no-install tsc --noEmit`) and eslint on both files ran offline and passed. Vortex Guide and Vortex Verify were not available in this session, so neither the rule guidance nor the post-change analysis was run.\n\nEach flagged element is the dimmed backdrop behind a dialog, and its mouse-down handler only closes the dialog when the backdrop itself is clicked. The backdrop has no meaning to assistive technology on its own. The real dialog is the inner element, which already has `role=\"dialog\"` or `role=\"alertdialog\"`. Keyboard users already have other ways to close it: the Close button in `Modal`, and the Escape key in the Toast confirm dialog. The handlers themselves are unchanged, so behaviour is the same.\n\nThis rests on one assumption: that the rule treats `role=\"presentation\"` as an accepted fix rather than a way of silencing it. Its underlying lint check skips elements with that role. If the reviewer reads it as silencing, the other option is to turn each backdrop into a native `<button>` behind the dialog, which is a bigger change to the layout.\n\n- `src/components/ui/Modal.tsx`: added `role=\"presentation\"` to the backdrop `<div>` with `onMouseDown` (line 56), marking it as a non-semantic container.\n- `src/contexts/ToastContext.tsx`: added `role=\"presentation\"` to the confirm-dialog backdrop `<div>` with `onMouseDown` (line 215), for the same reason."
+}

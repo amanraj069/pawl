@@ -1,0 +1,52 @@
+diff --git a/src/components/ActivityGraph.tsx b/src/components/ActivityGraph.tsx
+index 848a803..f1b1287 100644
+--- a/src/components/ActivityGraph.tsx
++++ b/src/components/ActivityGraph.tsx
+@@ -478,6 +478,10 @@ export default function ActivityGraph({
+                         return (
+                           <div
+                             key={`${monthIdx}-${weekIdx}-${dayIdx}`}
++                            role="button"
++                            tabIndex={clickable ? 0 : -1}
++                            aria-disabled={!clickable}
++                            aria-label={day.date}
+                             className={`w-[9px] h-[9px] sm:w-[11px] sm:h-[11px] transition-transform ${getColorClass(day)} ${
+                               clickable
+                                 ? "cursor-pointer hover:ring-1 hover:ring-gray-400 dark:hover:ring-gray-500"
+@@ -488,6 +492,12 @@ export default function ActivityGraph({
+                             onClick={() => {
+                               if (clickable) onDateClick?.(day.date);
+                             }}
++                            onKeyDown={(e) => {
++                              if (clickable && (e.key === "Enter" || e.key === " ")) {
++                                e.preventDefault();
++                                onDateClick?.(day.date);
++                              }
++                            }}
+                           />
+                         );
+                       })}
+diff --git a/src/components/goals/GoalPlannerModal.tsx b/src/components/goals/GoalPlannerModal.tsx
+index 92796a0..d603e6a 100644
+--- a/src/components/goals/GoalPlannerModal.tsx
++++ b/src/components/goals/GoalPlannerModal.tsx
+@@ -209,6 +209,7 @@ export default function GoalPlannerModal({ isOpen, onClose, initialCategory, onA
+ 
+   return createPortal(
+     <div
++      role="presentation"
+       className={`fixed top-14 sm:top-[64px] left-[var(--shell-left)] right-0 bottom-0 z-40 flex items-center justify-center overflow-hidden bg-scrim px-6 py-4 transition-all duration-300 ease-out sm:p-4 ${
+         isOpen && isAnimating ? "opacity-100 backdrop-blur-sm" : "pointer-events-none opacity-0 backdrop-blur-none"
+       }`}
+diff --git a/src/components/goals/StudyPlannerModal.tsx b/src/components/goals/StudyPlannerModal.tsx
+index b440f6f..cb48a89 100644
+--- a/src/components/goals/StudyPlannerModal.tsx
++++ b/src/components/goals/StudyPlannerModal.tsx
+@@ -403,6 +403,7 @@ export default function StudyPlannerModal({
+ 
+   return createPortal(
+     <div
++      role="presentation"
+       className={`fixed top-14 sm:top-[64px] left-[var(--shell-left)] right-0 bottom-0 z-40 flex items-center justify-center bg-scrim px-6 py-4 sm:p-4 overflow-hidden transition-all duration-300 ease-out ${
+         isOpen && isAnimating
+           ? "opacity-100 backdrop-blur-sm"

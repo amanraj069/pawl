@@ -1,0 +1,24 @@
+diff --git a/src/components/ui/Modal.tsx b/src/components/ui/Modal.tsx
+index 45e0a06..5312517 100644
+--- a/src/components/ui/Modal.tsx
++++ b/src/components/ui/Modal.tsx
+@@ -54,6 +54,7 @@ export default function Modal({ title, onClose, children, size = "max-w-md", bus
+ 
+   return (
+     <div
++      role="presentation"
+       className={`zg-dialog-backdrop fixed top-14 sm:top-[64px] left-[var(--shell-left)] right-0 bottom-0 z-50 flex items-center justify-center bg-scrim px-6 py-4 sm:p-4 backdrop-blur-sm ${closing ? "zg-dialog-closing" : ""}`}
+       onMouseDown={(e) => {
+         if (closeOnBackdrop && e.target === e.currentTarget) close();
+diff --git a/src/contexts/ToastContext.tsx b/src/contexts/ToastContext.tsx
+index e8469d4..ac5ff9b 100644
+--- a/src/contexts/ToastContext.tsx
++++ b/src/contexts/ToastContext.tsx
+@@ -213,6 +213,7 @@ function DialogModal({
+ 
+   return (
+     <div
++      role="presentation"
+       // Covers the top bar too (full-screen quiz pages have none), but centres the panel in the
+       // content area below it, where every other dialog sits
+       className={`zg-dialog-backdrop fixed inset-0 left-[var(--shell-left)] z-[200] flex items-center justify-center bg-scrim px-[10vw] pb-4 pt-[88px] backdrop-blur-sm sm:px-4 sm:pt-[80px] ${closing ? "zg-dialog-closing" : ""}`}

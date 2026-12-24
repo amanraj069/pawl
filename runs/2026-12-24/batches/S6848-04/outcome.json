@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S6848",
+  "batchId": "S6848-04",
+  "idempotencyKey": "typescript:S6848:d3cd1664d205",
+  "runId": "night-2026-12-23T20-40-55-012Z",
+  "tirionSessionId": "sess_e60874ca40aae39e",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.20227,
+  "subscriptionCoveredUsd": 0.20227,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/quizzes/create/CreateQuizContent.tsx",
+      "src/app/dashboard/quizzes/create/page.tsx",
+      "src/app/profile/page.tsx"
+    ],
+    "added": 22,
+    "removed": 7,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S6848-04-01ed86e6",
+    "branch": "pawl/night-2026-12-23T20-40-55-012Z/S6848-04-01ed86e6",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "I fixed all 6 violations. The type check (`tsc --noEmit`) and ESLint on the three files both pass with no output. Vortex Guide and Vortex Verify aren't available in this session, so neither the rule guidance nor the post-change analysis was run.\n\n- `src/app/dashboard/quizzes/create/CreateQuizContent.tsx`: added `role=\"presentation\"` to the answer-option row. The row holds a radio and a text input, so it can't become a button. The radio inside it already gives keyboard access and calls the same `markCorrect`, so the row's click is just a mouse shortcut.\n- `src/app/dashboard/quizzes/create/page.tsx`: the AI-generated question card is now a proper checkbox control. It has `role=\"checkbox\"`, `aria-checked`, `tabIndex={0}`, and an `onKeyDown` that toggles it on Enter or Space. The toggle logic moved into a `toggleAiSelection` helper that both the click and key handlers call; it does exactly what the old inline code did.\n- `src/app/profile/page.tsx`: added `role=\"presentation\"` to the backdrop and the inner panel of both the border picker and the badge picker. The backdrop click closes the modal and the panel click stops that from bubbling. Both are mouse-only extras, and each modal still has its native close `<button>`.\n\n**Assumption:** in the three non-checkbox cases the handler only repeats something a native control already does, so I marked the elements as presentational. Turning them into fake buttons would have meant nesting interactive elements inside each other. I didn't add Escape-to-close to the modals, because that would change behaviour."
+}

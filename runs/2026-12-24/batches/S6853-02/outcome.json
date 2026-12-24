@@ -1,0 +1,38 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S6853",
+  "batchId": "S6853-02",
+  "idempotencyKey": "typescript:S6853:16eecba1135e",
+  "runId": "night-2026-12-23T20-40-55-012Z",
+  "tirionSessionId": "sess_d6d9ae298ab8287a",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.201339,
+  "subscriptionCoveredUsd": 0.201339,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/settings/page.tsx",
+      "src/components/goals/AddGoalForm.tsx"
+    ],
+    "added": 18,
+    "removed": 8,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S6853-02-cc9f1180",
+    "branch": "pawl/night-2026-12-23T20-40-55-012Z/S6853-02-cc9f1180",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "I fixed all 6 violations by linking each label to its control with matching `htmlFor` / `id` pairs. The type check (`npx --no-install tsc --noEmit`) and ESLint on both files ran offline and passed with no output. I couldn't use Vortex Guide or Vortex Verify because neither tool is available in this session.\n\nOne assumption, in `AddGoalForm.tsx`: the \"Target date\" label sits over a different set of dropdowns for each goal category. Only one set appears at a time, so I put the same `id=\"targetDate\"` on the year dropdown in each set. The page never shows that id twice. The only visible effect is that clicking the label now moves focus to the year dropdown.\n\nsrc/app/settings/page.tsx: added `htmlFor`/`id` pairs for First name, Last name, Username, Phone number and New email (`settings-first-name`, `settings-last-name`, `settings-username`, `settings-phone`, `settings-new-email`), so each label now points at its input.\nsrc/components/goals/AddGoalForm.tsx: added `htmlFor=\"targetDate\"` to the \"Target date\" label and `id=\"targetDate\"` to the first (year) dropdown in each category's set, so the label points at a control."
+}

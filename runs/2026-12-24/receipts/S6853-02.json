@@ -1,0 +1,80 @@
+{
+  "rule": "typescript:S6853",
+  "batch": "S6853-02",
+  "files": [
+    "src/app/settings/page.tsx",
+    "src/components/goals/AddGoalForm.tsx"
+  ],
+  "idempotencyKey": "typescript:S6853:16eecba1135e",
+  "verdict": "accepted",
+  "reason": null,
+  "checks": [
+    {
+      "name": "anti-gaming",
+      "status": "passed",
+      "evidence": "no suppressions, no any types, no test changes, 328 Playwright tests before and after"
+    },
+    {
+      "name": "scope",
+      "status": "passed",
+      "evidence": "2 files from the batch, 26 of 200 lines"
+    },
+    {
+      "name": "build",
+      "status": "passed",
+      "evidence": "typecheck and lint on 2 files pass"
+    },
+    {
+      "name": "tests",
+      "status": "passed",
+      "evidence": "42 of 42 tests in 2 specs pass, 1 test passed only on a retry: settings-profile.spec.ts › choosing a start page saves it, and signing in then lands there"
+    },
+    {
+      "name": "sonarqube",
+      "status": "passed",
+      "evidence": "typescript:S6853 went from 6 to 0 in a fresh analysis, with no new issues"
+    },
+    {
+      "name": "trajectory",
+      "status": "passed",
+      "evidence": "score 1: 0 files outside the batch, 4.33 diff lines per removed violation, 0 retries, 0 Vortex rounds, 0 denied calls"
+    }
+  ],
+  "sonarAnalysisId": "133f59b6-e462-4150-a661-426f79594e7c",
+  "sonarTaskIds": {
+    "before": "bf61067b-a862-489c-a7d0-9a96eaa14c15",
+    "after": "06e3b0e8-c7a2-480c-8e59-8de1fc6669a9"
+  },
+  "violations": {
+    "before": 6,
+    "after": 0
+  },
+  "prGate": "pending",
+  "prNumber": 114,
+  "omegaRunId": "night-2026-12-23T20-40-55-012Z",
+  "verifiedTreeRunId": "night-2026-12-23T20-40-55-012Z:S6853-02",
+  "observeTraceId": "b6083856b18946d5af78e44228df9108",
+  "tirionSessionId": "sess_d6d9ae298ab8287a",
+  "model": "claude-opus-5-5",
+  "vortex": {
+    "phase": "off",
+    "introduced": null,
+    "solvedByVortex": null,
+    "leftAfterFreshAnalysis": 0
+  },
+  "tests": {
+    "specsRun": 2,
+    "testsRun": 42,
+    "passed": 42
+  },
+  "trajectoryScore": 1,
+  "costUsd": 0.201339,
+  "diff": {
+    "added": 18,
+    "removed": 8
+  },
+  "pending": [
+    "prGate"
+  ],
+  "createdAt": "2026-12-24T00:05:47.758Z"
+}
