@@ -1,0 +1,82 @@
+diff --git a/src/app/dashboard/quizzes/create/CreateQuizContent.tsx b/src/app/dashboard/quizzes/create/CreateQuizContent.tsx
+index 8ee9663..169f7bb 100644
+--- a/src/app/dashboard/quizzes/create/CreateQuizContent.tsx
++++ b/src/app/dashboard/quizzes/create/CreateQuizContent.tsx
+@@ -417,6 +417,7 @@ export default function CreateQuizContent({
+                     {(q?.options || []).map((o, oi) => (
+                       <div
+                         key={o.key}
++                        role="presentation"
+                         className={`flex items-center gap-3 p-3 border border-gray-200 hover:border-gray-300 transition-colors cursor-pointer rounded-lg ${
+                           o.isCorrect ? "bg-green-50 border-green-200" : ""
+                         }`}
+diff --git a/src/app/dashboard/quizzes/create/page.tsx b/src/app/dashboard/quizzes/create/page.tsx
+index f2a59b7..e63f795 100644
+--- a/src/app/dashboard/quizzes/create/page.tsx
++++ b/src/app/dashboard/quizzes/create/page.tsx
+@@ -1405,20 +1405,30 @@ Give me the final combined JSON array with the new questions added:`;
+ 
+                   <div className="space-y-3">
+                     {generatedQuestions.map((gq, idx) => {
++                      const toggleAiSelection = () => {
++                        setSelectedAiIndices((prev) => {
++                          const next = new Set(prev);
++                          if (next.has(idx)) next.delete(idx);
++                          else next.add(idx);
++                          return next;
++                        });
++                      };
+                       return (
+                         <div
+                           key={idx}
++                          role="checkbox"
++                          aria-checked={selectedAiIndices.has(idx)}
++                          tabIndex={0}
+                           className={`border p-3 transition-all cursor-pointer rounded-lg ${selectedAiIndices.has(idx)
+                             ? "border-green-300 dark:border-green-700 bg-green-50/50 dark:bg-green-950/20"
+                             : "border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] opacity-60"
+                             }`}
+-                          onClick={() => {
+-                            setSelectedAiIndices((prev) => {
+-                              const next = new Set(prev);
+-                              if (next.has(idx)) next.delete(idx);
+-                              else next.add(idx);
+-                              return next;
+-                            });
++                          onClick={toggleAiSelection}
++                          onKeyDown={(e) => {
++                            if (e.key === "Enter" || e.key === " ") {
++                              e.preventDefault();
++                              toggleAiSelection();
++                            }
+                           }}
+                         >
+                           <div className="flex items-start gap-3">
+diff --git a/src/app/profile/page.tsx b/src/app/profile/page.tsx
+index 88bc3cd..5e0def3 100644
+--- a/src/app/profile/page.tsx
++++ b/src/app/profile/page.tsx
+@@ -596,9 +596,11 @@ export default function Profile() {
+       {showBorderPicker && (
+         <div
+           className="zg-dialog-backdrop fixed top-14 sm:top-[64px] left-[var(--shell-left)] right-0 bottom-0 z-50 flex items-center justify-center bg-scrim backdrop-blur-sm px-6 py-4 sm:p-4"
++          role="presentation"
+           onClick={() => setShowBorderPicker(false)}
+         >
+           <div
++            role="presentation"
+             className="zg-dialog bg-white dark:bg-surface border border-gray-200 dark:border-white/10 w-full max-w-4xl max-h-[75dvh] overflow-hidden rounded-xl"
+             onClick={(e) => e.stopPropagation()}
+           >
+@@ -687,9 +689,11 @@ export default function Profile() {
+       {editingBadgeSlot !== null && badgeData && (
+         <div
+           className="zg-dialog-backdrop fixed top-14 sm:top-[64px] left-[var(--shell-left)] right-0 bottom-0 z-50 flex items-center justify-center bg-scrim backdrop-blur-sm px-6 py-4 sm:p-4"
++          role="presentation"
+           onClick={() => setEditingBadgeSlot(null)}
+         >
+           <div
++            role="presentation"
+             className="zg-dialog flex w-full max-w-4xl max-h-[75dvh] flex-col overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-white/10 dark:bg-surface"
+             onClick={(e) => e.stopPropagation()}
+           >

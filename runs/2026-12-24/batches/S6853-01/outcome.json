@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S6853",
+  "batchId": "S6853-01",
+  "idempotencyKey": "typescript:S6853:8368603e6bc7",
+  "runId": "night-2026-12-23T20-40-55-012Z",
+  "tirionSessionId": "sess_24052f1250836756",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.353266,
+  "subscriptionCoveredUsd": 0.353266,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/academia/[semesterId]/page.tsx",
+      "src/app/dashboard/quizzes/create/CreateQuizContent.tsx",
+      "src/app/dashboard/quizzes/create/page.tsx"
+    ],
+    "added": 81,
+    "removed": 29,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S6853-01-b0d19056",
+    "branch": "pawl/night-2026-12-23T20-40-55-012Z/S6853-01-b0d19056",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "All 21 labels are fixed. The type check (`npx --no-install tsc --noEmit`) and ESLint on the three files both ran offline and reported nothing. Vortex Guide and Vortex Verify aren't available in this session, so they weren't run.\n\nThere were two kinds of fix:\n- **The label sits over a real control:** I linked them with `htmlFor` on the label and a matching `id` on the input, select or textarea. Clicking the label now focuses the control; nothing else changes.\n- **The label names a group, not one control:** this covers the `SlidingTabs` button groups and the \"Answer options\" list. A `<label>` can only point at a single form control, so I changed these to a `<span>` with the same `className`. They look the same, because no CSS in the app styles plain `label` elements (checked in `globals.css`).\n\nAssumptions:\n- Each course card has its own edit form, so I built the edit-form ids from `course.courseId` to keep them unique on the page.\n- `id=\"question-text\"` appears in both quiz files. I assumed `CreateQuizContent` and `create/page.tsx` never render on the same page; I didn't check that.\n\nsrc/app/dashboard/academia/[semesterId]/page.tsx: linked the 10 labels (Course name, Grade, Credits, Absents, Additional info, in both the edit form and the add form) to their controls with `htmlFor`/`id`; the edit-form ids include `course.courseId`.\nsrc/app/dashboard/quizzes/create/CreateQuizContent.tsx: linked \"Question text\" to its input with `htmlFor`/`id`, and changed the \"Answer options\" group heading from `<label>` to `<span>`.\nsrc/app/dashboard/quizzes/create/page.tsx: linked \"Question\" and \"Topic or prompt\" to their input and textarea with `htmlFor`/`id`, and changed the \"Answer options\" heading and the six `SlidingTabs` headings (Questions, Options per Q, Difficulty, twice each) from `<label>` to `<span>`."
+}

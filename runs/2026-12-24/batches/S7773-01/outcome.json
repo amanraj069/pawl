@@ -1,0 +1,35 @@
+{
+  "verdict": "no-change",
+  "reason": "Tirion finished without changing any file",
+  "rule": "typescript:S7773",
+  "batchId": "S7773-01",
+  "idempotencyKey": "typescript:S7773:87d71465e57a",
+  "runId": "night-2026-12-23T20-40-55-012Z",
+  "tirionSessionId": "sess_c28525bb19b1e90e",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.190515,
+  "subscriptionCoveredUsd": 0.190515,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [],
+    "added": 0,
+    "removed": 0,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S7773-01-f52bcffb",
+    "branch": "pawl/night-2026-12-23T20-40-55-012Z/S7773-01-f52bcffb",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "I made no changes, because the three files already follow typescript:S7773. Commit `1accc58` (\"Fix typescript:S7773 in 3 files…\", #99) already fixed them.\n\n- I searched all three files for global `parseInt`, `parseFloat`, `isNaN`, `isFinite`, `NaN` and `Infinity` that don't start with `Number.`, and found none.\n- Every use left is already in the `Number.` form: `Number.parseInt` at `CodeBlockComponent.tsx:92`, `NoteEditor.tsx:1179`, and `quizzes/create/page.tsx:88,139,140`.\n- Vortex Guide and Vortex Verify weren't available in this session, so I didn't use them. I didn't run the type check either, since nothing changed.\n\nNo files changed."
+}
