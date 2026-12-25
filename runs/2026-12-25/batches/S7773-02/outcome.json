@@ -1,0 +1,35 @@
+{
+  "verdict": "no-change",
+  "reason": "Tirion finished without changing any file",
+  "rule": "typescript:S7773",
+  "batchId": "S7773-02",
+  "idempotencyKey": "typescript:S7773:1d3d4f1ef757",
+  "runId": "night-2026-12-24T20-40-09-175Z",
+  "tirionSessionId": "sess_ef1f71becd992c8a",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-haiku-5-5",
+  "costUsd": 0.078197,
+  "subscriptionCoveredUsd": 0.078197,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [],
+    "added": 0,
+    "removed": 0,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S7773-02-d1cb4ecf",
+    "branch": "pawl/night-2026-12-24T20-40-09-175Z/S7773-02-d1cb4ecf",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "No edits were needed. All three files already use the `Number` static forms that S7773 asks for.\n\n- `src/app/dashboard/quizzes/practice/generate/page.tsx`: line 110 uses `Number.parseInt(urlNumQuestions, 10)`. No global `parseInt` remains.\n- `src/components/ActivityGraph.tsx`: lines 47–48 use `Number.NaN` and `Number.isNaN`. No global `NaN` or `isNaN` remains.\n- `src/components/goals/AddGoalForm.tsx`: seven calls at lines 459–577 use `Number.parseInt`. No global `parseInt` remains.\n\nA search for unqualified `parseInt`, `parseFloat`, `isNaN`, `isFinite`, `NaN` and `Infinity` in the three files returned no matches. Commit `05a2677` on this branch, \"Fix typescript:S7773 in 3 files\", appears to have made these changes already, so I left the files unchanged.\n\nI did not run the type check or linter, since nothing changed. Vortex Guide and Vortex Verify were not among the tools available in this session, so I could not use them."
+}

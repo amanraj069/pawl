@@ -1,0 +1,38 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S9379",
+  "batchId": "S9379-03",
+  "idempotencyKey": "typescript:S9379:979edb24ba8f",
+  "runId": "night-2026-12-24T20-40-09-175Z",
+  "tirionSessionId": "sess_e2160fea2da655e5",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-haiku-5-5",
+  "costUsd": 0.085577,
+  "subscriptionCoveredUsd": 0.085577,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/settings/page.tsx",
+      "src/app/signup/page.tsx"
+    ],
+    "added": 0,
+    "removed": 3,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S9379-03-ec55a458",
+    "branch": "pawl/night-2026-12-24T20-40-09-175Z/S9379-03-ec55a458",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "All three `autoFocus` violations are removed. The type check passed with no output, which is a clean result. I did not run Vortex Guide or Vortex Verify: neither tool was available in this session, so I could not read the rule text or get its analysis.\n\n- `src/app/settings/page.tsx`: removed `autoFocus={i === 0}` from the OTP digit input (line 837), which is the first of the six digit boxes.\n- `src/app/settings/page.tsx`: removed the bare `autoFocus` from the delete-confirmation text input (line 1491).\n- `src/app/signup/page.tsx`: removed `autoFocus={index === 0}` from the OTP digit input (line 366).\n\nThe removal means the first OTP box and the delete-confirmation field no longer get focus on open. That is the intended effect of the rule, but it is a visible behaviour change that a reviewer should know about."
+}

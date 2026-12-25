@@ -1,0 +1,35 @@
+{
+  "verdict": "no-change",
+  "reason": "Tirion finished without changing any file",
+  "rule": "typescript:S7773",
+  "batchId": "S7773-01",
+  "idempotencyKey": "typescript:S7773:87d71465e57a",
+  "runId": "night-2026-12-24T20-40-09-175Z",
+  "tirionSessionId": "sess_07cbcd6dfae154aa",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-haiku-5-5",
+  "costUsd": 0.159677,
+  "subscriptionCoveredUsd": 0.159677,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [],
+    "added": 0,
+    "removed": 0,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S7773-01-eac2e971",
+    "branch": "pawl/night-2026-12-24T20-40-09-175Z/S7773-01-eac2e971",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "I found no remaining S7773 violations in the three listed files, so I made no edits.\n\n- Searched all three files for `parseInt`, `parseFloat`, `isNaN`, `isFinite`, `NaN` and `Infinity`. Every `parseInt` hit already uses `Number.parseInt`, and there are no global `isNaN`, `isFinite`, `parseFloat`, `NaN` or `Infinity` uses.\n- The three hits are at `CodeBlockComponent.tsx` line 92, `NoteEditor.tsx` line 1179, and `page.tsx` lines 88, 139 and 140.\n- The git log shows commit `05a2677` \"Fix typescript:S7773 in 3 files\", which appears to be the earlier fix for this rule.\n- I did not run a type check or lint, since nothing changed. Vortex Guide and Vortex Verify are not among my available tools, so I could not consult them.\n\nNo changes to report."
+}

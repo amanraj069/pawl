@@ -1,0 +1,48 @@
+diff --git a/src/app/dashboard/quizzes/practice/[quizId]/page.tsx b/src/app/dashboard/quizzes/practice/[quizId]/page.tsx
+index 79b500b..73313d9 100644
+--- a/src/app/dashboard/quizzes/practice/[quizId]/page.tsx
++++ b/src/app/dashboard/quizzes/practice/[quizId]/page.tsx
+@@ -85,7 +85,7 @@ function verdictFor(question: PracticeQuizQuestion, attempt?: PracticeAttempt):
+   const mine = keysOf(attempt?.userAnswers[question.questionId]);
+   if (mine.size === 0) return "skipped";
+   const right = keysOf(question.correctKey);
+-  return [...right].sort().join(",") === [...mine].sort().join(",") ? "correct" : "wrong";
++  return [...right].sort((a, b) => a.localeCompare(b)).join(",") === [...mine].sort((a, b) => a.localeCompare(b)).join(",") ? "correct" : "wrong";
+ }
+ 
+ const formatDate = (iso: string, withYear = true) =>
+diff --git a/src/app/shop/page.tsx b/src/app/shop/page.tsx
+index 6db156b..ba86044 100644
+--- a/src/app/shop/page.tsx
++++ b/src/app/shop/page.tsx
+@@ -220,7 +220,7 @@ export default function ShopPage() {
+     let lastResult: Awaited<ReturnType<typeof consumeTimeTravelTicket>> = null;
+     let error: string | null = null;
+     try {
+-      for (const date of [...dates].sort()) {
++      for (const date of [...dates].sort((a, b) => a.localeCompare(b))) {
+         const r = await consumeTimeTravelTicket(date);
+         if (!r?.success) {
+           // Name the day only when several were picked, e.g. "Apr 25: <reason>"
+@@ -275,7 +275,7 @@ export default function ShopPage() {
+     let lastResult: Awaited<ReturnType<typeof consumeFutureVoyager>> = null;
+     let error: string | null = null;
+     try {
+-      for (const date of [...dates].sort()) {
++      for (const date of [...dates].sort((a, b) => a.localeCompare(b))) {
+         const r = await consumeFutureVoyager(date);
+         if (!r?.success) {
+           const reason = r?.message || "That didn't go through. Please try again.";
+diff --git a/src/components/shop/FutureVoyagerModal.tsx b/src/components/shop/FutureVoyagerModal.tsx
+index 7462531..da0bae0 100644
+--- a/src/components/shop/FutureVoyagerModal.tsx
++++ b/src/components/shop/FutureVoyagerModal.tsx
+@@ -66,7 +66,7 @@ export default function FutureVoyagerModal({ passesOwned, using, result, onClose
+       if (prev.includes(date)) return prev.filter((d) => d !== date);
+       if (passesOwned === 1) return [date]; // one pass: clicking just moves the selection
+       if (prev.length >= passesOwned) return prev;
+-      return [...prev, date].sort();
++      return [...prev, date].sort((a, b) => a.localeCompare(b));
+     });
+ 
+   const emptyDaySelected = days?.some((d) => d.tasks === 0 && selected.includes(d.date));

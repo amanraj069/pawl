@@ -1,0 +1,52 @@
+diff --git a/src/app/dashboard/notes/NotesSidebar.tsx b/src/app/dashboard/notes/NotesSidebar.tsx
+index 3aa9cb7..cbdadb5 100644
+--- a/src/app/dashboard/notes/NotesSidebar.tsx
++++ b/src/app/dashboard/notes/NotesSidebar.tsx
+@@ -304,7 +304,6 @@ export default function NotesSidebar({
+                         setNewCategoryName("");
+                       }
+                     }}
+-                    autoFocus
+                     placeholder="Category name"
+                     className="flex-1 min-w-0 text-xs px-2 py-1 !bg-white dark:!bg-white/[0.04] border border-gray-200 dark:border-white/15 rounded text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:border-gray-400 dark:focus:border-white/30"
+                   />
+@@ -350,7 +349,6 @@ export default function NotesSidebar({
+                             setEditCategoryName("");
+                           }
+                         }}
+-                        autoFocus
+                         className="flex-1 min-w-0 text-xs px-2 py-1 !bg-white dark:!bg-white/[0.04] border border-gray-200 dark:border-white/15 rounded text-gray-900 dark:text-white focus:outline-none focus:border-gray-400 dark:focus:border-white/30"
+                       />
+                       <button
+diff --git a/src/app/dashboard/quizzes/practice/[quizId]/take/page.tsx b/src/app/dashboard/quizzes/practice/[quizId]/take/page.tsx
+index 9cf821d..f280913 100644
+--- a/src/app/dashboard/quizzes/practice/[quizId]/take/page.tsx
++++ b/src/app/dashboard/quizzes/practice/[quizId]/take/page.tsx
+@@ -509,7 +509,6 @@ function StartView({
+               </button>
+               <button
+                 type="button"
+-                autoFocus
+                 onClick={onStart}
+                 className="group inline-flex h-10 flex-1 sm:h-11 items-center justify-center gap-2 rounded-lg bg-gray-900 text-sm font-medium text-white shadow-sm transition-colors hover:bg-gray-800 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
+               >
+@@ -1133,7 +1132,6 @@ function ResultView({
+               </button>
+               <button
+                 type="button"
+-                autoFocus
+                 onClick={onInsights}
+                 className="inline-flex h-10 flex-1 sm:h-11 items-center justify-center gap-2 rounded-lg bg-gray-900 text-sm font-medium text-white shadow-sm transition-colors hover:bg-gray-800 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
+               >
+diff --git a/src/app/dashboard/quizzes/practice/generate/page.tsx b/src/app/dashboard/quizzes/practice/generate/page.tsx
+index 3d91b58..5865254 100644
+--- a/src/app/dashboard/quizzes/practice/generate/page.tsx
++++ b/src/app/dashboard/quizzes/practice/generate/page.tsx
+@@ -480,7 +480,6 @@ function GeneratePracticeQuizContent() {
+                             setNewCategory("");
+                           }
+                         }}
+-                        autoFocus
+                         placeholder="New category"
+                         aria-label="New category"
+                         className="h-8 w-36 rounded-lg border border-gray-300 bg-white px-2.5 text-[13px] text-gray-900 outline-none focus:border-gray-500 dark:border-white/15 dark:bg-surface dark:text-white dark:focus:border-white/40"

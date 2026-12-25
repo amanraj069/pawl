@@ -1,0 +1,81 @@
+{
+  "rule": "typescript:S2871",
+  "batch": "S2871-01",
+  "files": [
+    "src/app/dashboard/quizzes/practice/[quizId]/page.tsx",
+    "src/app/shop/page.tsx",
+    "src/components/shop/FutureVoyagerModal.tsx"
+  ],
+  "idempotencyKey": "typescript:S2871:b152e78e576e",
+  "verdict": "accepted",
+  "reason": null,
+  "checks": [
+    {
+      "name": "anti-gaming",
+      "status": "passed",
+      "evidence": "no suppressions, no any types, no test changes, 328 Playwright tests before and after"
+    },
+    {
+      "name": "scope",
+      "status": "passed",
+      "evidence": "3 files from the batch, 8 of 200 lines"
+    },
+    {
+      "name": "build",
+      "status": "passed",
+      "evidence": "typecheck and lint on 3 files pass"
+    },
+    {
+      "name": "tests",
+      "status": "passed",
+      "evidence": "35 of 35 tests in 2 specs pass, 4 tests passed only on a retry: quizzes.spec.ts › practice progress without attempts says there is nothing yet, quizzes.spec.ts › practice quizzes come a page at a time, with page numbers that survive going back, shop-badges-leaderboard.spec.ts › shop › equipping an owned border saves it and opens the profile, shop-badges-leaderboard.spec.ts › leaderboard › clicking a member opens their profile"
+    },
+    {
+      "name": "sonarqube",
+      "status": "passed",
+      "evidence": "typescript:S2871 went from 5 to 0 in a fresh analysis, with no new issues"
+    },
+    {
+      "name": "trajectory",
+      "status": "passed",
+      "evidence": "score 1: 0 files outside the batch, 1.6 diff lines per removed violation, 0 retries, 0 Vortex rounds, 0 denied calls"
+    }
+  ],
+  "sonarAnalysisId": "cb610bee-00de-472c-b21e-aebee5bcb0fb",
+  "sonarTaskIds": {
+    "before": "c39b3af7-83cc-45e1-a5b7-942c9921b421",
+    "after": "7ca2a4e1-d2ec-4096-b453-3eacb053ead6"
+  },
+  "violations": {
+    "before": 5,
+    "after": 0
+  },
+  "prGate": "pending",
+  "prNumber": 119,
+  "omegaRunId": "night-2026-12-24T20-40-09-175Z",
+  "verifiedTreeRunId": "night-2026-12-24T20-40-09-175Z:S2871-01",
+  "observeTraceId": "896f3c3e199948c180d0406e16620065",
+  "tirionSessionId": "sess_779c677776dca472",
+  "model": "claude-haiku-5-5",
+  "vortex": {
+    "phase": "off",
+    "introduced": null,
+    "solvedByVortex": null,
+    "leftAfterFreshAnalysis": 0
+  },
+  "tests": {
+    "specsRun": 2,
+    "testsRun": 35,
+    "passed": 35
+  },
+  "trajectoryScore": 1,
+  "costUsd": 0.086564,
+  "diff": {
+    "added": 4,
+    "removed": 4
+  },
+  "pending": [
+    "prGate"
+  ],
+  "createdAt": "2026-12-25T00:06:17.952Z"
+}

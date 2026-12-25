@@ -1,0 +1,80 @@
+{
+  "rule": "typescript:S9379",
+  "batch": "S9379-03",
+  "files": [
+    "src/app/settings/page.tsx",
+    "src/app/signup/page.tsx"
+  ],
+  "idempotencyKey": "typescript:S9379:979edb24ba8f",
+  "verdict": "accepted",
+  "reason": null,
+  "checks": [
+    {
+      "name": "anti-gaming",
+      "status": "passed",
+      "evidence": "no suppressions, no any types, no test changes, 328 Playwright tests before and after"
+    },
+    {
+      "name": "scope",
+      "status": "passed",
+      "evidence": "2 files from the batch, 3 of 200 lines"
+    },
+    {
+      "name": "build",
+      "status": "passed",
+      "evidence": "typecheck and lint on 2 files pass"
+    },
+    {
+      "name": "tests",
+      "status": "passed",
+      "evidence": "16 of 16 tests in 1 spec pass"
+    },
+    {
+      "name": "sonarqube",
+      "status": "passed",
+      "evidence": "typescript:S9379 went from 3 to 0 in a fresh analysis, with no new issues"
+    },
+    {
+      "name": "trajectory",
+      "status": "passed",
+      "evidence": "score 1: 0 files outside the batch, 1 diff lines per removed violation, 0 retries, 0 Vortex rounds, 0 denied calls"
+    }
+  ],
+  "sonarAnalysisId": "9b28efcb-43b1-405a-ab5d-4a48d9521120",
+  "sonarTaskIds": {
+    "before": "3d39a6a7-031a-41a1-9385-9e74e75548ac",
+    "after": "dc260b6f-ef58-4c6a-a737-b6b0c8b0bb20"
+  },
+  "violations": {
+    "before": 3,
+    "after": 0
+  },
+  "prGate": "pending",
+  "prNumber": 118,
+  "omegaRunId": "night-2026-12-24T20-40-09-175Z",
+  "verifiedTreeRunId": "night-2026-12-24T20-40-09-175Z:S9379-03",
+  "observeTraceId": "584c251919d64368a9f9b14b55bfa998",
+  "tirionSessionId": "sess_e2160fea2da655e5",
+  "model": "claude-haiku-5-5",
+  "vortex": {
+    "phase": "off",
+    "introduced": null,
+    "solvedByVortex": null,
+    "leftAfterFreshAnalysis": 0
+  },
+  "tests": {
+    "specsRun": 1,
+    "testsRun": 16,
+    "passed": 16
+  },
+  "trajectoryScore": 1,
+  "costUsd": 0.085577,
+  "diff": {
+    "added": 0,
+    "removed": 3
+  },
+  "pending": [
+    "prGate"
+  ],
+  "createdAt": "2026-12-24T23:36:28.102Z"
+}
