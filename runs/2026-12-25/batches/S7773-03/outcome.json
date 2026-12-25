@@ -1,0 +1,35 @@
+{
+  "verdict": "no-change",
+  "reason": "Tirion finished without changing any file",
+  "rule": "typescript:S7773",
+  "batchId": "S7773-03",
+  "idempotencyKey": "typescript:S7773:31fd4e781641",
+  "runId": "night-2026-12-24T20-40-09-175Z",
+  "tirionSessionId": "sess_608c214024f13987",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.091996,
+  "subscriptionCoveredUsd": 0.091996,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [],
+    "added": 0,
+    "removed": 0,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S7773-03-2c51af3a",
+    "branch": "pawl/night-2026-12-24T20-40-09-175Z/S7773-03-2c51af3a",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "I made no changes. These three files already follow typescript:S7773: commit `05a2677` (\"Fix typescript:S7773 in 3 files…\") fixed them, and that commit is already on this branch.\n\n- I searched the three files for `parseInt`, `parseFloat`, `isNaN`, `isFinite`, `NaN` and `Infinity` written without `Number.` in front. There were none.\n- The only uses are already written as `Number.parseInt`: `StudyPlannerModal.tsx` line 243, `ScrollRestoration.tsx` line 30 and `dailyTasksService.ts` line 421.\n- The worktree is clean, so there is no diff to check.\n\nVortex Guide and Vortex Verify are not among the tools in this session, so I did not run them. I did not run a type check either, because nothing changed.\n\nNo file changed:\n`src/components/goals/StudyPlannerModal.tsx`, `src/components/ScrollRestoration.tsx`, `src/services/dailyTasksService.ts`: unchanged, already fixed by `05a2677`."
+}

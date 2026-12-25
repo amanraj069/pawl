@@ -1,0 +1,79 @@
+{
+  "rule": "typescript:S9379",
+  "batch": "S9379-01",
+  "files": [
+    "src/app/dashboard/academia/[semesterId]/page.tsx",
+    "src/app/dashboard/academia/page.tsx",
+    "src/app/dashboard/notes/NoteEditor.tsx"
+  ],
+  "idempotencyKey": "typescript:S9379:863fce0422dc",
+  "verdict": "refused",
+  "reason": "tests: 1 test passed before the fix and fail after it: academia.spec.ts › a semester with no courses offers to add one",
+  "checks": [
+    {
+      "name": "anti-gaming",
+      "status": "passed",
+      "evidence": "no suppressions, no any types, no test changes, 328 Playwright tests before and after"
+    },
+    {
+      "name": "scope",
+      "status": "passed",
+      "evidence": "3 files from the batch, 3 of 200 lines"
+    },
+    {
+      "name": "build",
+      "status": "passed",
+      "evidence": "typecheck and lint on 3 files pass"
+    },
+    {
+      "name": "tests",
+      "status": "failed",
+      "evidence": "1 test passed before the fix and fail after it: academia.spec.ts › a semester with no courses offers to add one"
+    },
+    {
+      "name": "sonarqube",
+      "status": "skipped",
+      "evidence": "not run because tests failed"
+    },
+    {
+      "name": "trajectory",
+      "status": "passed",
+      "evidence": "score 1: 0 files outside the batch, no removed violation counted, 0 retries, 0 Vortex rounds, 0 denied calls"
+    }
+  ],
+  "sonarAnalysisId": null,
+  "sonarTaskIds": {
+    "before": null,
+    "after": null
+  },
+  "violations": {
+    "before": null,
+    "after": null
+  },
+  "prGate": "none",
+  "prNumber": null,
+  "omegaRunId": "night-2026-12-24T20-40-09-175Z",
+  "verifiedTreeRunId": "night-2026-12-24T20-40-09-175Z:S9379-01",
+  "observeTraceId": "cc851262fadd40a986e736ba6f688726",
+  "tirionSessionId": "sess_b776d49c111710b1",
+  "model": "claude-haiku-5-5",
+  "vortex": {
+    "phase": "off",
+    "introduced": null,
+    "solvedByVortex": null,
+    "leftAfterFreshAnalysis": null
+  },
+  "tests": {
+    "specsRun": 4,
+    "testsRun": 72,
+    "passed": 71
+  },
+  "trajectoryScore": 1,
+  "costUsd": 0.092778,
+  "diff": {
+    "added": 0,
+    "removed": 3
+  },
+  "pending": [],
+  "createdAt": "2026-12-24T22:43:16.128Z"
+}

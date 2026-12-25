@@ -1,0 +1,32 @@
+diff --git a/src/app/settings/page.tsx b/src/app/settings/page.tsx
+index 6298f88..2df0930 100644
+--- a/src/app/settings/page.tsx
++++ b/src/app/settings/page.tsx
+@@ -834,7 +834,6 @@ export default function SettingsPage() {
+             autoComplete={i === 0 ? "one-time-code" : "off"}
+             maxLength={6}
+             aria-label={`Digit ${i + 1}`}
+-            autoFocus={i === 0}
+             onChange={(e) => typeOtp(i, e.target.value)}
+             onKeyDown={(e) => e.key === "Backspace" && !otp[i] && i > 0 && otpRefs.current[i - 1]?.focus()}
+             onPaste={(e) => {
+@@ -1488,7 +1487,6 @@ export default function SettingsPage() {
+               <input
+                 value={deleteText}
+                 onChange={(e) => setDeleteText(e.target.value)}
+-                autoFocus
+                 autoComplete="off"
+                 className={modalField}
+               />
+diff --git a/src/app/signup/page.tsx b/src/app/signup/page.tsx
+index d25dcd9..2d5ec94 100644
+--- a/src/app/signup/page.tsx
++++ b/src/app/signup/page.tsx
+@@ -363,7 +363,6 @@ export default function Signup() {
+                 onChange={(e) => handleOtpChange(index, e.target.value)}
+                 onKeyDown={(e) => handleOtpKeyDown(index, e)}
+                 className={otpInputClass}
+-                autoFocus={index === 0}
+               />
+             ))}
+           </div>

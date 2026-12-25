@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S2871",
+  "batchId": "S2871-01",
+  "idempotencyKey": "typescript:S2871:b152e78e576e",
+  "runId": "night-2026-12-24T20-40-09-175Z",
+  "tirionSessionId": "sess_779c677776dca472",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-haiku-5-5",
+  "costUsd": 0.086564,
+  "subscriptionCoveredUsd": 0.086564,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/quizzes/practice/[quizId]/page.tsx",
+      "src/app/shop/page.tsx",
+      "src/components/shop/FutureVoyagerModal.tsx"
+    ],
+    "added": 4,
+    "removed": 4,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S2871-01-632ff283",
+    "branch": "pawl/night-2026-12-24T20-40-09-175Z/S2871-01-632ff283",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "All five violations are fixed. The type check (`npx --no-install tsc --noEmit`) passed with exit 0. I did not run Vortex Guide or Vortex Verify, since neither tool is available in this session.\n\n- `src/app/dashboard/quizzes/practice/[quizId]/page.tsx`: both `.sort()` calls in `verdictFor` (line 88) now pass `(a, b) => a.localeCompare(b)`, so the sorted key lists compare alphabetically.\n- `src/app/shop/page.tsx`: both `[...dates].sort()` loops (lines 223 and 278) now use `(a, b) => a.localeCompare(b)`.\n- `src/components/shop/FutureVoyagerModal.tsx`: `[...prev, date].sort()` (line 69) now uses `(a, b) => a.localeCompare(b)`.\n\nAssumption: the date strings are ISO `YYYY-MM-DD` values, so `localeCompare` orders them the same way the default sort did. The keys in the quiz page are also plain strings, so the result is unchanged for them."
+}

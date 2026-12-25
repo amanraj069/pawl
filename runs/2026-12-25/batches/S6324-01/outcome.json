@@ -1,0 +1,37 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S6324",
+  "batchId": "S6324-01",
+  "idempotencyKey": "typescript:S6324:d8f20fb17d55",
+  "runId": "night-2026-12-24T20-40-09-175Z",
+  "tirionSessionId": "sess_eee6b9c349af1000",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.20424,
+  "subscriptionCoveredUsd": 0.20424,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/notes/extensions/CodeBlockComponent.tsx"
+    ],
+    "added": 16,
+    "removed": 16,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S6324-01-bfaa6efa",
+    "branch": "pawl/night-2026-12-24T20-40-09-175Z/S6324-01-bfaa6efa",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "I fixed all 16 violations. The formatter now uses private-use Unicode characters as its internal markers instead of the control characters `\\x01` and `\\x02`, so none of its regular expressions contain a control character. ESLint and `npx --no-install tsc --noEmit` both ran offline and reported nothing for this file. Vortex Guide and Vortex Verify were not available in this session, so neither was run.\n\n**Assumption:** behaviour is the same unless the code being formatted already contains U+E000 or U+E001. The old code had the same weakness with `\\x01` and `\\x02`, so this only moves it to characters that are just as unlikely to appear. The new markers behave like the old ones in the regexes: `\\s` and `\\w` don't match them.\n\nI also changed the marker strings on lines 45 and 60–65. They aren't violations, but the code that inserts the markers has to use the same characters as the regexes that find them.\n\nsrc/app/dashboard/notes/extensions/CodeBlockComponent.tsx: replaced the `\\x01` string-literal marker with `\\uE000` and the `\\x02` operator marker with `\\uE001`, everywhere they are inserted (lines 45, 60–65) and matched (lines 68–69, 72–73, 84–87, 92), so no regular expression contains a control character any more."
+}
