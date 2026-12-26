@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S9379",
+  "batchId": "S9379-01",
+  "idempotencyKey": "typescript:S9379:863fce0422dc",
+  "runId": "night-2026-12-25T20-34-19-933Z",
+  "tirionSessionId": "sess_22b71bcabbdacfcf",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-haiku-5-5",
+  "costUsd": 0.092552,
+  "subscriptionCoveredUsd": 0.092552,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/academia/[semesterId]/page.tsx",
+      "src/app/dashboard/academia/page.tsx",
+      "src/app/dashboard/notes/NoteEditor.tsx"
+    ],
+    "added": 0,
+    "removed": 3,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S9379-01-5e81e20f",
+    "branch": "pawl/night-2026-12-25T20-34-19-933Z/S9379-01-5e81e20f",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "I removed the three `autoFocus` attributes. `npx --no-install tsc --noEmit` exited 0 after the edits. Vortex Guide and Vortex Verify are not among the tools available in this session, so I could not read the rule guidelines or run that analysis.\n\n- `src/app/dashboard/academia/[semesterId]/page.tsx`: removed `autoFocus` from the course-name input (line 579), so the attribute no longer steers focus on render (S9379).\n- `src/app/dashboard/academia/page.tsx`: removed `autoFocus` from the semester-name edit input (line 424) (S9379).\n- `src/app/dashboard/notes/NoteEditor.tsx`: removed `autoFocus` from the new-category input (line 962) (S9379).\n\nAssumption: the rule's fix is removing the attribute outright, as the violation message says, so I did not add a replacement focus mechanism."
+}

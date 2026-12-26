@@ -436,6 +436,18 @@
     "typescript:S6848": {
       "state": "probation",
       "reviews": []
+    },
+    "typescript:S9379": {
+      "state": "probation",
+      "reviews": []
+    },
+    "typescript:S2871": {
+      "state": "probation",
+      "reviews": []
+    },
+    "typescript:S8786": {
+      "state": "probation",
+      "reviews": []
     }
   },
   "moves": [
@@ -761,6 +773,45 @@
         "prNumbers": [
           100
         ],
+        "promotionDecisionId": null
+      }
+    },
+    {
+      "rule": "typescript:S9379",
+      "from": null,
+      "to": "probation",
+      "at": "2026-12-25T20:35:15.224Z",
+      "reason": "a new rule starts on probation",
+      "evidence": {
+        "fixes": [],
+        "receipts": [],
+        "prNumbers": [],
+        "promotionDecisionId": null
+      }
+    },
+    {
+      "rule": "typescript:S2871",
+      "from": null,
+      "to": "probation",
+      "at": "2026-12-25T20:35:15.224Z",
+      "reason": "a new rule starts on probation",
+      "evidence": {
+        "fixes": [],
+        "receipts": [],
+        "prNumbers": [],
+        "promotionDecisionId": null
+      }
+    },
+    {
+      "rule": "typescript:S8786",
+      "from": null,
+      "to": "probation",
+      "at": "2026-12-25T20:35:15.224Z",
+      "reason": "a new rule starts on probation",
+      "evidence": {
+        "fixes": [],
+        "receipts": [],
+        "prNumbers": [],
         "promotionDecisionId": null
       }
     }

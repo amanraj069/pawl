@@ -1,0 +1,35 @@
+{
+  "verdict": "no-change",
+  "reason": "Tirion finished without changing any file",
+  "rule": "typescript:S7773",
+  "batchId": "S7773-01",
+  "idempotencyKey": "typescript:S7773:87d71465e57a",
+  "runId": "night-2026-12-25T20-34-19-933Z",
+  "tirionSessionId": "sess_57f6a1d523d69b58",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.171621,
+  "subscriptionCoveredUsd": 0.171621,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [],
+    "added": 0,
+    "removed": 0,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S7773-01-81d5c065",
+    "branch": "pawl/night-2026-12-25T20-34-19-933Z/S7773-01-81d5c065",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "I made no changes, because none of the three files has an S7773 violation left to fix.\n\nI searched each file for the global forms `parseInt`, `parseFloat`, `isNaN`, `isFinite`, `NaN` and `Infinity` when not written as `Number.` something. Nothing matched. The work tree is clean at HEAD `f4cb248`. The five calls the rule would cover already use `Number.parseInt`:\n- `CodeBlockComponent.tsx` line 92\n- `NoteEditor.tsx` line 1179\n- `quizzes/create/page.tsx` lines 88, 139 and 140\n\nI assume the issues this task lists are out of date and were fixed in an earlier change. With no edits, I didn't run the type check, the linter or Vortex Verify, and I didn't use Vortex Guide.\n\nsrc/app/dashboard/notes/extensions/CodeBlockComponent.tsx: unchanged, already uses `Number.parseInt` (line 92).\nsrc/app/dashboard/notes/NoteEditor.tsx: unchanged, already uses `Number.parseInt` (line 1179).\nsrc/app/dashboard/quizzes/create/page.tsx: unchanged, already uses `Number.parseInt` (lines 88, 139, 140)."
+}

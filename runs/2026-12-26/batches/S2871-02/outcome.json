@@ -1,0 +1,37 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S2871",
+  "batchId": "S2871-02",
+  "idempotencyKey": "typescript:S2871:d3364bff2aae",
+  "runId": "night-2026-12-25T20-34-19-933Z",
+  "tirionSessionId": "sess_53b3d2a3469116ba",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-haiku-5-5",
+  "costUsd": 0.078148,
+  "subscriptionCoveredUsd": 0.078148,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/components/shop/TimeTravelModal.tsx"
+    ],
+    "added": 1,
+    "removed": 1,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S2871-02-c51e9953",
+    "branch": "pawl/night-2026-12-25T20-34-19-933Z/S2871-02-c51e9953",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "I fixed the one violation in `src/components/shop/TimeTravelModal.tsx`. The type check passes with no errors in that file.\n\nI did not look up the rule text with Vortex Guide or run Vortex Verify, because I could not find those tools in this session.\n\n`src/components/shop/TimeTravelModal.tsx: changed the bare `[...prev, date].sort()` call (line 47) to `.sort((a, b) => a.localeCompare(b))`, so the date strings are ordered by a locale-aware compare function as S2871 requires. The dates are ISO strings, so the order is the same as before.`"
+}

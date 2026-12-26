@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S8786",
+  "batchId": "S8786-01",
+  "idempotencyKey": "typescript:S8786:6b9cc87da5dc",
+  "runId": "night-2026-12-25T20-34-19-933Z",
+  "tirionSessionId": "sess_1982ee4140580c95",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.351209,
+  "subscriptionCoveredUsd": 0.351209,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/notes/NotesGrid.tsx",
+      "src/app/dashboard/notes/components/LinkBubble.tsx",
+      "src/app/dashboard/notes/extensions/CodeBlockComponent.tsx"
+    ],
+    "added": 26,
+    "removed": 13,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S8786-01-6d2f5203",
+    "branch": "pawl/night-2026-12-25T20-34-19-933Z/S8786-01-6d2f5203",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "I fixed all 12 flagged regexes in the three files, and each rewrite gives the same results as the original. `tsc --noEmit` and `eslint` both pass on the changed files. I didn't run any behaviour tests. Vortex Guide and Vortex Verify aren't available in this session, so I couldn't run them, and I can't yet confirm that Sonar treats the new lookbehind patterns as safe.\n\nHow each fix keeps the same results:\n- **Tags `<...>`:** the old regex replaced everything from a `<` to the next `>` with a space and left a `<` alone if no `>` came after it. The new `stripTags` loop does exactly that.\n- **\"Contains a dot\" checks:** `X+\\.Y+` rewritten as `X[^.]*\\.Y+` accepts the same strings, because it matches the first dot after the first character. Only one split is possible, so there is no backtracking.\n- **Leading `\\s*` before an operator, `,`, `;` or `)`:** the original's leftmost match always starts at the beginning of a whitespace run. `(?<!\\s)` stops the regex from retrying at every position inside that run. Where the previous match ends in `\\s*`, I made the leading whitespace optional, `(?:(?<!\\s)\\s+)?`, so an operator straight after that match is still found.\n\n- `src/app/dashboard/notes/NotesGrid.tsx`: replaced both `/<[^>]*>/g` uses (lines 70 and 193) with a new `stripTags` helper that uses `indexOf`, a single linear pass with the same output.\n- `src/app/dashboard/notes/components/LinkBubble.tsx`: the email domain check is now `[^\\s@/][^\\s@/.]*\\.[^\\s@/]+` and the bare-address check is now `^\\S[^\\s.]*\\.\\S+$`, so the dot split is unambiguous.\n- `src/app/dashboard/notes/extensions/CodeBlockComponent.tsx`: the leading `\\s*` in the regexes on lines 67, 68, 69, 74 and 156 (both) is now `(?:(?<!\\s)\\s+)?`, and on lines 75 and 91 it is now guarded by `(?<!\\s)`. The regex can no longer restart inside a whitespace run, so it runs in linear time."
+}

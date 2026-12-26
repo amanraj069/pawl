@@ -1,0 +1,105 @@
+diff --git a/src/app/dashboard/notes/NotesGrid.tsx b/src/app/dashboard/notes/NotesGrid.tsx
+index 3b8ae9c..8348a78 100644
+--- a/src/app/dashboard/notes/NotesGrid.tsx
++++ b/src/app/dashboard/notes/NotesGrid.tsx
+@@ -65,9 +65,23 @@ function formatDate(date: string) {
+   return shortDate(d, now);
+ }
+ 
++// Replaces each `<...>` tag with a space (same as /<[^>]*>/g, without backtracking)
++function stripTags(html: string) {
++  let result = "";
++  let i = 0;
++  while (i < html.length) {
++    const start = html.indexOf("<", i);
++    if (start === -1) break;
++    const end = html.indexOf(">", start + 1);
++    if (end === -1) break;
++    result += html.slice(i, start) + " ";
++    i = end + 1;
++  }
++  return result + html.slice(i);
++}
++
+ function getPreview(content: string) {
+-  return content
+-    .replace(/<[^>]*>/g, " ")
++  return stripTags(content)
+     .replace(/&nbsp;/g, " ")
+     .replace(/&amp;/g, "&")
+     .replace(/&lt;/g, "<")
+@@ -189,8 +203,7 @@ export default function NotesGrid({
+       notes = notes.filter(
+         (n) =>
+           (n.title || "").toLowerCase().includes(q) ||
+-          (n.content || "")
+-            .replace(/<[^>]*>/g, " ")
++          stripTags(n.content || "")
+             .toLowerCase()
+             .includes(q),
+       );
+diff --git a/src/app/dashboard/notes/components/LinkBubble.tsx b/src/app/dashboard/notes/components/LinkBubble.tsx
+index dd047f3..4e0e661 100644
+--- a/src/app/dashboard/notes/components/LinkBubble.tsx
++++ b/src/app/dashboard/notes/components/LinkBubble.tsx
+@@ -28,7 +28,7 @@ export function normalizeHref(raw: string): string | null {
+   if (/^(https?:|mailto:|tel:)/i.test(v)) return v;
+   if (v.startsWith("#") || v.startsWith("/")) return v;
+   // Bare email address
+-  if (/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(v)) return `mailto:${v}`;
++  if (/^[^\s@/]+@[^\s@/][^\s@/.]*\.[^\s@/]+$/.test(v)) return `mailto:${v}`;
+   // Some other scheme (ftp:, etc.) — keep it as typed
+   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) return v;
+   if (/\s/.test(v)) return null;
+@@ -135,7 +135,7 @@ export default function LinkBubble({ editor, containerRef, editRequest }: LinkBu
+     setOriginalText(text);
+     setTextValue(text);
+     // Selecting a bare address and pressing ⌘K should prefill it
+-    setUrlValue(existing || (/^\S+\.\S+$/.test(text.trim()) ? text.trim() : ""));
++    setUrlValue(existing || (/^\S[^\s.]*\.\S+$/.test(text.trim()) ? text.trim() : ""));
+     setUrlError(false);
+     setMode("edit");
+     // editRequest is the trigger; the rest is read fresh at that moment
+diff --git a/src/app/dashboard/notes/extensions/CodeBlockComponent.tsx b/src/app/dashboard/notes/extensions/CodeBlockComponent.tsx
+index 920cc56..2416536 100644
+--- a/src/app/dashboard/notes/extensions/CodeBlockComponent.tsx
++++ b/src/app/dashboard/notes/extensions/CodeBlockComponent.tsx
+@@ -64,15 +64,15 @@ function formatCLine(line: string): string {
+   s = s.replace(/<</g, "\x02LS\x02");
+   s = s.replace(/>>/g, "\x02RS\x02");
+ 
+-  s = s.replace(/\s*(==|!=|<=|>=|&&|\|\||\+=|-=|\*=|\/=|%=|&=|\|=|\^=)\s*/g, " $1 ");
+-  s = s.replace(/\s*\x02LS\x02\s*/g, " << ");
+-  s = s.replace(/\s*\x02RS\x02\s*/g, " >> ");
++  s = s.replace(/(?:(?<!\s)\s+)?(==|!=|<=|>=|&&|\|\||\+=|-=|\*=|\/=|%=|&=|\|=|\^=)\s*/g, " $1 ");
++  s = s.replace(/(?:(?<!\s)\s+)?\x02LS\x02\s*/g, " << ");
++  s = s.replace(/(?:(?<!\s)\s+)?\x02RS\x02\s*/g, " >> ");
+   s = s.replace(/(?<![=!<>+\-*\/%&|^])=(?!=)/g, " = ");
+   s = s.replace(C_TYPE_POINTER_REGEX, "$1$2 ");
+   s = s.replace(/(\w|\)|\])\s*\+\s*(\w|\(|\x01)/g, "$1 + $2");
+   s = s.replace(/(\w|\)|\])\s*-\s*(\w|\(|\x01)/g, "$1 - $2");
+-  s = s.replace(/\s*,\s*/g, ", ");
+-  s = s.replace(/\s*;/g, ";");
++  s = s.replace(/(?:(?<!\s)\s+)?,\s*/g, ", ");
++  s = s.replace(/(?<!\s)\s*;/g, ";");
+   s = s.replace(/;(?!\s*$)/g, "; ");
+   s = s.replace(/\)\s*\{/g, ") {");
+   s = s.replace(/\belse\s*\{/g, "else {");
+@@ -88,7 +88,7 @@ function formatCLine(line: string): string {
+   s = s.replace(/(\w)\s+(\+\+|--)/g, "$1$2");
+   s = s.replace(/(\+\+|--)\s+(\w)/g, "$1$2");
+   s = s.replace(/\(\s+/g, "(");
+-  s = s.replace(/\s+\)/g, ")");
++  s = s.replace(/(?<!\s)\s+\)/g, ")");
+   s = s.replace(/\x01(\d+)\x01/g, (_, idx) => literals[Number.parseInt(idx)]);
+   s = s.replace(/\s+/g, " ").trim();
+ 
+@@ -153,7 +153,7 @@ function formatPython(code: string): string {
+         indentLevel = Math.max(0, indentLevel - 1);
+       }
+     }
+-    let formatted_line = line.replace(/\s*(==|!=|<=|>=|<<|>>|\+=|-=|\*=|\/=|%=|\/\/=|\*\*=)\s*/g, " $1 ").replace(/\s*,\s*/g, ", ").replace(/\s+/g, " ").trim();
++    let formatted_line = line.replace(/(?:(?<!\s)\s+)?(==|!=|<=|>=|<<|>>|\+=|-=|\*=|\/=|%=|\/\/=|\*\*=)\s*/g, " $1 ").replace(/(?:(?<!\s)\s+)?,\s*/g, ", ").replace(/\s+/g, " ").trim();
+     formatted_line = formatted_line.replace(PYTHON_KEYWORD_SPACING_REGEX, "$1 ");
+     formatted.push(indentStr.repeat(indentLevel) + formatted_line);
+     if (line.endsWith(":")) {
