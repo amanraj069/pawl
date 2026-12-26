@@ -1,0 +1,66 @@
+diff --git a/src/app/dashboard/notes/NotesList.tsx b/src/app/dashboard/notes/NotesList.tsx
+index 1652960..e4ed7d9 100644
+--- a/src/app/dashboard/notes/NotesList.tsx
++++ b/src/app/dashboard/notes/NotesList.tsx
+@@ -34,10 +34,24 @@ function formatDate(date: string) {
+   return shortDate(d, now);
+ }
+ 
++// Replace each "<...>" tag with a space, scanning the string once
++export function stripTags(html: string) {
++  let result = "";
++  let pos = 0;
++  while (pos < html.length) {
++    const open = html.indexOf("<", pos);
++    if (open === -1) break;
++    const close = html.indexOf(">", open + 1);
++    if (close === -1) break;
++    result += html.slice(pos, open) + " ";
++    pos = close + 1;
++  }
++  return result + html.slice(pos);
++}
++
+ function getPreview(content: string) {
+   // Strip HTML tags for preview
+-  return content
+-    .replace(/<[^>]*>/g, " ")
++  return stripTags(content)
+     .replace(/&nbsp;/g, " ")
+     .replace(/&amp;/g, "&")
+     .replace(/&lt;/g, "<")
+diff --git a/src/app/dashboard/notes/NotesSidebar.tsx b/src/app/dashboard/notes/NotesSidebar.tsx
+index 3aa9cb7..0452025 100644
+--- a/src/app/dashboard/notes/NotesSidebar.tsx
++++ b/src/app/dashboard/notes/NotesSidebar.tsx
+@@ -3,6 +3,7 @@
+ import { useState, useMemo } from "react";
+ import { isSharedWithMe, Note, NoteCategory } from "@/services/notesService";
+ import { SidebarView } from "./NotesApp";
++import { stripTags } from "./NotesList";
+ import {
+   FileText,
+   Star,
+@@ -123,8 +124,7 @@ export default function NotesSidebar({
+     return allNotes.filter(
+       (n) =>
+         n.title.toLowerCase().includes(q) ||
+-        n.content
+-          .replace(/<[^>]*>/g, " ")
++        stripTags(n.content)
+           .toLowerCase()
+           .includes(q),
+     );
+diff --git a/src/app/settings/page.tsx b/src/app/settings/page.tsx
+index 6298f88..4e3d472 100644
+--- a/src/app/settings/page.tsx
++++ b/src/app/settings/page.tsx
+@@ -739,7 +739,7 @@ export default function SettingsPage() {
+ 
+   /* ----- email & password (both verified with a code) ----- */
+   const sendCode = async (kind: "email" | "password", resend = false) => {
+-    if (kind === "email" && !/^\S+@\S+\.\S+$/.test(newEmail)) return fail("Enter a valid email address");
++    if (kind === "email" && !/^[^\s@]+@\S[^\s.]*\.\S+$/.test(newEmail)) return fail("Enter a valid email address");
+     if (kind === "password" && !resend) {
+       if (newPassword.length < 8) return fail("Use at least 8 characters");
+       if (newPassword !== confirmPassword) return fail("The passwords don't match");

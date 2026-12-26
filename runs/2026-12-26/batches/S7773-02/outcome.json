@@ -1,0 +1,35 @@
+{
+  "verdict": "no-change",
+  "reason": "Tirion finished without changing any file",
+  "rule": "typescript:S7773",
+  "batchId": "S7773-02",
+  "idempotencyKey": "typescript:S7773:1d3d4f1ef757",
+  "runId": "night-2026-12-25T20-34-19-933Z",
+  "tirionSessionId": "sess_51229c1674c5f23b",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.096873,
+  "subscriptionCoveredUsd": 0.096873,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [],
+    "added": 0,
+    "removed": 0,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S7773-02-97803b4e",
+    "branch": "pawl/night-2026-12-25T20-34-19-933Z/S7773-02-97803b4e",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "I made no changes, because none of the three files has an S7773 violation left to fix.\n\n- **What I checked:** I searched all three files for global `parseInt`, `parseFloat`, `isNaN`, `isFinite`, `NaN` and `Infinity` used without `Number.` in front, and found no matches.\n- **Why:** commit `05a2677` (\"Fix typescript:S7773 in 3 files…\", #105) already fixed them. For example, `page.tsx:110` and the seven calls in `AddGoalForm.tsx` already use `Number.parseInt`, and `ActivityGraph.tsx:47–48` already uses `Number.NaN` and `Number.isNaN`.\n- **Not run:** I didn't run the type check or Vortex Verify, since there was no change to check. Vortex Guide wasn't available in this session.\n\nsrc/app/dashboard/quizzes/practice/generate/page.tsx: no change, already uses `Number.parseInt`\nsrc/components/ActivityGraph.tsx: no change, already uses `Number.NaN` and `Number.isNaN`\nsrc/components/goals/AddGoalForm.tsx: no change, already uses `Number.parseInt`"
+}

@@ -1,0 +1,46 @@
+{
+  "rule": "typescript:S7773",
+  "batch": "S7773-02",
+  "files": [],
+  "idempotencyKey": "typescript:S7773:1d3d4f1ef757",
+  "verdict": "refused",
+  "reason": "Tirion finished without changing any file",
+  "checks": [
+    {
+      "name": "trajectory",
+      "status": "passed",
+      "evidence": "score 1: 0 files outside the batch, no removed violation counted, 0 retries, 0 Vortex rounds, 0 denied calls"
+    }
+  ],
+  "sonarAnalysisId": null,
+  "sonarTaskIds": {
+    "before": null,
+    "after": null
+  },
+  "violations": {
+    "before": null,
+    "after": null
+  },
+  "prGate": "none",
+  "prNumber": null,
+  "omegaRunId": "night-2026-12-25T20-34-19-933Z",
+  "verifiedTreeRunId": null,
+  "observeTraceId": "566355ebf4e449199692ad63e9d59d26",
+  "tirionSessionId": "sess_51229c1674c5f23b",
+  "model": "claude-opus-5-5",
+  "vortex": {
+    "phase": "off",
+    "introduced": null,
+    "solvedByVortex": null,
+    "leftAfterFreshAnalysis": null
+  },
+  "tests": null,
+  "trajectoryScore": 1,
+  "costUsd": 0.096873,
+  "diff": {
+    "added": 0,
+    "removed": 0
+  },
+  "pending": [],
+  "createdAt": "2026-12-25T21:14:15.141Z"
+}

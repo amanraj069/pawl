@@ -1,0 +1,79 @@
+{
+  "rule": "typescript:S2871",
+  "batch": "S2871-02",
+  "files": [
+    "src/components/shop/TimeTravelModal.tsx"
+  ],
+  "idempotencyKey": "typescript:S2871:d3364bff2aae",
+  "verdict": "accepted",
+  "reason": null,
+  "checks": [
+    {
+      "name": "anti-gaming",
+      "status": "passed",
+      "evidence": "no suppressions, no any types, no test changes, 328 Playwright tests before and after"
+    },
+    {
+      "name": "scope",
+      "status": "passed",
+      "evidence": "1 file from the batch, 2 of 200 lines"
+    },
+    {
+      "name": "build",
+      "status": "passed",
+      "evidence": "typecheck and lint on 1 file pass"
+    },
+    {
+      "name": "tests",
+      "status": "passed",
+      "evidence": "16 of 16 tests in 1 spec pass"
+    },
+    {
+      "name": "sonarqube",
+      "status": "passed",
+      "evidence": "typescript:S2871 went from 1 to 0 in a fresh analysis, with no new issues"
+    },
+    {
+      "name": "trajectory",
+      "status": "passed",
+      "evidence": "score 1: 0 files outside the batch, 2 diff lines per removed violation, 0 retries, 0 Vortex rounds, 0 denied calls"
+    }
+  ],
+  "sonarAnalysisId": "bdb75ba5-8d49-42f1-aa46-de290eaf83f8",
+  "sonarTaskIds": {
+    "before": "15d3b37f-61df-476d-8213-5181128ce5a9",
+    "after": "cba0c0ff-682c-4973-b0b6-9b5cc5cef95b"
+  },
+  "violations": {
+    "before": 1,
+    "after": 0
+  },
+  "prGate": "pending",
+  "prNumber": 120,
+  "omegaRunId": "night-2026-12-25T20-34-19-933Z",
+  "verifiedTreeRunId": "night-2026-12-25T20-34-19-933Z:S2871-02",
+  "observeTraceId": "bec35d6882794c3f9129cdd6556daa75",
+  "tirionSessionId": "sess_53b3d2a3469116ba",
+  "model": "claude-haiku-5-5",
+  "vortex": {
+    "phase": "off",
+    "introduced": null,
+    "solvedByVortex": null,
+    "leftAfterFreshAnalysis": 0
+  },
+  "tests": {
+    "specsRun": 1,
+    "testsRun": 16,
+    "passed": 16
+  },
+  "trajectoryScore": 1,
+  "costUsd": 0.078148,
+  "diff": {
+    "added": 1,
+    "removed": 1
+  },
+  "pending": [
+    "prGate"
+  ],
+  "createdAt": "2026-12-25T22:41:26.116Z"
+}
