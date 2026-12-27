@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S9379",
+  "batchId": "S9379-01",
+  "idempotencyKey": "typescript:S9379:863fce0422dc",
+  "runId": "night-2026-12-26T19-27-05-825Z",
+  "tirionSessionId": "sess_621792f27d71d3ed",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-haiku-5-5",
+  "costUsd": 0.092613,
+  "subscriptionCoveredUsd": 0.092613,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/academia/[semesterId]/page.tsx",
+      "src/app/dashboard/academia/page.tsx",
+      "src/app/dashboard/notes/NoteEditor.tsx"
+    ],
+    "added": 0,
+    "removed": 3,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S9379-01-2859304d",
+    "branch": "pawl/night-2026-12-26T19-27-05-825Z/S9379-01-2859304d",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "I removed the `autoFocus` attribute from all three violations. Each file lost one line and nothing else changed. The type check (`npx --no-install tsc --noEmit`) ran offline and exited 0.\n\n- `src/app/dashboard/academia/[semesterId]/page.tsx`: removed `autoFocus` from the \"Course name\" input (line 579), so the rule no longer flags it. Focus behaviour on that input changes, since it no longer grabs focus when rendered.\n- `src/app/dashboard/academia/page.tsx`: removed `autoFocus` from the semester-name edit input (line 424), for the same reason.\n- `src/app/dashboard/notes/NoteEditor.tsx`: removed `autoFocus` from the \"Category name\" input (line 962), for the same reason.\n\nAssumption: Vortex Guide and Vortex Verify are not among the tools available in this session, so I could not run them. I did not check the rule text beyond the violation messages in the task."
+}

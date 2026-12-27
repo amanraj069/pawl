@@ -1,0 +1,79 @@
+{
+  "rule": "typescript:S3516",
+  "batch": "S3516-01",
+  "files": [
+    "src/hooks/useGoals.ts"
+  ],
+  "idempotencyKey": "typescript:S3516:249f9b0b0467",
+  "verdict": "accepted",
+  "reason": null,
+  "checks": [
+    {
+      "name": "anti-gaming",
+      "status": "passed",
+      "evidence": "no suppressions, no any types, no test changes, 328 Playwright tests before and after"
+    },
+    {
+      "name": "scope",
+      "status": "passed",
+      "evidence": "1 file from the batch, 9 of 200 lines"
+    },
+    {
+      "name": "build",
+      "status": "passed",
+      "evidence": "typecheck and lint on 1 file pass"
+    },
+    {
+      "name": "tests",
+      "status": "passed",
+      "evidence": "26 of 26 tests in 1 spec pass"
+    },
+    {
+      "name": "sonarqube",
+      "status": "passed",
+      "evidence": "typescript:S3516 went from 1 to 0 in a fresh analysis, with no new issues"
+    },
+    {
+      "name": "trajectory",
+      "status": "passed",
+      "evidence": "score 1: 0 files outside the batch, 9 diff lines per removed violation, 0 retries, 0 Vortex rounds, 0 denied calls"
+    }
+  ],
+  "sonarAnalysisId": "66221169-df0f-4817-b276-38f1e7a05a75",
+  "sonarTaskIds": {
+    "before": "3f4bcfa9-9703-41b1-8f8c-316b52ae9a79",
+    "after": "e3d2b09d-fc03-499a-9217-ebb43e564857"
+  },
+  "violations": {
+    "before": 1,
+    "after": 0
+  },
+  "prGate": "pending",
+  "prNumber": 125,
+  "omegaRunId": "night-2026-12-26T19-27-05-825Z",
+  "verifiedTreeRunId": "night-2026-12-26T19-27-05-825Z:S3516-01",
+  "observeTraceId": "dd109979c565462a8aa7b7999e2420d9",
+  "tirionSessionId": "sess_129cdc765d7c4485",
+  "model": "claude-haiku-5-5",
+  "vortex": {
+    "phase": "off",
+    "introduced": null,
+    "solvedByVortex": null,
+    "leftAfterFreshAnalysis": 0
+  },
+  "tests": {
+    "specsRun": 1,
+    "testsRun": 26,
+    "passed": 26
+  },
+  "trajectoryScore": 1,
+  "costUsd": 0.119776,
+  "diff": {
+    "added": 3,
+    "removed": 6
+  },
+  "pending": [
+    "prGate"
+  ],
+  "createdAt": "2026-12-26T23:37:11.645Z"
+}
