@@ -1,0 +1,37 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S3516",
+  "batchId": "S3516-01",
+  "idempotencyKey": "typescript:S3516:249f9b0b0467",
+  "runId": "night-2026-12-26T19-27-05-825Z",
+  "tirionSessionId": "sess_129cdc765d7c4485",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-haiku-5-5",
+  "costUsd": 0.119776,
+  "subscriptionCoveredUsd": 0.119776,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/hooks/useGoals.ts"
+    ],
+    "added": 3,
+    "removed": 6,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S3516-01-72f975f1",
+    "branch": "pawl/night-2026-12-26T19-27-05-825Z/S3516-01-72f975f1",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "Vortex Guide and Vortex Verify are not available in this session. A tool search for \"vortex\" returned no matches, so I could not read the rule guidance or run the Vortex analysis. The type check and linter results below are the verification I have.\n\nChanged file:\n\n`src/hooks/useGoals.ts`: in `useCreateGoal`'s `onMutate`, the `setQueryData` updater for the goals list had `if (!old) return old;` followed by `return old;`, which always returns its input. I replaced it with the identity updater `(old) => old`, keeping the two explanatory comments above the call. Behaviour is unchanged, and the rule is satisfied because the function no longer has a branch that always returns the same value.\n\nVerification: `npx --no-install tsc --noEmit -p .` filtered for `useGoals` produced no output, and `npx --no-install eslint src/hooks/useGoals.ts` exited 0 with no output. The edit tool reported the same results."
+}

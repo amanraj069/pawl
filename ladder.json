@@ -436,6 +436,26 @@
     "typescript:S6848": {
       "state": "probation",
       "reviews": []
+    },
+    "typescript:S9379": {
+      "state": "probation",
+      "reviews": []
+    },
+    "css:S9424": {
+      "state": "probation",
+      "reviews": []
+    },
+    "typescript:S6757": {
+      "state": "probation",
+      "reviews": []
+    },
+    "typescript:S3516": {
+      "state": "probation",
+      "reviews": []
+    },
+    "typescript:S5868": {
+      "state": "probation",
+      "reviews": []
     }
   },
   "moves": [
@@ -761,6 +781,71 @@
         "prNumbers": [
           100
         ],
+        "promotionDecisionId": null
+      }
+    },
+    {
+      "rule": "typescript:S9379",
+      "from": null,
+      "to": "probation",
+      "at": "2026-12-26T19:27:53.899Z",
+      "reason": "a new rule starts on probation",
+      "evidence": {
+        "fixes": [],
+        "receipts": [],
+        "prNumbers": [],
+        "promotionDecisionId": null
+      }
+    },
+    {
+      "rule": "css:S9424",
+      "from": null,
+      "to": "probation",
+      "at": "2026-12-26T19:27:53.899Z",
+      "reason": "a new rule starts on probation",
+      "evidence": {
+        "fixes": [],
+        "receipts": [],
+        "prNumbers": [],
+        "promotionDecisionId": null
+      }
+    },
+    {
+      "rule": "typescript:S6757",
+      "from": null,
+      "to": "probation",
+      "at": "2026-12-26T19:27:53.899Z",
+      "reason": "a new rule starts on probation",
+      "evidence": {
+        "fixes": [],
+        "receipts": [],
+        "prNumbers": [],
+        "promotionDecisionId": null
+      }
+    },
+    {
+      "rule": "typescript:S3516",
+      "from": null,
+      "to": "probation",
+      "at": "2026-12-26T19:27:53.899Z",
+      "reason": "a new rule starts on probation",
+      "evidence": {
+        "fixes": [],
+        "receipts": [],
+        "prNumbers": [],
+        "promotionDecisionId": null
+      }
+    },
+    {
+      "rule": "typescript:S5868",
+      "from": null,
+      "to": "probation",
+      "at": "2026-12-26T19:27:53.899Z",
+      "reason": "a new rule starts on probation",
+      "evidence": {
+        "fixes": [],
+        "receipts": [],
+        "prNumbers": [],
         "promotionDecisionId": null
       }
     }

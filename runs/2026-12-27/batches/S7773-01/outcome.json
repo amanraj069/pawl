@@ -1,0 +1,35 @@
+{
+  "verdict": "no-change",
+  "reason": "Tirion finished without changing any file",
+  "rule": "typescript:S7773",
+  "batchId": "S7773-01",
+  "idempotencyKey": "typescript:S7773:87d71465e57a",
+  "runId": "night-2026-12-26T19-27-05-825Z",
+  "tirionSessionId": "sess_60ea95343145b7a0",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.1878,
+  "subscriptionCoveredUsd": 0.1878,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [],
+    "added": 0,
+    "removed": 0,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S7773-01-36645e59",
+    "branch": "pawl/night-2026-12-26T19-27-05-825Z/S7773-01-36645e59",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "I made no changes: all three files already follow typescript:S7773, so there was nothing left to fix.\n\nI searched each file for `parseInt`, `parseFloat`, `isNaN`, `isFinite`, `NaN` and `Infinity`. Every match already uses the `Number.` form, and none uses the global one:\n- `src/app/dashboard/notes/extensions/CodeBlockComponent.tsx`, line 92: `Number.parseInt(idx)`\n- `src/app/dashboard/notes/NoteEditor.tsx`, line 1179: `Number.parseInt(setSize, 10)`\n- `src/app/dashboard/quizzes/create/page.tsx`, lines 88, 139 and 140: `Number.parseInt(..., 10)`\n\nThe working tree is clean. Commit `05a2677` (\"Fix typescript:S7773 in 3 files…\", #105) looks like the earlier fix for this same task. I didn't run the type check because no code changed, and Vortex Guide and Vortex Verify weren't available in this session."
+}

@@ -1,0 +1,35 @@
+{
+  "verdict": "no-change",
+  "reason": "Tirion finished without changing any file",
+  "rule": "typescript:S7773",
+  "batchId": "S7773-02",
+  "idempotencyKey": "typescript:S7773:1d3d4f1ef757",
+  "runId": "night-2026-12-26T19-27-05-825Z",
+  "tirionSessionId": "sess_1e459d04b4d1eafc",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.099806,
+  "subscriptionCoveredUsd": 0.099806,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [],
+    "added": 0,
+    "removed": 0,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S7773-02-c4cdfab8",
+    "branch": "pawl/night-2026-12-26T19-27-05-825Z/S7773-02-c4cdfab8",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "No change was needed: the violations in all three files were already fixed on this branch. Commit `05a2677` (\"Fix typescript:S7773 in 3 files…\") switched them to the `Number` static forms before this run started.\n\nI checked each file with grep for the global forms `parseInt`, `parseFloat`, `isNaN`, `isFinite`, `NaN` and `Infinity`. Every one of them is already written with `Number.`:\n- `src/app/dashboard/quizzes/practice/generate/page.tsx:110` uses `Number.parseInt(urlNumQuestions, 10)`.\n- `src/components/ActivityGraph.tsx:47-48` uses `Number.NaN` and `Number.isNaN(joined)`.\n- `src/components/goals/AddGoalForm.tsx` uses `Number.parseInt(e.target.value)` on lines 459, 479, 495, 513, 529, 561 and 577.\n\nI didn't edit anything, so I didn't run the type check or Vortex Verify. Vortex Guide and Vortex Verify are not among this session's tools in any case.\n\nsrc/app/dashboard/quizzes/practice/generate/page.tsx: unchanged, already uses `Number.parseInt`\nsrc/components/ActivityGraph.tsx: unchanged, already uses `Number.NaN` and `Number.isNaN`\nsrc/components/goals/AddGoalForm.tsx: unchanged, already uses `Number.parseInt`"
+}
