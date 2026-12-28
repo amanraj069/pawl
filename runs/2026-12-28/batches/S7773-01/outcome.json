@@ -1,0 +1,35 @@
+{
+  "verdict": "no-change",
+  "reason": "Tirion finished without changing any file",
+  "rule": "typescript:S7773",
+  "batchId": "S7773-01",
+  "idempotencyKey": "typescript:S7773:87d71465e57a",
+  "runId": "night-2026-12-27T19-44-18-217Z",
+  "tirionSessionId": "sess_faa13cf273c6d0a6",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-haiku-5-5",
+  "costUsd": 0.161034,
+  "subscriptionCoveredUsd": 0.161034,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [],
+    "added": 0,
+    "removed": 0,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S7773-01-c7fdd79b",
+    "branch": "pawl/night-2026-12-27T19-44-18-217Z/S7773-01-c7fdd79b",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "I found no violations of typescript:S7773 in the three listed files, so I made no changes.\n\nMy search covered `parseInt`, `parseFloat`, `isNaN`, `isFinite`, `NaN` and `Infinity` as bare globals. Every match was already the `Number.parseInt` form the rule prefers:\n\n- `src/app/dashboard/notes/extensions/CodeBlockComponent.tsx` (line 92): already uses `Number.parseInt`.\n- `src/app/dashboard/notes/NoteEditor.tsx` (line 1179): already uses `Number.parseInt`.\n- `src/app/dashboard/quizzes/create/page.tsx` (lines 88, 139, 140): already uses `Number.parseInt`.\n\nA second shell grep for bare calls returned no matches. I did not run the type check or linter, since nothing changed.\n\nNo files were edited."
+}
