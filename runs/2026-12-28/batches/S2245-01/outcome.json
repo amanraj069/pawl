@@ -1,0 +1,37 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S2245",
+  "batchId": "S2245-01",
+  "idempotencyKey": "typescript:S2245:3a437d8dd17b",
+  "runId": "night-2026-12-27T19-44-18-217Z",
+  "tirionSessionId": "sess_315c90a2723328ea",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.148125,
+  "subscriptionCoveredUsd": 0.148125,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/config/api.ts"
+    ],
+    "added": 4,
+    "removed": 2,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S2245-01-cff00d24",
+    "branch": "pawl/night-2026-12-27T19-44-18-217Z/S2245-01-cff00d24",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "I replaced the `Math.random()` fallback in `idempotencyHeaders` with `crypto.getRandomValues`. `tsc --noEmit` and `eslint` on the file both pass. Vortex Guide and Vortex Verify aren't available in this session, so I couldn't run either.\n\n- **What changed:** the idempotency key is still `crypto.randomUUID()` when the browser has it. Otherwise it is still `${Date.now()}-<random part>`, but the random part now comes from 8 bytes of `crypto.getRandomValues`, each written in base 36.\n- **Guard changed:** I swapped the old `typeof crypto !== \"undefined\" && \"randomUUID\" in crypto` check for `typeof crypto.randomUUID === \"function\"`. With the old check, TypeScript treated the fallback branch as unreachable and rejected `crypto.getRandomValues` there.\n- **Assumption:** the global `crypto` always exists. That holds for current browsers and for Node 22, which the Dockerfile uses. `getRandomValues` also works on plain-HTTP pages, which is where `randomUUID` is missing and the fallback runs. If `crypto` were missing entirely, the code would now throw instead of falling back to `Math.random`.\n\nsrc/config/api.ts: replaced the `Math.random()` fallback in `idempotencyHeaders` with `crypto.getRandomValues`, so the key no longer comes from a pseudorandom generator."
+}

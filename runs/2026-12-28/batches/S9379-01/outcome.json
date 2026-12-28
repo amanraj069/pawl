@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S9379",
+  "batchId": "S9379-01",
+  "idempotencyKey": "typescript:S9379:863fce0422dc",
+  "runId": "night-2026-12-27T19-44-18-217Z",
+  "tirionSessionId": "sess_87858973d9d7af9c",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-haiku-5-5",
+  "costUsd": 0.091648,
+  "subscriptionCoveredUsd": 0.091648,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/academia/[semesterId]/page.tsx",
+      "src/app/dashboard/academia/page.tsx",
+      "src/app/dashboard/notes/NoteEditor.tsx"
+    ],
+    "added": 0,
+    "removed": 3,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S9379-01-e3b16103",
+    "branch": "pawl/night-2026-12-27T19-44-18-217Z/S9379-01-e3b16103",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "I removed the three `autoFocus` attributes the rule flagged. The type check and ESLint on the three files both exited 0 with no output. I did not run Vortex Guide or Vortex Verify, because I did not find them in my available tools.\n\n- `src/app/dashboard/academia/[semesterId]/page.tsx`: removed `autoFocus` from the new-course name input (line 579), so the field no longer grabs focus on render.\n- `src/app/dashboard/academia/page.tsx`: removed `autoFocus` from the semester name edit input (line 424), so it no longer grabs focus on render.\n- `src/app/dashboard/notes/NoteEditor.tsx`: removed `autoFocus` from the \"Category name\" input (line 962), so it no longer grabs focus on render.\n\nEach change deletes one line and nothing else. No other behaviour was changed."
+}

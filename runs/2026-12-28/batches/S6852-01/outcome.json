@@ -1,0 +1,37 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S6852",
+  "batchId": "S6852-01",
+  "idempotencyKey": "typescript:S6852:9651195f02d6",
+  "runId": "night-2026-12-27T19-44-18-217Z",
+  "tirionSessionId": "sess_7218a7cf40bd6297",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.092683,
+  "subscriptionCoveredUsd": 0.092683,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/notes/components/TableToolbar.tsx"
+    ],
+    "added": 1,
+    "removed": 0,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S6852-01-e4a4bd8f",
+    "branch": "pawl/night-2026-12-27T19-44-18-217Z/S6852-01-e4a4bd8f",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "I added `tabIndex={-1}` to the menu container so it can take focus, which is what the rule asks for. ESLint passed on the file, and the type check showed no errors in it. Vortex Guide and Vortex Verify were not available in this session, so neither was run.\n\nThe change shouldn't affect behaviour. `-1` means the menu can be focused from code but is not added to the Tab key order. Clicking the menu still won't focus it, because its existing `onMouseDown` handler cancels the default click action.\n\nsrc/app/dashboard/notes/components/TableToolbar.tsx: added `tabIndex={-1}` to the `role=\"menu\"` container (line 97) so the element with the interactive `menu` role can be focused."
+}

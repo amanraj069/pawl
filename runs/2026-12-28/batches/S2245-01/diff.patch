@@ -1,0 +1,18 @@
+diff --git a/src/config/api.ts b/src/config/api.ts
+index cefd54d..de58e2a 100644
+--- a/src/config/api.ts
++++ b/src/config/api.ts
+@@ -301,9 +301,11 @@ export const apiCallWithAuth = (url: string, options: RequestInit = {}) =>
+ // running the action again.
+ export const idempotencyHeaders = (): Record<string, string> => ({
+   "Idempotency-Key":
+-    typeof crypto !== "undefined" && "randomUUID" in crypto
++    typeof crypto.randomUUID === "function"
+       ? crypto.randomUUID()
+-      : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
++      : `${Date.now()}-${Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) =>
++          b.toString(36),
++        ).join("")}`,
+ });
+ 
+ export default API_BASE_URL;

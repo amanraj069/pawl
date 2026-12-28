@@ -1,0 +1,37 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S3923",
+  "batchId": "S3923-01",
+  "idempotencyKey": "typescript:S3923:af5f064a98dc",
+  "runId": "night-2026-12-27T19-44-18-217Z",
+  "tirionSessionId": "sess_32fe064506c1947f",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.096726,
+  "subscriptionCoveredUsd": 0.096726,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/components/PhotoEditor.tsx"
+    ],
+    "added": 3,
+    "removed": 17,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S3923-01-c5a473d0",
+    "branch": "pawl/night-2026-12-27T19-44-18-217Z/S3923-01-c5a473d0",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "I fixed the one violation. `npx --no-install tsc --noEmit` reported no errors in `PhotoEditor.tsx`. Vortex Guide and Vortex Verify were not available in this session, so neither of those steps ran.\n\nAll four branches of the `if`/`else if` chain at line 584 ran the same line, so I replaced the chain with that line. `newSize` stays `let` because the clamp on the next line still reassigns it, and the result is the same for every corner.\n\nsrc/components/PhotoEditor.tsx: replaced the four-branch `if`/`else if` on `resizeCorner`, where every branch set `newSize = Math.max(Math.abs(dx), Math.abs(dy))`, with that single assignment and a short comment, so there is no longer a conditional whose branches are all the same."
+}
