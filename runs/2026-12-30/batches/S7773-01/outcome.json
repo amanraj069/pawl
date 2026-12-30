@@ -1,0 +1,35 @@
+{
+  "verdict": "no-change",
+  "reason": "Tirion finished without changing any file",
+  "rule": "typescript:S7773",
+  "batchId": "S7773-01",
+  "idempotencyKey": "typescript:S7773:87d71465e57a",
+  "runId": "night-2026-12-29T21-51-20-960Z",
+  "tirionSessionId": "sess_920d544a853e5dd0",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-haiku-5-5",
+  "costUsd": 0.160306,
+  "subscriptionCoveredUsd": 0.160306,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [],
+    "added": 0,
+    "removed": 0,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S7773-01-4b633a8b",
+    "branch": "pawl/night-2026-12-29T21-51-20-960Z/S7773-01-4b633a8b",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "No changes made. I found no violations of typescript:S7773 in the three listed files.\n\n- The first search matched `parseInt` only as `Number.parseInt` in `CodeBlockComponent.tsx` (line 92), `NoteEditor.tsx` (line 1179) and `quizzes/create/page.tsx` (lines 88, 139, 140). Those already use the preferred form.\n- A second search for bare `parseInt`, `parseFloat`, `isNaN`, `isFinite`, `NaN` and `Infinity` (not preceded by `.` or a word character) returned no matches in any of the three files.\n\nI did not run the type check or linter, since there was nothing to verify. Vortex Guide was not among my available tools, so I did not read the rule text from it; I matched the rule from the task description and the function list above."
+}
