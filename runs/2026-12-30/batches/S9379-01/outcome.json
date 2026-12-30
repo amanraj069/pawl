@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S9379",
+  "batchId": "S9379-01",
+  "idempotencyKey": "typescript:S9379:863fce0422dc",
+  "runId": "night-2026-12-29T21-51-20-960Z",
+  "tirionSessionId": "sess_fc99dda255fc91b7",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-haiku-5-5",
+  "costUsd": 0.093438,
+  "subscriptionCoveredUsd": 0.093438,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/academia/[semesterId]/page.tsx",
+      "src/app/dashboard/academia/page.tsx",
+      "src/app/dashboard/notes/NoteEditor.tsx"
+    ],
+    "added": 0,
+    "removed": 3,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S9379-01-15912f4e",
+    "branch": "pawl/night-2026-12-29T21-51-20-960Z/S9379-01-15912f4e",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "All three `autoFocus` attributes are removed, and no `autoFocus` remains in the three files.\n\n- `src/app/dashboard/academia/[semesterId]/page.tsx`: removed `autoFocus` from the course-name input (line 579). The rule flags autofocus as an accessibility and usability problem, and the input is otherwise unchanged.\n- `src/app/dashboard/academia/page.tsx`: removed `autoFocus` from the semester-name edit input (line 424), with the rest of the element unchanged.\n- `src/app/dashboard/notes/NoteEditor.tsx`: removed `autoFocus` from the new-category input (line 962), with the rest of the element unchanged.\n\nChecks:\n- `grep` for `autoFocus` in the three files returned no matches.\n- `npx --no-install tsc --noEmit` produced no output and exited 0. The exit status came from a pipeline ending in `tail`, so I'm relying on the empty output as the result.\n\nNot done: the task asked for Vortex Guide and Vortex Verify, but neither tool is available in this session, so I could not read the rule's guidance or run the analysis. A reviewer should confirm the SonarQube rule passes on these three lines."
+}
