@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S9379",
+  "batchId": "S9379-01",
+  "idempotencyKey": "typescript:S9379:863fce0422dc",
+  "runId": "night-2026-12-30T21-20-02-937Z",
+  "tirionSessionId": "sess_6862349ae7533410",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-haiku-5-5",
+  "costUsd": 0.093201,
+  "subscriptionCoveredUsd": 0.093201,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/academia/[semesterId]/page.tsx",
+      "src/app/dashboard/academia/page.tsx",
+      "src/app/dashboard/notes/NoteEditor.tsx"
+    ],
+    "added": 0,
+    "removed": 3,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S9379-01-c8dbd792",
+    "branch": "pawl/night-2026-12-30T21-20-02-937Z/S9379-01-c8dbd792",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "All three `autoFocus` attributes are removed. The type check passed.\n\n- `src/app/dashboard/academia/[semesterId]/page.tsx`: removed `autoFocus` from the \"Course name\" input (line 579). It is a plain attribute with no other effect on the component.\n- `src/app/dashboard/academia/page.tsx`: removed `autoFocus` from the semester-name edit input (line 424). Behaviour is otherwise unchanged.\n- `src/app/dashboard/notes/NoteEditor.tsx`: removed `autoFocus` from the \"Category name\" input (line 962). Behaviour is otherwise unchanged.\n\nChecks:\n- `npx --no-install tsc --noEmit -p .` exited 0 with no output. The diff stat shows 3 deletions, one per file.\n- Vortex Guide and Vortex Verify are not among the tools available in this session, so I could not read the rule guidance or run Verify. The change only deletes attributes, so I expect nothing for Verify to flag, but this is unverified."
+}
