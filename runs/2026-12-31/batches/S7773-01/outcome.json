@@ -1,0 +1,35 @@
+{
+  "verdict": "no-change",
+  "reason": "Tirion finished without changing any file",
+  "rule": "typescript:S7773",
+  "batchId": "S7773-01",
+  "idempotencyKey": "typescript:S7773:87d71465e57a",
+  "runId": "night-2026-12-30T21-20-02-937Z",
+  "tirionSessionId": "sess_6a5da3a6fc3b6ebc",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-haiku-5-5",
+  "costUsd": 0.157563,
+  "subscriptionCoveredUsd": 0.157563,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [],
+    "added": 0,
+    "removed": 0,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S7773-01-86d90150",
+    "branch": "pawl/night-2026-12-30T21-20-02-937Z/S7773-01-86d90150",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "I found no `S7773` violations in the three listed files, so I made no edits.\n\nA word-boundary search for `parseInt`, `parseFloat`, `isNaN`, `isFinite`, `NaN` and `Infinity` returned 5 matches. Every one is already `Number.parseInt(...)`:\n\n- `src/app/dashboard/notes/extensions/CodeBlockComponent.tsx`: already uses `Number.parseInt(idx)` (line 92).\n- `src/app/dashboard/notes/NoteEditor.tsx`: already uses `Number.parseInt(setSize, 10)` (line 1179).\n- `src/app/dashboard/quizzes/create/page.tsx`: already uses `Number.parseInt` (lines 88, 139, 140).\n\nI did not run the type check or linter, since no file changed. I also could not run Vortex Verify, because it is not among the tools available in this session.\n\nNo files were changed."
+}
