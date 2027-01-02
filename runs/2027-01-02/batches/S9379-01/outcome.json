@@ -1,0 +1,39 @@
+{
+  "verdict": "fixed",
+  "reason": null,
+  "rule": "typescript:S9379",
+  "batchId": "S9379-01",
+  "idempotencyKey": "typescript:S9379:863fce0422dc",
+  "runId": "night-2027-01-01T21-42-59-657Z",
+  "tirionSessionId": "sess_fb0ddfee841ae915",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-haiku-5-5",
+  "costUsd": 0.094205,
+  "subscriptionCoveredUsd": 0.094205,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [
+      "src/app/dashboard/academia/[semesterId]/page.tsx",
+      "src/app/dashboard/academia/page.tsx",
+      "src/app/dashboard/notes/NoteEditor.tsx"
+    ],
+    "added": 0,
+    "removed": 3,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S9379-01-ec61de14",
+    "branch": "pawl/night-2027-01-01T21-42-59-657Z/S9379-01-ec61de14",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "All three `autoFocus` attributes are removed, and the check confirmed no `autoFocus` remains in the three files.\n\n- `src/app/dashboard/academia/[semesterId]/page.tsx`: removed `autoFocus` from the \"Course name\" input (line 579), so the rule no longer fires on it.\n- `src/app/dashboard/academia/page.tsx`: removed `autoFocus` from the semester name edit input (line 424).\n- `src/app/dashboard/notes/NoteEditor.tsx`: removed `autoFocus` from the \"Category name\" input (line 962).\n\n`npx --no-install tsc --noEmit` exited 0 with no output. The grep for `autoFocus` in the three files returned no matches, so the rule's targets are gone. Vortex Guide and Vortex Verify are not in my available tools, so I could not run them."
+}
