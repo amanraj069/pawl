@@ -1,0 +1,35 @@
+{
+  "verdict": "no-change",
+  "reason": "Tirion finished without changing any file",
+  "rule": "typescript:S7773",
+  "batchId": "S7773-01",
+  "idempotencyKey": "typescript:S7773:87d71465e57a",
+  "runId": "night-2027-01-01T21-42-59-657Z",
+  "tirionSessionId": "sess_82fc4680bbaf0b5c",
+  "exitCode": 0,
+  "attempts": 1,
+  "model": "claude-opus-5-5",
+  "costUsd": 0.172235,
+  "subscriptionCoveredUsd": 0.172235,
+  "vortex": {
+    "phase": "off",
+    "analyses": 0,
+    "introduced": null,
+    "solvedByVortex": null,
+    "remaining": null,
+    "toolCalls": {}
+  },
+  "diff": {
+    "files": [],
+    "added": 0,
+    "removed": 0,
+    "outsideBatch": []
+  },
+  "worktree": {
+    "dir": "/tmp/pawl-worktrees/S7773-01-6d94bc88",
+    "branch": "pawl/night-2027-01-01T21-42-59-657Z/S7773-01-6d94bc88",
+    "baseSha": "f4cb2485048425168122a6ee32267c660008cfcd",
+    "kept": true
+  },
+  "finalText": "I made no changes: none of the three files has an S7773 violation left to fix.\n\nAn earlier commit, `05a2677` (\"Fix typescript:S7773 in 3 files…\", #105), already fixed these exact files, and the working tree is clean. I searched all three for global `parseInt`, `parseFloat`, `isNaN`, `isFinite`, `NaN` and `Infinity` without a `Number.` prefix and found none. Every match already uses the `Number` form:\n\n- `src/app/dashboard/notes/extensions/CodeBlockComponent.tsx`, line 92: `Number.parseInt(idx)`\n- `src/app/dashboard/notes/NoteEditor.tsx`, line 1179: `Number.parseInt(setSize, 10)`\n- `src/app/dashboard/quizzes/create/page.tsx`, lines 88, 139 and 140: `Number.parseInt(..., 10)`\n\nI didn't run the type check or the linter, because nothing changed. Vortex Guide and Vortex Verify aren't in this session's tools, so I couldn't read the rule with the first or analyse the files with the second.\n\nChanged files: none."
+}
